@@ -750,7 +750,7 @@ func (s *Server) invoicePDF(w http.ResponseWriter, r *http.Request, rs *reqState
 	var pdf []byte
 	name := fmt.Sprintf("Entwurf-%d.pdf", id)
 	if inv.IsDraft() {
-		settings, err := s.st.Settings()
+		settings, err := s.st.DocumentSettings()
 		if err != nil {
 			return err
 		}
@@ -916,7 +916,8 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request, rs *reqSta
 }
 
 func (s *Server) settingsView(st store.Settings) map[string]any {
-	return map[string]any{"S": st, "MailOK": s.cfg.Mail.Enabled(), "MailFrom": s.cfg.Mail.From}
+	design, _ := s.st.DesignInfo()
+	return map[string]any{"S": st, "MailOK": s.cfg.Mail.Enabled(), "MailFrom": s.cfg.Mail.From, "Design": design}
 }
 
 func (s *Server) settingsSave(w http.ResponseWriter, r *http.Request, rs *reqState) error {
@@ -940,6 +941,18 @@ func (s *Server) settingsSave(w http.ResponseWriter, r *http.Request, rs *reqSta
 		st.HideFooterBank, st.HideGiroCode = !on("show_footer_bank"), !on("show_girocode")
 		if msg := st.LayoutError(); msg != "" {
 			return s.render(w, rs, "settings", Page{Title: "Einstellungen", Nav: "settings", Data: s.settingsView(st), Error: msg})
+		}
+		switch st.Font = r.FormValue("font"); st.Font {
+		case "", "mono":
+		case "custom":
+			if d, err := s.st.DesignInfo(); err != nil {
+				return err
+			} else if d.FontRegular == nil {
+				return s.render(w, rs, "settings", Page{Title: "Einstellungen", Nav: "settings", Data: s.settingsView(st),
+					Error: "Schrift: Bitte zuerst eine eigene Schrift (normal) hochladen."})
+			}
+		default:
+			return s.render(w, rs, "settings", Page{Title: "Einstellungen", Nav: "settings", Data: s.settingsView(st), Error: "Schrift: unbekannte Auswahl."})
 		}
 	}
 	st.SmallBusiness = r.FormValue("small_business") == "1"

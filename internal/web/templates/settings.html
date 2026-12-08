@@ -225,6 +225,38 @@
         Seitenende. Name und Anschrift deiner Firma müssen im Briefkopf, in der Absenderzeile oder in der Fußzeile stehen – alle drei
         zugleich lassen sich nicht abschalten. Hinweis zur Hilfe, keine Rechtsberatung.</small></p>
     </div>
+    {{$d := .Data.Design}}
+    <div class="card" id="briefpapier">
+      <h2>Briefpapier</h2>
+      <p class="muted lead">Ein Bild deines Briefpapiers als Hintergrund der ganzen Seite – eines für die erste Seite, auf Wunsch ein anderes für Folgeseiten.</p>
+      <div class="design-grid">
+        {{template "letterheadSlot" (dict "Name" "letterhead_first" "Title" "Erste Seite" "A" $d.LetterFirst)}}
+        {{template "letterheadSlot" (dict "Name" "letterhead_follow" "Title" "Folgeseiten" "A" $d.LetterFollow)}}
+      </div>
+      <p class="muted"><small>PNG oder JPEG im Format A4 hochkant, am besten 2480 × 3508 Pixel (300 dpi), höchstens 10 MB. Eine PDF-Vorlage
+        bitte vorher als Bild exportieren. Das Bild wird in ein JPEG ohne Metadaten umgewandelt; transparente Stellen werden weiß.
+        Ohne Bild für Folgeseiten bleiben diese weiß. Achte darauf, dass Anschriftfeld, Infoblock und Fußbereich frei bleiben, oder
+        blende oben unter <em>Inhaltsblöcke</em> aus, was dein Briefpapier schon zeigt. Wird sofort gespeichert.</small></p>
+    </div>
+    <div class="card" id="schrift">
+      <h2>Schrift</h2>
+      <div class="grid">
+        <label class="span2">Schrift der Dokumente<select name="font">
+          <option value="" {{if eq $s.Font ""}}selected{{end}}>Go Sans (Standard)</option>
+          <option value="mono" {{if eq $s.Font "mono"}}selected{{end}}>Go Mono (Schreibmaschine)</option>
+          <option value="custom" {{if eq $s.Font "custom"}}selected{{end}} {{if not $d.FontRegular}}disabled{{end}}>eigene Schrift{{with $d.FontRegular}}: {{.Label}}{{else}} (erst hochladen){{end}}</option>
+        </select></label>
+      </div>
+      <h3>Eigene Schrift</h3>
+      <div class="design-grid">
+        {{template "fontSlot" (dict "Name" "font_regular" "Title" "Normal" "A" $d.FontRegular)}}
+        {{template "fontSlot" (dict "Name" "font_bold" "Title" "Fett (optional)" "A" $d.FontBold)}}
+      </div>
+      <p class="muted"><small>TrueType-Datei (.ttf), höchstens 5 MB. Die Schrift wird in jedes PDF eingebettet; Billbird prüft beim Hochladen,
+        ob ihre Lizenzangabe das erlaubt und ob alle Zeichen für Rechnungen (Umlaute, €, §) vorhanden sind. Ob du die Schrift so nutzen darfst,
+        steht in ihrer Lizenz. Ohne fetten Schnitt wird der normale auch für Fettes verwendet. Wird sofort gespeichert; die Auswahl oben gilt nach
+        <em>Einstellungen speichern</em>.</small></p>
+    </div>
   </section>
 
   <section class="settings-panel" id="buchhaltung" data-panel>
@@ -258,9 +290,41 @@
   <input type="hidden" name="csrf" value="{{.CSRF}}">
 </form>
 {{end}}
+{{range $n := list "letterhead_first" "letterhead_follow" "font_regular" "font_bold"}}
+<form method="post" action="/settings/design/{{$n}}" enctype="multipart/form-data" id="design-upload-{{$n}}">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+</form>
+<form method="post" action="/settings/design/{{$n}}/delete" id="design-delete-{{$n}}">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+</form>
+{{end}}
 {{if .Data.MailOK}}
 <form method="post" action="/settings/testmail" id="testmail">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
 </form>
 {{end}}
+{{end}}
+
+{{define "letterheadSlot"}}
+<div class="design-slot">
+  <h3>{{.Title}}</h3>
+  {{with .A}}<img class="letterhead-preview" src="/settings/design/{{$.Name}}?v={{.UpdatedAt}}" alt="Briefpapier {{$.Title}}" width="105" height="148">
+  <p><small class="muted">{{.Width}} × {{.Height}} Pixel</small></p>{{else}}<p class="muted">kein Briefpapier</p>{{end}}
+  <div class="inline-form">
+    <input type="file" name="file" accept="image/png,image/jpeg" required form="design-upload-{{.Name}}" aria-label="Bilddatei {{.Title}}">
+    <button form="design-upload-{{.Name}}">{{if .A}}Ersetzen{{else}}Hochladen{{end}}</button>
+    {{if .A}}<button class="danger" form="design-delete-{{.Name}}" data-confirm="Briefpapier entfernen? Bereits festgeschriebene Dokumente behalten es.">Entfernen</button>{{end}}
+  </div>
+</div>
+{{end}}
+{{define "fontSlot"}}
+<div class="design-slot">
+  <h4>{{.Title}}</h4>
+  {{with .A}}<p>{{.Label}} <small class="muted">{{.Size}} Bytes</small></p>{{else}}<p class="muted">keine Schrift</p>{{end}}
+  <div class="inline-form">
+    <input type="file" name="file" accept=".ttf,font/ttf" required form="design-upload-{{.Name}}" aria-label="Schriftdatei {{.Title}}">
+    <button form="design-upload-{{.Name}}">{{if .A}}Ersetzen{{else}}Hochladen{{end}}</button>
+    {{if .A}}<button class="danger" form="design-delete-{{.Name}}" data-confirm="Schrift entfernen? Bereits festgeschriebene Dokumente behalten sie.">Entfernen</button>{{end}}
+  </div>
+</div>
 {{end}}

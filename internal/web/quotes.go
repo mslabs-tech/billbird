@@ -267,7 +267,7 @@ func (s *Server) quotePDF(w http.ResponseWriter, r *http.Request, rs *reqState) 
 	var pdf []byte
 	name := fmt.Sprintf("Angebotsentwurf-%d.pdf", id)
 	if q.FinalizedAt == "" {
-		settings, err := s.st.Settings()
+		settings, err := s.st.DocumentSettings()
 		if err != nil {
 			return err
 		}

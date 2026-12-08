@@ -560,7 +560,7 @@ func finalizeTx(tx *sql.Tx, inv *Invoice, render Renderer, out **Invoice) error 
 	if strings.TrimSpace(inv.CustName) == "" {
 		return errors.New("kein Rechnungsempfänger angegeben")
 	}
-	seller, err := loadSettings(tx)
+	seller, err := loadDocumentSettings(tx)
 	if err != nil {
 		return err
 	}

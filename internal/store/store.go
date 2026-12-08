@@ -904,6 +904,18 @@ CREATE INDEX portal_links_quote ON portal_links(quote_id);
 -- Stripe: frühester Tag, ab dem schon abgerufen wurde (JJJJ-MM-TT). Liegt „Übernehmen ab“ davor, holt der
 -- nächste Abruf ab diesem Tag nach. Leer bei bestehenden Installationen = unbekannt, einmal ab „Übernehmen ab“.
 ALTER TABLE stripe_state ADD COLUMN fetched_from TEXT NOT NULL DEFAULT '';
+`, `
+-- Gestaltung der Dokumente: Briefpapier (JPEG, ganze A4-Seite) für die erste und die Folgeseiten und eigene
+-- Schriften (TrueType). Liegen in der Datenbank, damit sie im Backup sind.
+CREATE TABLE design_assets (
+	name TEXT PRIMARY KEY CHECK (name IN ('letterhead_first','letterhead_follow','font_regular','font_bold')),
+	data BLOB NOT NULL,
+	mime TEXT NOT NULL,
+	width INTEGER NOT NULL DEFAULT 0,
+	height INTEGER NOT NULL DEFAULT 0,
+	label TEXT NOT NULL DEFAULT '',
+	updated_at TEXT NOT NULL
+);
 `}
 
 // ValidationError ist ein Eingabefehler, den der Nutzer beheben kann (HTTP 400).

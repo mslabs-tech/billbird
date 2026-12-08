@@ -256,7 +256,7 @@ func (s *Store) IssueQuote(id int64, render QuoteRenderer) (*Quote, error) {
 		if strings.TrimSpace(q.CustName) == "" {
 			return invalidf("Kein Empfänger angegeben.")
 		}
-		seller, err := loadSettings(tx)
+		seller, err := loadDocumentSettings(tx)
 		if err != nil {
 			return err
 		}

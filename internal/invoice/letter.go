@@ -7,6 +7,8 @@ import (
 
 	"github.com/go-pdf/fpdf"
 	"golang.org/x/image/font/gofont/gobold"
+	"golang.org/x/image/font/gofont/gomono"
+	"golang.org/x/image/font/gofont/gomonobold"
 	"golang.org/x/image/font/gofont/goregular"
 
 	"billbird/internal/store"
@@ -36,11 +38,24 @@ func recipient(inv *store.Invoice) []string {
 
 func newLetter(s store.Settings, title, number string, addr []string, info []kv, draft bool, sink func(string)) *letter {
 	p := fpdf.New("P", "mm", "A4", "")
-	// Eingebettete Schrift (Go-Fonts, BSD-Lizenz): sieht überall gleich aus
-	// und ist Voraussetzung für PDF/A.
-	p.AddUTF8FontFromBytes("Sans", "", goregular.TTF)
-	p.AddUTF8FontFromBytes("Sans", "B", gobold.TTF)
-	p.AddUTF8FontFromBytes("Sans", "U", goregular.TTF)
+	// Eingebettete Schrift (sieht überall gleich aus und ist Voraussetzung für PDF/A)
+	regular, bold := Fonts(s)
+	p.AddUTF8FontFromBytes("Sans", "", regular)
+	p.AddUTF8FontFromBytes("Sans", "B", bold)
+	p.AddUTF8FontFromBytes("Sans", "U", regular)
+	// Briefpapier: ganze Seite als Hintergrund, eigenes für die Folgeseiten (ohne = leer)
+	var bgFirst, bgFollow bool
+	if d := s.Design; d != nil {
+		opt := fpdf.ImageOptions{ImageType: "JPG"}
+		if d.LetterFirst != nil && len(d.LetterFirst.Data) > 0 {
+			p.RegisterImageOptionsReader("letterhead1", opt, bytes.NewReader(d.LetterFirst.Data))
+			bgFirst = true
+		}
+		if d.LetterFollow != nil && len(d.LetterFollow.Data) > 0 {
+			p.RegisterImageOptionsReader("letterhead2", opt, bytes.NewReader(d.LetterFollow.Data))
+			bgFollow = true
+		}
+	}
 	l := &letter{p: p,
 		tr: func(s string) string {
 			if sink != nil {
@@ -103,6 +118,11 @@ func newLetter(s store.Settings, title, number string, addr []string, info []kv,
 	})
 
 	p.SetHeaderFunc(func() {
+		if bgFirst && p.PageNo() == 1 {
+			p.ImageOptions("letterhead1", 0, 0, 210, 297, false, fpdf.ImageOptions{ImageType: "JPG"}, 0, "")
+		} else if bgFollow && p.PageNo() > 1 {
+			p.ImageOptions("letterhead2", 0, 0, 210, 297, false, fpdf.ImageOptions{ImageType: "JPG"}, 0, "")
+		}
 		if draft {
 			p.SetFont("Sans", "B", 90)
 			p.SetTextColor(235, 235, 235)
@@ -172,6 +192,43 @@ func newLetter(s store.Settings, title, number string, addr []string, info []kv,
 		y += 5
 	}
 	return l
+}
+
+// Fonts liefert die Schrift der Dokumente (normal, fett): eingebaut Go Sans oder Go Mono (BSD-Lizenz) oder die
+// hochgeladene TrueType-Schrift (ohne fetten Schnitt dient der normale auch als fett).
+func Fonts(s store.Settings) (regular, bold []byte) {
+	switch s.Font {
+	case "mono":
+		return gomono.TTF, gomonobold.TTF
+	case "custom":
+		if d := s.Design; d != nil && d.FontRegular != nil && len(d.FontRegular.Data) > 0 {
+			if d.FontBold != nil && len(d.FontBold.Data) > 0 {
+				return d.FontRegular.Data, d.FontBold.Data
+			}
+			return d.FontRegular.Data, d.FontRegular.Data
+		}
+	}
+	return goregular.TTF, gobold.TTF
+}
+
+// CheckFontPDF prüft, ob sich eine Schrift in ein PDF einbetten lässt (der PDF-Erzeuger verträgt nicht jede
+// TrueType-Datei). Ergänzt store.CheckFont beim Hochladen.
+func CheckFontPDF(data []byte) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("Schrift nicht verwendbar: %v", r)
+		}
+	}()
+	p := fpdf.New("P", "mm", "A4", "")
+	p.AddUTF8FontFromBytes("Test", "", data)
+	p.AddPage()
+	p.SetFont("Test", "", 10)
+	p.MultiCell(100, 5, "Rechnung Nr. RE-2026-0001 · Gesamtbetrag 1.234,56 € · Größe × Menge – § 19 UStG ÄÖÜäöüß", "", "L", false)
+	var buf bytes.Buffer
+	if err := p.Output(&buf); err != nil {
+		return fmt.Errorf("Schrift nicht verwendbar: %v", err)
+	}
+	return nil
 }
 
 // Platz für das Logo im Briefkopf: zwischen Seitenrand oben und Absenderzeile des Anschriftfelds (47 mm).

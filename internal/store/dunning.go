@@ -177,7 +177,7 @@ func (s *Store) CreateDunning(invoiceID int64, level int, issueDate string, rend
 			}
 			fees += d.FeeCents
 		}
-		set, err := loadSettings(tx)
+		set, err := loadDocumentSettings(tx)
 		if err != nil {
 			return err
 		}

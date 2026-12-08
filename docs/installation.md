@@ -41,13 +41,13 @@ Die Einstellungen sind in Reiter aufgeteilt:
 | E-Mail | Betreff und Text der Rechnungs-E-Mail, Kopie an sich selbst, Mailserver-Status und Testmail ([E-Mail](email.md)) |
 | Angebote | Nummer, Gültigkeit, Texte und E-Mail ([Angebote](angebote.md)) |
 | Mahnwesen | Fristen, Gebühren, Texte und E-Mail ([Mahnwesen](mahnwesen.md)) |
-| Gestaltung | Inhaltsblöcke der Dokumente ([Gestaltung](gestaltung.md)) |
+| Gestaltung | Inhaltsblöcke, Briefpapier und Schrift der Dokumente ([Gestaltung](gestaltung.md)) |
 | Buchhaltung | automatisches Verbuchen nach gelernten Mustern, Kategorien, Verfahrensdokumentation, Änderungsprotokoll, [Datenexport für die Betriebsprüfung](betriebspruefung.md) |
 
 Alle Reiter gehören zu einem Formular: **Einstellungen speichern** in der Leiste am unteren Rand speichert alles auf
 einmal, auch Änderungen in anderen Reitern. Ungespeicherte Änderungen zeigt die Leiste an, und beim Verlassen der
 Seite fragt der Browser nach. Nach dem Speichern bleibt der Reiter geöffnet. Fehlt ein Pflichtfeld in einem anderen
-Reiter, wechselt die Seite dorthin. Logo und Testmail sind davon getrennt und wirken sofort.
+Reiter, wechselt die Seite dorthin. Logo, Briefpapier, Schriftdateien und Testmail sind davon getrennt und wirken sofort.
 
 Änderungen gelten nur für künftige Dokumente; festgeschriebene Rechnungen behalten die Angaben von damals.
 

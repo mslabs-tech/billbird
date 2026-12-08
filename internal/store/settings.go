@@ -12,16 +12,18 @@ import (
 type Settings struct {
 	// Logo ist das Firmenlogo als PNG (nil = keins). Es liegt in einer eigenen Tabelle und gehört nicht
 	// in den JSON-Datensatz bzw. den Absender-Schnappschuss festgeschriebener Rechnungen.
-	Logo        *Logo  `json:"-"`
-	CompanyName string `json:"company_name"`
-	Owner       string `json:"owner"`
-	Street      string `json:"street"`
-	Zip         string `json:"zip"`
-	City        string `json:"city"`
-	Country     string `json:"country"`
-	Email       string `json:"email"`
-	Phone       string `json:"phone"`
-	Website     string `json:"website"`
+	Logo *Logo `json:"-"`
+	// Design sind Briefpapier und eigene Schriften; nur von DocumentSettings und beim Festschreiben geladen.
+	Design      *Design `json:"-"`
+	CompanyName string  `json:"company_name"`
+	Owner       string  `json:"owner"`
+	Street      string  `json:"street"`
+	Zip         string  `json:"zip"`
+	City        string  `json:"city"`
+	Country     string  `json:"country"`
+	Email       string  `json:"email"`
+	Phone       string  `json:"phone"`
+	Website     string  `json:"website"`
 
 	TaxNumber string `json:"tax_number"` // Steuernummer
 	VatID     string `json:"vat_id"`     // USt-IdNr.
@@ -79,6 +81,9 @@ type Settings struct {
 	HideFooter     bool `json:"hide_footer"`      // Fußzeile mit Firmenangaben; Steuernummer/USt-IdNr./Register bleiben als Zeile
 	HideFooterBank bool `json:"hide_footer_bank"` // Bankverbindung in der Fußzeile
 	HideGiroCode   bool `json:"hide_girocode"`    // GiroCode auf Rechnung und Mahnung
+	// Font ist die Schrift der Dokumente: "" = Go Sans (eingebaut), "mono" = Go Mono (eingebaut),
+	// "custom" = hochgeladene TrueType-Schrift (fehlt sie, gilt Go Sans).
+	Font string `json:"font"`
 
 	// NoAutoLearn: gelernte Zuordnungen nur vorschlagen, nicht automatisch verbuchen
 	NoAutoLearn bool `json:"no_auto_learn"`

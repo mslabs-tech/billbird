@@ -257,6 +257,9 @@ func (s *Server) routes() http.Handler {
 	page("GET /settings/logo.png", s.logoImage)
 	page("POST /settings/logo", s.logoUpload)
 	page("POST /settings/logo/delete", s.logoDelete)
+	page("GET /settings/design/{name}", s.designImage)
+	page("POST /settings/design/{name}", s.designUpload)
+	page("POST /settings/design/{name}/delete", s.designDelete)
 	page("GET /settings/categories", s.categoryList)
 	page("POST /settings/categories", s.categorySave)
 	page("POST /settings/categories/{key}/delete", s.categoryDelete)
@@ -484,6 +487,22 @@ type Page struct {
 func (s *Server) parseTemplates() error {
 	funcs := template.FuncMap{
 		"eur":     money.EUR,
+		// dict baut eine Map aus Schlüssel-Wert-Paaren (Parameter für Template-Bausteine)
+		"dict": func(kv ...any) (map[string]any, error) {
+			if len(kv)%2 != 0 {
+				return nil, errors.New("dict: ungerade Anzahl")
+			}
+			m := make(map[string]any, len(kv)/2)
+			for i := 0; i < len(kv); i += 2 {
+				k, ok := kv[i].(string)
+				if !ok {
+					return nil, errors.New("dict: Schlüssel muss Text sein")
+				}
+				m[k] = kv[i+1]
+			}
+			return m, nil
+		},
+		"list": func(v ...string) []string { return v },
 		"qty":     func(v int64) string { return money.FormatTrim(v, 3) },
 		"rate":    money.Rate,
 		"inCents": func(v int64) string { return money.Input(v, 2) },

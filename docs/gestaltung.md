@@ -1,7 +1,7 @@
 # Gestaltung der Dokumente
 
 Rechnungen, Stornorechnungen, Angebote und Mahnungen haben dasselbe Briefformat nach DIN 5008 (Form B, passend für
-Fensterumschläge). Unter **Einstellungen → Gestaltung** lässt es sich anpassen; das Logo steht unter
+Fensterumschläge). Unter **Einstellungen → Gestaltung** lassen sich Inhaltsblöcke, Briefpapier und Schrift anpassen; das Logo steht unter
 [Einstellungen → Firma](installation.md#logo).
 
 Alle Änderungen wirken nur auf **künftige** Dokumente: Festgeschriebene Rechnungen, ausgestellte Angebote und erstellte
@@ -27,3 +27,59 @@ Pflichtangaben bleiben in jeder Kombination auf dem Dokument (Hinweis zur Hilfe,
   Wer die Bankverbindung ausblendet, ändert den Schlusstext unter *Einstellungen → Rechnungen* entsprechend.
 
 Der GiroCode im [Kundenportal](kundenportal.md#bezahlen) hängt nicht von dieser Einstellung ab.
+
+## Briefpapier
+
+Unter **Gestaltung → Briefpapier** lässt sich ein Bild deines Briefpapiers als Hintergrund der ganzen Seite hochladen:
+eines für die **erste Seite** und auf Wunsch ein anderes für die **Folgeseiten**. Ohne Bild für die Folgeseiten
+bleiben diese weiß.
+
+- **Format**: PNG oder JPEG, A4 hochkant (Seitenverhältnis 210 : 297, höchstens 1 % Abweichung), mindestens 600 Pixel
+  breit, höchstens etwa 2600 × 3700 Pixel und 10 MB. Empfohlen: 2480 × 3508 Pixel (300 dpi).
+- **PDF-Vorlagen** gehen nicht direkt – bitte vorher als Bild exportieren (z. B. im Grafik- oder PDF-Programm „Exportieren
+  als PNG, 300 dpi“). Grund: Billbird erzeugt PDF/A-Dateien für die Archivierung, und fremde PDF-Seiten lassen sich nicht
+  verlässlich PDF/A-gerecht übernehmen.
+- Das Bild wird beim Hochladen in ein JPEG umgewandelt: Transparente Stellen werden weiß, Metadaten (z. B. Kamera- oder
+  Standortdaten) fallen weg.
+- Billbird schreibt Briefkopf, Anschrift, Infoblock, Positionen und Fußzeile an die gewohnten Stellen darüber. Was dein
+  Briefpapier schon zeigt (z. B. Firmenname oder Fußzeile), blendest du unter [Inhaltsblöcke](#inhaltsblöcke) aus.
+  Das Anschriftfeld (ab 45 mm von oben, links) muss für Fensterumschläge frei bleiben.
+- Die Vorschau eines Entwurfs (*PDF ansehen*) zeigt sofort, wie es aussieht.
+
+Briefpapier und Schriften werden sofort gespeichert (ohne *Einstellungen speichern*), liegen in der Datenbank und sind
+damit im [Backup](datensicherung.md). Jede Änderung steht im Änderungsprotokoll.
+
+## Schrift
+
+Unter **Gestaltung → Schrift** wählst du die Schrift aller Dokumente:
+
+| Auswahl | Schrift |
+|---|---|
+| Go Sans (Standard) | eingebaute, gut lesbare serifenlose Schrift |
+| Go Mono | eingebaute Schrift mit fester Zeichenbreite (Schreibmaschinen-Anmutung) |
+| eigene Schrift | die hochgeladene TrueType-Schrift; erst wählbar, wenn der Schnitt *Normal* hochgeladen ist |
+
+Eine **eigene Schrift** lädst du als TrueType-Datei (`.ttf`, höchstens 5 MB) hoch: *Normal* und optional *Fett* (ohne
+fetten Schnitt wird der normale auch für Überschriften und Summen verwendet). Die Auswahl gilt erst nach *Einstellungen
+speichern*. Beim Hochladen prüft Billbird:
+
+- **TrueType**: OpenType mit CFF-Umrissen (meist `.otf`), Schriftsammlungen (`.ttc`) und Web-Schriften (`.woff`,
+  `.woff2`) gehen nicht.
+- **Einbetten erlaubt**: Die Schrift wird in jedes PDF eingebettet (Voraussetzung für PDF/A). Verbietet die
+  Lizenzangabe in der Datei das Einbetten („restricted“ oder nur Bitmaps), lehnt Billbird sie ab. Ob du die Schrift
+  so verwenden darfst, regelt ihre Lizenz – das prüft Billbird nicht.
+- **Alle nötigen Zeichen**: Ziffern, Buchstaben, Umlaute und ß, €, §, Gedankenstrich und weitere Zeichen auf Rechnungen.
+  Fehlen welche, nennt die Meldung sie.
+
+Wird die eigene Schrift entfernt, während sie gewählt ist, nutzen neue Dokumente die Standardschrift.
+
+## Fehlersuche
+
+- **„… muss das Seitenverhältnis von A4 hochkant haben“**: Bild auf 210 × 297 mm zuschneiden bzw. mit 2480 × 3508 Pixeln
+  exportieren; Querformat und US-Letter passen nicht.
+- **„PDF-Dateien gehen nicht direkt“**: das Briefpapier als PNG oder JPEG exportieren.
+- **„Die Lizenz der Schrift erlaubt kein Einbetten“**: eine andere Schrift wählen, z. B. eine unter einer freien Lizenz
+  (SIL Open Font License o. Ä.).
+- **„Nur TrueType-Schriften (.ttf) gehen“**: viele Schriften gibt es auch als `.ttf`; sonst eine andere Schrift wählen.
+- **Text überdeckt das Briefpapier**: Inhaltsblöcke ausblenden oder das Briefpapier so gestalten, dass Anschriftfeld,
+  Infoblock (rechts ab 52 mm von oben), Positionsbereich und die unteren 3 cm frei bleiben.
