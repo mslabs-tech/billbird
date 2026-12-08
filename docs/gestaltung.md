@@ -1,7 +1,7 @@
 # Gestaltung der Dokumente
 
 Rechnungen, Stornorechnungen, Angebote und Mahnungen haben dasselbe Briefformat nach DIN 5008 (Form B, passend für
-Fensterumschläge). Unter **Einstellungen → Gestaltung** lassen sich Inhaltsblöcke, Briefpapier und Schrift anpassen; das Logo steht unter
+Fensterumschläge). Unter **Einstellungen → Gestaltung** lassen sich Inhaltsblöcke, Briefpapier und Schrift anpassen, dazu kommen [Textvorlagen](#textvorlagen); das Logo steht unter
 [Einstellungen → Firma](installation.md#logo).
 
 Alle Änderungen wirken nur auf **künftige** Dokumente: Festgeschriebene Rechnungen, ausgestellte Angebote und erstellte
@@ -72,6 +72,25 @@ speichern*. Beim Hochladen prüft Billbird:
   Fehlen welche, nennt die Meldung sie.
 
 Wird die eigene Schrift entfernt, während sie gewählt ist, nutzen neue Dokumente die Standardschrift.
+
+## Textvorlagen
+
+Für Rechnungen und Angebote gibt es neben den Standardtexten aus den Einstellungen beliebig viele **Textvorlagen**:
+benannte Sätze aus Betreff, Einleitung und Schlusstext, z. B. „Wartungsvertrag“, „Projektabschluss“ oder
+„Abschlagsrechnung“. Verwaltet werden sie unter **Einstellungen → Rechnungen bzw. Angebote → Weitere Textvorlagen**
+(Adresse `/settings/vorlagen`).
+
+- **Verwenden**: Im Rechnungs- bzw. Angebotsentwurf unter *Textvorlage* eine Vorlage wählen – Betreff, Einleitung und
+  Schlusstext werden durch die der Vorlage ersetzt (auch leere Felder; ein leerer Betreff bedeutet „Rechnung Nr. …“).
+  Danach lassen sich die Texte wie gewohnt anpassen. Ohne JavaScript: in der Liste der Vorlagen *Neu mit Vorlage*.
+- **Platzhalter** wie in den Einstellungen: `{nummer}`, `{betrag}`, `{datum}`, `{faellig}`, `{skonto}` (Rechnung),
+  `{gueltig}` (Angebot).
+- Namen sind je Dokumentart eindeutig (höchstens 80 Zeichen); eine Vorlage braucht mindestens Betreff, Einleitung oder
+  Schlusstext. Die Dokumentart einer Vorlage lässt sich nachträglich nicht ändern.
+- Die Texte werden in den Entwurf **kopiert**: Ändern oder Löschen einer Vorlage wirkt nicht auf vorhandene Entwürfe und
+  festgeschriebene Dokumente. Anlegen, Ändern und Löschen stehen im Änderungsprotokoll.
+- Briefpapier, Schrift und Inhaltsblöcke gelten für alle Dokumente gemeinsam, nicht je Vorlage. Mahnschreiben haben
+  ihre Texte je Mahnstufe unter *Einstellungen → Mahnwesen*.
 
 ## Fehlersuche
 

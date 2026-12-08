@@ -18,6 +18,7 @@
     <label>Gültig bis<input type="date" name="valid_until" value="{{$i.ValidUntil}}"><small>leer = +{{$s.QuoteDays}} Tage</small></label>
     <label>Leistung von / am<input type="date" name="service_from" value="{{$i.ServiceFrom}}"><small>optional</small></label>
     <label>Leistung bis<input type="date" name="service_to" value="{{$i.ServiceTo}}"><small>nur bei Zeitraum</small></label>
+    {{template "docTemplateSelect" .Data.Templates}}
     <label class="span2">Betreff<input name="subject" value="{{$i.Subject}}" placeholder="leer = „Angebot Nr. …“"></label>
     <label class="span2">Kategorie
       <select name="category"><option value="">automatisch (wie bisher bei diesem Kunden)</option>{{range categories "revenue"}}<option value="{{.Key}}" {{if eq .Key $i.Category}}selected{{end}}>{{.Label}}</option>{{end}}</select>

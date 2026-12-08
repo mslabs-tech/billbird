@@ -78,6 +78,7 @@ type quoteForm struct {
 	Inv       *store.Quote
 	Customers []store.Customer
 	Settings  store.Settings
+	Templates []store.DocTemplate // Textvorlagen für Angebote
 }
 
 func (s *Server) renderQuoteForm(w http.ResponseWriter, rs *reqState, q *store.Quote, errMsg string) error {
@@ -93,7 +94,11 @@ func (s *Server) renderQuoteForm(w http.ResponseWriter, rs *reqState, q *store.Q
 	if q.ID > 0 {
 		title = "Angebotsentwurf"
 	}
-	return s.render(w, rs, "quote_edit", Page{Title: title, Nav: "quotes", Error: errMsg, Data: quoteForm{Inv: q, Customers: custs, Settings: settings}})
+	tpls, err := s.st.DocTemplates("quote")
+	if err != nil {
+		return err
+	}
+	return s.render(w, rs, "quote_edit", Page{Title: title, Nav: "quotes", Error: errMsg, Data: quoteForm{Inv: q, Customers: custs, Settings: settings, Templates: tpls}})
 }
 
 func newQuote(settings store.Settings) *store.Quote {
@@ -113,6 +118,9 @@ func (s *Server) quoteNew(w http.ResponseWriter, r *http.Request, rs *reqState) 
 		if c, err := s.st.Customer(id); err == nil {
 			q.ApplyCustomer(c)
 		}
+	}
+	if err := s.applyDocTemplate(r, "quote", &q.Invoice); err != nil {
+		return err
 	}
 	return s.renderQuoteForm(w, rs, q, "")
 }

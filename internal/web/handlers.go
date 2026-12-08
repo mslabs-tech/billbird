@@ -336,6 +336,7 @@ type invoiceForm struct {
 	Tx        *store.BankTx
 	Rows      int
 	Terms     map[int64]store.Terms // geltende Zahlungsbedingungen je Kunde (für die Übernahme beim Kundenwechsel)
+	Templates []store.DocTemplate   // Textvorlagen für Rechnungen
 }
 
 func (s *Server) renderInvoiceForm(w http.ResponseWriter, rs *reqState, inv *store.Invoice, tx *store.BankTx, errMsg string) error {
@@ -362,8 +363,12 @@ func (s *Server) renderInvoiceForm(w http.ResponseWriter, rs *reqState, inv *sto
 			tx = &txs[0]
 		}
 	}
+	tpls, err := s.st.DocTemplates("invoice")
+	if err != nil {
+		return err
+	}
 	return s.render(w, rs, "invoice_edit", Page{Title: title, Nav: "invoices", Error: errMsg, Data: invoiceForm{
-		Inv: inv, Customers: custs, Settings: settings, Tx: tx, Rows: len(inv.Items) + 1, Terms: terms,
+		Inv: inv, Customers: custs, Settings: settings, Tx: tx, Rows: len(inv.Items) + 1, Terms: terms, Templates: tpls,
 	}})
 }
 
@@ -405,6 +410,9 @@ func (s *Server) invoiceNew(w http.ResponseWriter, r *http.Request, rs *reqState
 		inv.ServiceFrom = tx.BookingDate
 		inv.Closing = settings.ClosingPaid
 		inv.Items = []store.Item{{Description: tx.Purpose, QtyMilli: 1000, PriceCents: net, RateBP: settings.DefaultTaxRateBP}}
+	}
+	if err := s.applyDocTemplate(r, "invoice", inv); err != nil {
+		return err
 	}
 	return s.renderInvoiceForm(w, rs, inv, tx, "")
 }

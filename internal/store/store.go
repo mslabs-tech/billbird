@@ -916,6 +916,20 @@ CREATE TABLE design_assets (
 	label TEXT NOT NULL DEFAULT '',
 	updated_at TEXT NOT NULL
 );
+`, `
+-- Textvorlagen: mehrere Sätze aus Betreff, Einleitung und Schlusstext je Dokumentart, beim Bearbeiten eines
+-- Entwurfs wählbar. Festgeschriebene Dokumente behalten ihre Texte (Spalten in invoices/quotes).
+CREATE TABLE doc_templates (
+	id INTEGER PRIMARY KEY,
+	kind TEXT NOT NULL CHECK (kind IN ('invoice','quote')),
+	name TEXT NOT NULL,
+	subject TEXT NOT NULL DEFAULT '',
+	intro TEXT NOT NULL DEFAULT '',
+	closing TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL,
+	UNIQUE (kind, name)
+);
 `}
 
 // ValidationError ist ein Eingabefehler, den der Nutzer beheben kann (HTTP 400).

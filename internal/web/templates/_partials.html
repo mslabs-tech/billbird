@@ -110,3 +110,11 @@
   </form>
 </details>
 {{end}}
+
+{{/* Auswahl einer Textvorlage im Formular eines Entwurfs: füllt Betreff, Einleitung und Schlusstext (app.js). */}}
+{{define "docTemplateSelect"}}{{if .}}
+<label class="span4">Textvorlage<select data-doc-template>
+  <option value="">– Vorlage wählen –</option>
+  {{range .}}<option value="{{.ID}}" data-subject="{{.Subject}}" data-intro="{{.Intro}}" data-closing="{{.Closing}}">{{.Name}}</option>{{end}}
+</select><small>ersetzt Betreff, Einleitung und Schlusstext durch die der Vorlage; <a href="/settings/vorlagen">Vorlagen verwalten</a></small></label>
+{{end}}{{end}}

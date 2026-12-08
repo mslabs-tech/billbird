@@ -415,3 +415,21 @@
     Array.prototype.forEach.call(f.elements, function (el) { el.disabled = true; });
   });
 })();
+
+// Textvorlage im Entwurf: Betreff, Einleitung und Schlusstext übernehmen
+(function () {
+  document.querySelectorAll("select[data-doc-template]").forEach(function (sel) {
+    sel.addEventListener("change", function () {
+      var opt = sel.options[sel.selectedIndex];
+      if (!opt || !opt.value) return;
+      var form = sel.form;
+      [["subject", "subject"], ["intro", "intro"], ["closing", "closing"]].forEach(function (f) {
+        var el = form && form.elements[f[0]];
+        if (el) {
+          el.value = opt.dataset[f[1]] || "";
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      });
+    });
+  });
+})();
