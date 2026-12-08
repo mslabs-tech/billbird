@@ -14,7 +14,7 @@
     <li>Auszahlungen auf dein Bankkonto werden der Bankbuchung zugeordnet – als Geldtransit, nicht als Einnahme.</li>
   </ul>
   <p>Einrichten: in Stripe unter <em>Entwickler → API-Schlüssel</em> einen <strong>eingeschränkten Schlüssel</strong> mit Leserechten
-    für „Balance“, „Charges“, „Refunds“ und „Payouts“ anlegen und als <code>ERP_STRIPE_KEY</code> (oder als Datei über
+    für „Balance“, „Balance Transaction Sources“, „Charges“, „Refunds“ und „Payouts“ anlegen und als <code>ERP_STRIPE_KEY</code> (oder als Datei über
     <code>ERP_STRIPE_KEY_FILE</code>) setzen, dann den Container neu starten. Siehe Handbuch, <code>docs/stripe.md</code>.</p>
 </div>
 {{else}}

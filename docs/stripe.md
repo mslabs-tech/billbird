@@ -38,6 +38,7 @@ denselben Vorgang gibt. Die Zahlungsbestätigungen von Stripe („Quittungen“)
 1. **Schlüssel anlegen.** In Stripe unter *Entwickler → API-Schlüssel → Eingeschränkten Schlüssel erstellen*
    einen Schlüssel nur mit **Leserechten** anlegen, mindestens für:
    - Balance (Guthabenbewegungen)
+   - Balance Transaction Sources (Ursprung der Bewegungen: welche Zahlung, Erstattung oder Auszahlung)
    - Charges (Zahlungen)
    - Refunds (Erstattungen)
    - Payouts (Auszahlungen)
@@ -241,7 +242,7 @@ an, welcher Modus aktiv ist.
 | Menüpunkt *Stripe* zeigt nur die Anleitung, kein *Jetzt abrufen* | `ERP_STRIPE_KEY` bzw. `ERP_STRIPE_KEY_FILE` kommt nicht im Container an: Container nicht neu erstellt (`docker compose up -d`), oder eine eigene `docker-compose.yml` reicht die Variable aus der `.env` nicht durch (Zeile `ERP_STRIPE_KEY: ${ERP_STRIPE_KEY:-}` unter `environment`). Prüfen: `docker compose exec billbird env \| grep -c ERP_STRIPE_KEY` muss `1` ergeben |
 | Start bricht ab mit „Stripe: …“ | Schlüssel hat ein falsches Format (`pk_…`?) oder die Datei ist nicht lesbar |
 | „Fehler: Stripe 401“ | Schlüssel ungültig oder widerrufen |
-| „Fehler: Stripe 403“ / fehlende Berechtigung | dem eingeschränkten Schlüssel das genannte Leserecht geben |
+| „Fehler: Stripe 403“ / fehlende Berechtigung | dem eingeschränkten Schlüssel das genannte Leserecht geben (z. B. `balance_transaction_source_read` = „Balance Transaction Sources“); der Schlüssel bleibt gleich, kein Neustart nötig |
 | Stripe meldet beim Webhook `400` | falsches Signaturgeheimnis (jeder Endpunkt hat ein eigenes) oder Serverzeit falsch (Abweichung > 5 Minuten) |
 | Stripe meldet beim Webhook `404` | `ERP_STRIPE_WEBHOOK_SECRET_FILE` nicht gesetzt |
 | Stripe erreicht den Webhook nicht | Reverse Proxy gibt `/stripe/webhook` nicht frei oder Firewall |
