@@ -22,9 +22,12 @@ services:
       # Automatischer Kontoabruf (Enable Banking, siehe docs/bank.md)
       ERP_EB_APP_ID: ${ERP_EB_APP_ID:-}
       # ERP_EB_KEY_FILE: /run/secrets/enablebanking.pem
-      # Stripe-Anbindung (eingeschränkter Schlüssel rk_… nur mit Leserechten, siehe docs/stripe.md)
+      # Stripe-Anbindung (eingeschränkter Schlüssel rk_… nur mit Leserechten, siehe docs/stripe.md):
+      # Schlüssel in der .env oder – sicherer – als Datei über ERP_STRIPE_KEY_FILE
+      ERP_STRIPE_KEY: ${ERP_STRIPE_KEY:-}
       # ERP_STRIPE_KEY_FILE: /run/secrets/stripe.key
       # Benachrichtigungen von Stripe (Webhook), damit Rechnungen sofort entstehen:
+      ERP_STRIPE_WEBHOOK_SECRET: ${ERP_STRIPE_WEBHOOK_SECRET:-}
       # ERP_STRIPE_WEBHOOK_SECRET_FILE: /run/secrets/stripe-webhook.key
       # Nur zum lokalen Testen ohne HTTPS:
       # ERP_INSECURE_COOKIES: "1"

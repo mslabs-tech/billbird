@@ -5,6 +5,17 @@ Alles, was nicht in der Oberfläche eingestellt wird, kommt aus Umgebungsvariabl
 nie in der Datenbank; sie sind deshalb auch nicht im Backup. Für Geheimnisse gibt es jeweils eine `…_FILE`-Variante,
 die den Wert aus einer Datei liest (z. B. ein Docker-Secret).
 
+Billbird liest die `.env` nicht selbst. Docker Compose setzt ihre Werte nur dort ein, wo `docker-compose.yml` sie
+mit `${NAME:-}` anfordert; die mitgelieferte Datei tut das für alle Variablen aus `.env.example`. Eine Variable, die
+nur in der `.env` steht, aber nicht in `docker-compose.yml`, kommt im Container nicht an. Nach Änderungen an der
+`.env` den Container mit `docker compose up -d` neu erstellen.
+
+`make run` (lokal ohne Docker) liest eine vorhandene `.env` selbst: jede Zeile `NAME=Wert` wird übernommen, Leer- und
+Kommentarzeilen sowie die nur für Docker gedachten `COMPOSE_…` und `BILLBIRD_DOMAIN` nicht. Anführungszeichen werden
+nicht entfernt, also Werte ohne Anführungszeichen eintragen (Leerzeichen sind erlaubt). Schon gesetzte Variablen
+gehen vor (z. B. `ERP_STRIPE_KEY=rk_test_… make run`); `ERP_DATA_DIR=./data` und `ERP_INSECURE_COOKIES=1` gelten
+immer. Nach Änderungen an der `.env` Billbird neu starten.
+
 Firmendaten, Nummernkreise, Steuersätze, E-Mail-Texte, Kategorien, Regeln und die Verfahrensdokumentation stehen
 dagegen in der Datenbank und werden in der Oberfläche gepflegt.
 

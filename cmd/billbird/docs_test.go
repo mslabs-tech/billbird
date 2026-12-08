@@ -104,3 +104,26 @@ func hasAnchor(md, anchor string) bool {
 	}
 	return false
 }
+
+// Docker Compose liest die .env nur für ${…}-Platzhalter in docker-compose.yml. Eine Variable, die dort nicht
+// durchgereicht wird, kommt nie im Container an – Billbird verhält sich dann still so, als fehle sie.
+// Deshalb muss jede Variable aus .env.example (und jeder Zugangsschlüssel) in docker-compose.yml stehen.
+func TestComposePassesEnvVars(t *testing.T) {
+	compose, err := os.ReadFile("../../docker-compose.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	example, err := os.ReadFile("../../.env.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"ERP_STRIPE_KEY": true, "ERP_STRIPE_WEBHOOK_SECRET": true}
+	for _, m := range regexp.MustCompile(`(?m)^#?\s*(ERP_[A-Z0-9_]+)=`).FindAllStringSubmatch(string(example), -1) {
+		want[m[1]] = true
+	}
+	for v := range want {
+		if !regexp.MustCompile(`(?m)^\s+` + v + `: \$\{` + v + `:-`).Match(compose) {
+			t.Errorf("docker-compose.yml reicht %s nicht aus der .env durch (Zeile „%s: ${%s:-}“ fehlt)", v, v, v)
+		}
+	}
+}

@@ -107,7 +107,7 @@ Docker Compose leitet den Namen des Volumes davon ab. Sitzungen und API-Schlüss
 ## Lokal ausprobieren
 
 ```bash
-make run          # http://localhost:8080, Anmeldung ohne HTTPS erlaubt, Daten in ./data
+make run          # http://localhost:8080, Anmeldung ohne HTTPS erlaubt, Daten in ./data, liest .env
 ERP_INSECURE_COOKIES=1 go run ./cmd/billbird user add test
 ```
 

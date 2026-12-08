@@ -7,7 +7,7 @@ Die Regeln für Beiträge (Geld als Ganzzahl, Unveränderbarkeit, Sicherheit, Al
 ## Befehle
 
 ```bash
-make run          # lokal auf :8080, Anmeldung ohne HTTPS, Daten in ./data
+make run          # lokal auf :8080, Anmeldung ohne HTTPS, Daten in ./data, liest .env
 make test         # go vet + alle Tests (inkl. Ende-zu-Ende über HTTP)
 go test -race ./...                                    # zusätzlich auf Datenrennen prüfen
 go test -coverpkg=./internal/... -coverprofile=c.out ./... && go tool cover -func=c.out | tail -1

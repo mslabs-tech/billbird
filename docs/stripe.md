@@ -52,8 +52,11 @@ denselben Vorgang gibt. Die Zahlungsbestätigungen von Stripe („Quittungen“)
    volumes:
      - ./secrets/stripe.key:/run/secrets/stripe.key:ro
    ```
+   Einfacher, aber weniger geschützt: `ERP_STRIPE_KEY=rk_live_…` in die `.env` neben `docker-compose.yml`
+   schreiben (`chmod 600 .env`). Die mitgelieferte `docker-compose.yml` reicht den Wert in den Container durch.
    Der Schlüssel liegt nie in der Datenbank und ist deshalb auch nicht im Backup.
-3. **Neu starten** (`docker compose up -d`). Im Log steht `stripe-anbindung aktiv`.
+3. **Neu starten** (`docker compose up -d`, das erstellt den Container mit den neuen Werten neu; ein bloßes
+   `docker compose restart` übernimmt geänderte Umgebungsvariablen nicht). Im Log steht `stripe-anbindung aktiv`.
 4. **Einstellungen** unter *Stripe* ausfüllen (siehe [Einstellungen](#einstellungen)), vor allem *Übernehmen ab*.
 5. **Jetzt abrufen** klicken und die Liste *Zu prüfen* durchsehen.
 
@@ -235,7 +238,7 @@ an, welcher Modus aktiv ist.
 
 | Beobachtung | Ursache und Lösung |
 |---|---|
-| Menüpunkt *Stripe* zeigt nur die Anleitung | `ERP_STRIPE_KEY` bzw. `ERP_STRIPE_KEY_FILE` fehlt oder der Container wurde nicht neu gestartet |
+| Menüpunkt *Stripe* zeigt nur die Anleitung, kein *Jetzt abrufen* | `ERP_STRIPE_KEY` bzw. `ERP_STRIPE_KEY_FILE` kommt nicht im Container an: Container nicht neu erstellt (`docker compose up -d`), oder eine eigene `docker-compose.yml` reicht die Variable aus der `.env` nicht durch (Zeile `ERP_STRIPE_KEY: ${ERP_STRIPE_KEY:-}` unter `environment`). Prüfen: `docker compose exec billbird env \| grep -c ERP_STRIPE_KEY` muss `1` ergeben |
 | Start bricht ab mit „Stripe: …“ | Schlüssel hat ein falsches Format (`pk_…`?) oder die Datei ist nicht lesbar |
 | „Fehler: Stripe 401“ | Schlüssel ungültig oder widerrufen |
 | „Fehler: Stripe 403“ / fehlende Berechtigung | dem eingeschränkten Schlüssel das genannte Leserecht geben |
