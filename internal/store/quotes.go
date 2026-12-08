@@ -110,6 +110,7 @@ func (s *Store) Quote(id int64) (*Quote, error) { return getQuote(s.db, id) }
 type QuoteFilter struct {
 	Status     string
 	CustomerID int64
+	ProjectID  int64
 	Year       string
 	Q          string // wie InvoiceFilter.Q
 	Limit      int
@@ -130,6 +131,10 @@ func (s *Store) Quotes(f QuoteFilter) ([]Quote, error) {
 	if f.CustomerID > 0 {
 		where = append(where, "q.customer_id = ?")
 		args = append(args, f.CustomerID)
+	}
+	if f.ProjectID > 0 {
+		where = append(where, "q.id IN (SELECT doc_id FROM project_docs WHERE kind = 'quote' AND project_id = ?)")
+		args = append(args, f.ProjectID)
 	}
 	if f.Year != "" {
 		where = append(where, "substr(q.issue_date, 1, 4) = ?")
@@ -232,7 +237,8 @@ func (s *Store) DeleteQuoteDraft(id int64) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return invalidf("Nur Entwürfe können gelöscht werden.")
 	}
-	return nil
+	_, err = s.db.Exec("DELETE FROM project_docs WHERE kind = 'quote' AND doc_id = ?", id)
+	return err
 }
 
 // QuoteRenderer erzeugt das PDF eines Angebots.
@@ -385,6 +391,11 @@ func (s *Store) QuoteToInvoice(id int64) (*Invoice, error) {
 		}
 		if _, err := tx.Exec("UPDATE quotes SET status = 'invoiced', invoice_id = ?, decided_at = COALESCE(decided_at, ?) WHERE id = ?",
 			inv.ID, nowTS(), q.ID); err != nil {
+			return err
+		}
+		// Projekt des Angebots gilt auch für die Rechnung
+		if _, err := tx.Exec(`INSERT INTO project_docs(kind, doc_id, project_id)
+			SELECT 'invoice', ?, project_id FROM project_docs WHERE kind = 'quote' AND doc_id = ?`, inv.ID, q.ID); err != nil {
 			return err
 		}
 		out = inv

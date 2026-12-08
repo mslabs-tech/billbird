@@ -1,0 +1,36 @@
+{{define "content"}}
+{{$d := .Data}}{{$p := $d.P}}
+<div class="row-head"><h1>Zeiten abrechnen: {{$p.Name}}</h1><a class="btn" href="/projects/{{$p.ID}}">Zurück zum Projekt</a></div>
+<p class="muted">Aus den ausgewählten Zeiten entsteht ein Rechnungsentwurf an {{with $p.CustName}}<strong>{{.}}</strong>{{else}}den Projektkunden{{end}}
+  zum Stundensatz von <strong>{{if $p.HourlyRateCents}}{{eur $p.HourlyRateCents}}{{else}}– (bitte im Projekt eintragen){{end}}</strong> netto.
+  {{if gt $p.IncrementMinutes 1}}Jeder Eintrag wird auf {{$p.IncrementMinutes}} Minuten aufgerundet.{{end}}
+  Die Menge steht in Stunden mit drei Nachkommastellen (z. B. 50 min = 0,833 Std.). Den Entwurf kannst du vor dem Festschreiben noch ändern;
+  wird er gelöscht oder die Rechnung storniert, sind die Zeiten wieder abrechenbar.</p>
+{{if $d.Entries}}
+<form method="post" action="/projects/{{$p.ID}}/bill">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <table class="list">
+  <thead><tr><th><span class="hidden">Auswahl</span></th><th>Datum</th><th>Aufgabe</th><th>Kommentar</th><th class="num">Erfasst</th><th class="num">Berechnet (Std.)</th></tr></thead>
+  <tbody>
+  {{range $d.Entries}}
+  <tr>
+    <td><input type="checkbox" name="entry" value="{{.ID}}" {{if index $d.Selected .ID}}checked{{end}} aria-label="Eintrag vom {{date .Date}} abrechnen"></td>
+    <td>{{date .Date}}</td><td>{{.TaskTitle}}</td><td>{{.Note}}</td>
+    <td class="num">{{minutes .Minutes}}</td>
+    <td class="num">{{hoursMilli (index $d.Rounded .ID)}}</td>
+  </tr>
+  {{end}}
+  </tbody>
+  </table>
+  <fieldset class="card">
+    <legend>Positionen auf der Rechnung</legend>
+    <label class="inline"><input type="radio" name="group" value="entry" {{if eq $d.Group "entry"}}checked{{end}}> eine Position je Eintrag (Datum, Aufgabe, Kommentar)</label>
+    <label class="inline"><input type="radio" name="group" value="task" {{if eq $d.Group "task"}}checked{{end}}> eine Position je Aufgabe</label>
+    <label class="inline"><input type="radio" name="group" value="total" {{if eq $d.Group "total"}}checked{{end}}> eine Position für alles</label>
+  </fieldset>
+  <div class="actions"><button class="primary">{{template "icon" "file-text"}}Rechnungsentwurf erstellen</button></div>
+</form>
+{{else}}
+<p>Keine abrechenbaren Zeiten offen.</p>
+{{end}}
+{{end}}

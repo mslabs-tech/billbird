@@ -1,0 +1,27 @@
+{{define "content"}}
+{{$d := .Data}}{{$e := $d.E}}
+<div class="row-head"><h1>Zeiteintrag</h1><a class="btn" href="/projects/{{$e.ProjectID}}">Zum Projekt</a></div>
+{{if $e.Billed}}
+<p>Abgerechnet mit <a href="/invoices/{{$e.InvoiceID}}">{{with $e.InvoiceNumber}}Rechnung {{.}}{{else}}Rechnungsentwurf{{end}}</a> – nicht mehr änderbar.
+  Wird der Entwurf gelöscht oder die Rechnung storniert, ist der Eintrag wieder frei.</p>
+{{else}}
+{{if $e.Running}}<p class="flash">Für diesen Eintrag läuft die Stoppuhr seit {{datetime $e.StartedAt}}. Mit „Speichern“ wird sie mit der eingetragenen Dauer beendet.</p>{{end}}
+<form method="post" action="/times/{{$e.ID}}" class="card grid">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <input type="hidden" name="back" value="/projects/{{$e.ProjectID}}">
+  <label class="span2">Projekt<select name="project_id">{{range $d.Projects}}<option value="{{.ID}}" {{if eq .ID $e.ProjectID}}selected{{end}}>{{.Name}}{{with .CustName}} – {{.}}{{end}}</option>{{end}}</select></label>
+  <label class="span2">Aufgabe<select name="task_id"><option value="0">–</option>{{range $d.Tasks}}<option value="{{.ID}}" {{if eq .ID $e.TaskID}}selected{{end}}>{{.Title}}</option>{{end}}</select>
+    <small>Aufgaben des bisherigen Projekts; beim Wechsel des Projekts „–“ wählen</small></label>
+  <label>Datum<input type="date" name="date" value="{{$e.Date}}" required></label>
+  <label>Dauer<input name="duration" value="{{$d.Duration}}" required placeholder="1:30"><small>1:30, 1,5 oder 90 min</small></label>
+  <label class="inline"><input type="checkbox" name="billable" value="1" {{if $e.Billable}}checked{{end}}> abrechenbar</label>
+  <label class="span4">Kommentar<input name="note" value="{{$e.Note}}" maxlength="500"></label>
+  <div class="actions span4"><button class="primary">Speichern</button></div>
+</form>
+<form method="post" action="/times/{{$e.ID}}/delete" class="danger-zone">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <input type="hidden" name="back" value="/projects/{{$e.ProjectID}}">
+  <button class="danger" data-confirm="Zeiteintrag löschen?">{{template "icon" "trash-2"}}Löschen</button>
+</form>
+{{end}}
+{{end}}

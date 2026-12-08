@@ -1,0 +1,97 @@
+{{define "content"}}
+{{$d := .Data}}{{$p := $d.P}}{{$f := $d.F}}
+<div class="row-head">
+  <h1>{{$p.Name}} <span class="tag">{{$p.StatusLabel}}</span></h1>
+  <a class="btn" href="/projects/{{$p.ID}}/edit">{{template "icon" "pencil"}}Bearbeiten</a>
+  <a class="btn" href="/times?projekt={{$p.ID}}">{{template "icon" "clock"}}Zeit erfassen</a>
+  {{if $p.UnbilledMinutes}}<a class="btn primary" href="/projects/{{$p.ID}}/bill">{{template "icon" "file-text"}}Zeiten abrechnen</a>{{end}}
+</div>
+<p class="muted">{{if $p.CustomerID}}Kunde: <a href="/customers/{{$p.CustomerID}}">{{$p.CustName}}</a>{{else}}ohne Kunde{{end}}
+  {{if $p.HourlyRateCents}} · Stundensatz {{eur $p.HourlyRateCents}}{{end}}
+  {{if gt $p.IncrementMinutes 1}} · Takt {{$p.IncrementMinutes}} min{{end}}</p>
+{{with $p.Description}}<p class="pre">{{.}}</p>{{end}}
+
+<div class="kpis">
+  <div class="kpi"><span>Umsatz{{if not $d.SmallBusiness}} (netto){{end}}</span><strong>{{eur $f.RevenueCents}}</strong><small>bezahlt {{eur $f.PaidCents}} · offen {{eur $f.OpenCents}}</small></div>
+  <div class="kpi"><span>Kosten{{if not $d.SmallBusiness}} (netto){{end}}</span><strong>{{eur $f.CostCents}}</strong><small>aus {{len $d.Receipts}} Beleg(en)</small></div>
+  <div class="kpi"><span>Ergebnis</span><strong>{{eur $f.ResultCents}}</strong><small>Umsatz − Kosten</small></div>
+  <div class="kpi"><span>Nicht abgerechnet</span><strong>{{minutes $f.UnbilledMinutes}} Std.</strong><small>{{if $p.HourlyRateCents}}≈ {{eur $f.UnbilledCents}} netto{{else}}kein Stundensatz{{end}}</small></div>
+</div>
+
+{{if or $p.BudgetCents $p.BudgetMinutes}}
+<div class="card">
+  <h3>Budget</h3>
+  {{if $p.BudgetCents}}
+  <p><label>{{eur $f.BudgetUsedCents}} von {{eur $p.BudgetCents}} ({{$f.BudgetPercent}} %)
+    <progress class="budget {{if gt $f.BudgetPercent 100}}over{{end}}" max="100" value="{{if gt $f.BudgetPercent 100}}100{{else}}{{$f.BudgetPercent}}{{end}}"></progress></label>
+    <small class="muted">berechnet (netto, inkl. Stornos) plus nicht abgerechnete Zeiten zum Stundensatz{{if gt $f.BudgetPercent 100}} – <strong>Budget überschritten</strong>{{end}}</small></p>
+  {{end}}
+  {{if $p.BudgetMinutes}}
+  <p><label>{{minutes $p.Minutes}} von {{minutes $p.BudgetMinutes}} Std. ({{$f.HoursPercent}} %)
+    <progress class="budget {{if gt $f.HoursPercent 100}}over{{end}}" max="100" value="{{if gt $f.HoursPercent 100}}100{{else}}{{$f.HoursPercent}}{{end}}"></progress></label>
+    <small class="muted">alle erfassten Zeiten (auch nicht abrechenbare){{if gt $f.HoursPercent 100}} – <strong>Stundenbudget überschritten</strong>{{end}}</small></p>
+  {{end}}
+</div>
+{{end}}
+
+<h2 id="aufgaben">Aufgaben</h2>
+<form method="post" action="/projects/{{$p.ID}}/tasks" class="inline-form">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <input name="title" maxlength="200" required placeholder="Neue Aufgabe" aria-label="Neue Aufgabe">
+  <button>{{template "icon" "plus"}}Hinzufügen</button>
+</form>
+<table class="list">
+<thead><tr><th>Aufgabe</th><th class="num">Erfasst (Std.)</th><th></th></tr></thead>
+<tbody>
+{{range $d.Tasks}}
+<tr>
+  <td>{{if .Done}}<s class="muted">{{.Title}}</s> <small class="muted">erledigt {{datetime .DoneAt}}</small>{{else}}{{.Title}}{{end}}</td>
+  <td class="num">{{if .Minutes}}{{minutes .Minutes}}{{end}}</td>
+  <td class="num">
+    <form method="post" action="/tasks/{{.ID}}" class="inline-form"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+      {{if .Done}}<button class="small" name="action" value="open">wieder öffnen</button>{{else}}<button class="small" name="action" value="done">{{template "icon" "check"}}erledigt</button>{{end}}
+      {{if not .Minutes}}<button class="small danger" name="action" value="delete" data-confirm="Aufgabe „{{.Title}}“ löschen?">Löschen</button>{{end}}
+    </form>
+  </td>
+</tr>
+{{else}}
+<tr><td colspan="3" class="muted">Noch keine Aufgaben.</td></tr>
+{{end}}
+</tbody>
+</table>
+
+<h2>Zeiten</h2>
+<table class="list">
+<thead><tr><th>Datum</th><th>Aufgabe</th><th>Kommentar</th><th class="num">Dauer</th><th>Abrechnung</th></tr></thead>
+<tbody>
+{{range $d.Entries}}
+<tr>
+  <td>{{if .Billed}}{{date .Date}}{{else}}<a href="/times/{{.ID}}">{{date .Date}}</a>{{end}}</td>
+  <td>{{.TaskTitle}}</td>
+  <td>{{.Note}}</td>
+  <td class="num">{{minutes .Minutes}}</td>
+  <td>{{if .Billed}}<a href="/invoices/{{.InvoiceID}}">{{with .InvoiceNumber}}{{.}}{{else}}Entwurf{{end}}</a>{{else if .Billable}}<span class="tag">offen</span>{{else}}<span class="muted">nicht abrechenbar</span>{{end}}</td>
+</tr>
+{{else}}
+<tr><td colspan="5" class="muted">Noch keine Zeiten erfasst.</td></tr>
+{{end}}
+</tbody>
+</table>
+{{if eq (len $d.Entries) 50}}<p class="muted"><small>Die letzten 50 Einträge; ältere im <a href="/times">Wochenbericht</a>.</small></p>{{end}}
+
+<h2>Dokumente</h2>
+<p class="muted"><small>Rechnungen, Angebote und Belege werden im jeweiligen Dokument dem Projekt zugeordnet (Feld „Projekt“).
+  <a href="/invoices/new?customer={{$p.CustomerID}}&amp;projekt={{$p.ID}}">Neue Rechnung</a> ·
+  <a href="/quotes/new?customer={{$p.CustomerID}}&amp;projekt={{$p.ID}}">Neues Angebot</a> ·
+  <a href="/receipts/new?projekt={{$p.ID}}">Neuer Beleg</a></small></p>
+<table class="list">
+<thead><tr><th>Art</th><th>Nr.</th><th>Datum</th><th>Name</th><th class="num">Netto</th><th>Status</th></tr></thead>
+<tbody>
+{{range $d.Quotes}}<tr class="click" data-href="/quotes/{{.ID}}"><td>Angebot</td><td><a href="/quotes/{{.ID}}">{{with .Number}}{{.}}{{else}}Entwurf{{end}}</a></td><td>{{date .IssueDate}}</td><td>{{.CustName}}</td><td class="num">{{eur .NetCents}}</td><td>{{quoteStatus .Status}}</td></tr>{{end}}
+{{range $d.Invoices}}<tr class="click" data-href="/invoices/{{.ID}}"><td>{{if eq .Kind "cancellation"}}Stornorechnung{{else}}Rechnung{{end}}</td><td><a href="/invoices/{{.ID}}">{{with .Number}}{{.}}{{else}}Entwurf{{end}}</a></td><td>{{date .IssueDate}}</td><td>{{.CustName}}</td><td class="num">{{eur .NetCents}}</td><td>{{statusLabel .Status}}</td></tr>{{end}}
+{{range $d.Receipts}}<tr class="click" data-href="/receipts/{{.ID}}"><td>{{if eq .Kind "income"}}Einnahme-Beleg{{else}}Ausgabe-Beleg{{end}}</td><td><a href="/receipts/{{.ID}}">{{.Number}}</a></td><td>{{date .Date}}</td><td>{{.Supplier}}</td><td class="num">{{eur .NetCents}}</td><td>{{if .PaidAt}}bezahlt{{else}}offen{{end}}</td></tr>{{end}}
+{{if not (or $d.Quotes $d.Invoices $d.Receipts)}}<tr><td colspan="6" class="muted">Noch keine Dokumente zugeordnet.</td></tr>{{end}}
+</tbody>
+</table>
+{{if $f.QuotesCents}}<p class="muted"><small>Offene und angenommene Angebote, noch nicht berechnet: {{eur $f.QuotesCents}} netto.</small></p>{{end}}
+{{end}}

@@ -85,7 +85,7 @@ Stand: 8. Dezember 2026
 | Mehrere Vorlagen je Dokumentart | 🟡 | niedrig | S | Textvorlagen (Betreff, Einleitung, Schlusstext) für Rechnungen und Angebote, im Entwurf wählbar ([Handbuch](gestaltung.md#textvorlagen)); fehlt: eigenes Briefpapier/eigene Schrift je Vorlage |
 | Schriftauswahl / eigene Schriften | ✅ | niedrig | – | Go Sans, Go Mono oder eigene TrueType-Schrift (normal/fett), Prüfung auf Einbettungsrecht und nötige Zeichen ([Handbuch](gestaltung.md#schrift)) |
 | Freies Layout per Stylesheet | ➖ | niedrig | XL | PDF wird direkt erzeugt, nicht aus HTML |
-| Eigene Datenfelder an Kontakten/Projekten | 🟡 | niedrig | S | eigene Felder an Kunden und Lieferanten, Kundenfelder optional im Infoblock von Rechnung, Angebot und Mahnung (als Schnappschuss) ([Handbuch](gestaltung.md#eigene-felder)); fehlt: CSV-Import/-Export und API; Projekte gibt es noch nicht |
+| Eigene Datenfelder an Kontakten/Projekten | 🟡 | niedrig | S | eigene Felder an Kunden und Lieferanten, Kundenfelder optional im Infoblock von Rechnung, Angebot und Mahnung (als Schnappschuss) ([Handbuch](gestaltung.md#eigene-felder)); fehlt: CSV-Import/-Export und API, eigene Felder an Projekten |
 
 ## 4. Mahnwesen und Zahlungseingang
 
@@ -117,7 +117,7 @@ Stand: 8. Dezember 2026
 | Wiederkehrende Belege | 🟡 | niedrig | S | über Bankregeln und Lernen abgedeckt, kein eigener Zeitplan |
 | Belege per E-Mail einsenden (eigener Posteingang) | ❌ | mittel | L | IMAP-Abruf eines Postfachs; Zugangsdaten nur über Umgebungsvariablen |
 | Automatische Inhaltserkennung (Text aus PDF/Foto) | 🟡 | mittel | L | E-Rechnungen werden ausgelesen; für PDFs mit Textebene machbar, OCR für Fotos nur lokal (kein externer Dienst) |
-| Belege an Kunden/Projekte weiterberechnen | ❌ | niedrig | M | setzt Projekte voraus |
+| Belege an Kunden/Projekte weiterberechnen | ❌ | niedrig | M | Belege lassen sich Projekten zuordnen (Kosten in der Projektübersicht); Weiterberechnen als Rechnungsposition fehlt |
 | Belege automatisch aus Online-Portalen abrufen (Lieferanten-Kundenkonten) | ➖ | niedrig | XL | je Portal eigene Anbindung; über Posteingang per E-Mail meist ausreichend |
 | Volltextsuche im Belegarchiv (auch im Dateiinhalt) | 🟡 | niedrig | M | Suche über Lieferant, Nummer, Beschreibung; nicht im PDF-Text |
 | Überweisung für offenen Beleg vorbereiten (QR-Code aus Beleg-IBAN oder SEPA-Datei) | ✅ | niedrig | – | GiroCode am offenen Beleg (IBAN aus E-Rechnung oder Lieferant, Zahlbetrag, Verwendungszweck); keine SEPA-Datei; Zahlungsauslösung über die Bank-Schnittstelle bewusst nicht (nur Lesezugriff) ([Handbuch](lieferanten.md#überweisen-per-qr-code)) |
@@ -145,11 +145,14 @@ Stand: 8. Dezember 2026
 
 | Funktion | Stand | Wichtigkeit | Aufwand | Notiz |
 |---|---|---|---|---|
-| Projekte mit Status, Budget, Dokument- und Finanzübersicht | ❌ | niedrig–mittel | L | |
-| Aufgaben je Projekt | ❌ | niedrig | M | |
-| Zeiterfassung im Browser (Stoppuhr, nachtragen, Kommentar) | ❌ | niedrig–mittel | M | |
-| Zeiten direkt abrechnen (Zeiten → Rechnungspositionen) | ❌ | mittel, falls nach Stunden abgerechnet wird | S | nach Zeiterfassung |
-| Wochenbericht Zeiten | ❌ | niedrig | S | |
+| Projekte mit Status, Budget, Dokument- und Finanzübersicht | ✅ | niedrig–mittel | L | Status aktiv/pausiert/abgeschlossen, Budget in € und Stunden, Rechnungen/Angebote/Belege zuordnen (auch nachträglich, nicht auf dem Dokument), Umsatz, Kosten, Ergebnis ([Handbuch](projekte.md)) |
+| Aufgaben je Projekt | ✅ | niedrig | M | Liste zum Abhaken, Zeit je Aufgabe |
+| Zeiterfassung im Browser (Stoppuhr, nachtragen, Kommentar) | ✅ | niedrig–mittel | M | eine Stoppuhr, Nachtragen mit 1:30 / 1,5 / 90 min, abrechenbar ja/nein |
+| Zeiten direkt abrechnen (Zeiten → Rechnungspositionen) | ✅ | mittel, falls nach Stunden abgerechnet wird | S | Abrechnungstakt, Positionen je Eintrag/Aufgabe/gesamt, Einträge gesperrt; frei nach Löschen des Entwurfs oder Storno |
+| Wochenbericht Zeiten | ✅ | niedrig | S | ISO-Kalenderwoche, Projekte × Tage |
+| Zeiten als CSV exportieren, Monats-/Jahresbericht | ❌ | niedrig | S | bisher nur Wochenbericht auf der Seite |
+| Projekte und Zeiten in Schnellsuche und API | ❌ | niedrig | S | |
+| Stundennachweis als Anlage zur Rechnung (PDF) | ❌ | niedrig | M | bisher nur Positionen je Eintrag auf der Rechnung |
 | Zusammenarbeit im Team, Zeiten je Mitarbeiter | ➖ | niedrig | L | Zielgruppe: ein Benutzer |
 
 ## 9. Bank
@@ -241,8 +244,7 @@ Gewichtet nach Nutzen und rechtlicher Notwendigkeit im Verhältnis zum Aufwand:
 | 1 | **Export für die Steuerberatung** (Buchungsstapel mit SKR03/04) | L | lohnt sich, sobald eine Steuerberatung beteiligt ist |
 | 2 | **Englische Rechnungen** | M | bei ausländischen Kunden |
 | 3 | **Beleg-Posteingang per E-Mail**, Texterkennung aus PDFs | L | spart Arbeit, aber nicht dringend |
-| 4 | **Projekte und Zeiterfassung** | L | nur bei Abrechnung nach Aufwand |
-| 5 | **Kassenbuch** | M | nur bei Bargeschäft |
+| 4 | **Kassenbuch** | M | nur bei Bargeschäft |
 
 **Zurückgestellt** – der Schwerpunkt liegt vorerst auf Kleinunternehmern (§ 19 UStG) mit Kunden im Inland; wieder
 aufnehmen, sobald der jeweilige Anlass eintritt:

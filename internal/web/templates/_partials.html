@@ -126,3 +126,23 @@
   {{end}}
   <p class="span4 muted"><small><a href="/settings/felder">Eigene Felder verwalten</a></small></p>
 {{end}}{{end}}
+
+{{/* projectField: Projektauswahl im Formular eines Entwurfs bzw. Belegs; Argument = ausgewähltes Projekt */}}
+{{define "projectField"}}{{$sel := .}}{{$list := projectOptions $sel}}
+{{if $list}}<label class="span2">Projekt
+  <select name="project"><option value="0">– kein Projekt –</option>
+    {{range $list}}<option value="{{.ID}}" {{if eq .ID $sel}}selected{{end}}>{{.Name}}{{with .CustName}} – {{.}}{{end}}</option>{{end}}
+  </select><small>für die Projektübersicht, steht nicht auf dem Dokument</small></label>{{end}}
+{{end}}
+
+{{/* projectLink: Projekt eines festgeschriebenen Dokuments ändern (dict2x "Kind" … "ID" … "CSRF" …) */}}
+{{define "projectLink"}}{{$sel := docProject .Kind .ID}}{{$list := projectOptions $sel}}
+{{if $list}}<dt>Projekt</dt><dd>
+  <form method="post" action="/projects/link" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="doc" value="{{.ID}}">
+    <select name="project" aria-label="Projekt"><option value="0">– kein Projekt –</option>
+      {{range $list}}<option value="{{.ID}}" {{if eq .ID $sel}}selected{{end}}>{{.Name}}</option>{{end}}
+    </select>
+    <button class="small">ändern</button>
+  </form>{{if $sel}} <a href="/projects/{{$sel}}">öffnen</a>{{end}}</dd>{{end}}
+{{end}}

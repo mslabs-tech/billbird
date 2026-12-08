@@ -1,0 +1,97 @@
+{{define "taskSelect"}}
+<select name="task_id" data-task-select><option value="0">– keine Aufgabe –</option>
+  {{range .A}}{{$tasks := index $.B .ID}}{{if $tasks}}<optgroup label="{{.Name}}" data-project="{{.ID}}">{{range $tasks}}<option value="{{.ID}}">{{.Title}}</option>{{end}}</optgroup>{{end}}{{end}}
+</select>
+{{end}}
+{{define "projectPick"}}
+<select name="project_id" required data-project-select><option value="">– Projekt wählen –</option>
+  {{$sel := .B}}{{range .A}}<option value="{{.ID}}" {{if eq .ID $sel}}selected{{end}}>{{.Name}}{{with .CustName}} – {{.}}{{end}}</option>{{end}}
+</select>
+{{end}}
+
+{{define "content"}}
+{{$d := .Data}}{{$w := $d.Week}}{{$f := $d.Form}}
+<div class="row-head"><h1>Zeiterfassung</h1><a class="btn" href="/projects">{{template "icon" "briefcase"}}Projekte</a></div>
+
+{{with $d.Running}}
+<div class="card timer-card">
+  <h3>{{template "icon" "clock"}} Stoppuhr läuft <span class="timer" data-started="{{.StartedAt}}">seit {{datetime .StartedAt}}</span></h3>
+  <p><a href="/projects/{{.ProjectID}}">{{.ProjectName}}</a>{{with .TaskTitle}} · {{.}}{{end}}{{with .Note}} · {{.}}{{end}}{{if not .Billable}} · <span class="muted">nicht abrechenbar</span>{{end}}</p>
+  <form method="post" action="/timer/stop" class="inline-form">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <button class="primary">{{template "icon" "square"}}Stoppen</button>
+    <a class="btn" href="/times/{{.ID}}">Dauer von Hand eintragen</a>
+  </form>
+  <small class="muted">Beim Stoppen wird auf volle Minuten aufgerundet. Nach mehr als 24 Stunden bitte die Dauer von Hand eintragen.</small>
+</div>
+{{end}}
+
+{{if not $d.Projects}}
+<p class="card">Noch kein aktives Projekt. <a href="/projects/new">Projekt anlegen</a> – Zeiten werden immer einem Projekt zugeordnet.</p>
+{{else}}
+<div class="cols">
+<form method="post" action="/timer/start" class="card grid">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <h3 class="span4">Stoppuhr starten</h3>
+  <label class="span2">Projekt{{template "projectPick" dict2 $d.Projects $f.ProjectID}}</label>
+  <label class="span2">Aufgabe{{template "taskSelect" dict2 $d.Projects $d.Tasks}}</label>
+  <label class="span4">Kommentar<input name="note" maxlength="500"></label>
+  <label class="inline span4"><input type="checkbox" name="billable" value="1" checked> abrechenbar</label>
+  <div class="actions span4"><button class="primary">{{template "icon" "play"}}Starten</button>
+    {{if $d.Running}}<small class="muted">beendet die laufende Stoppuhr</small>{{end}}</div>
+</form>
+
+<form method="post" action="/times" class="card grid" id="nachtragen">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <h3 class="span4">Zeit nachtragen</h3>
+  <label class="span2">Projekt{{template "projectPick" dict2 $d.Projects $f.ProjectID}}</label>
+  <label class="span2">Aufgabe{{template "taskSelect" dict2 $d.Projects $d.Tasks}}</label>
+  <label>Datum<input type="date" name="date" value="{{$f.Date}}" required></label>
+  <label>Dauer<input name="duration" value="{{$d.Duration}}" required placeholder="1:30"><small>1:30, 1,5 oder 90 min</small></label>
+  <label class="inline span2"><input type="checkbox" name="billable" value="1" {{if $f.Billable}}checked{{end}}> abrechenbar</label>
+  <label class="span4">Kommentar<input name="note" value="{{$f.Note}}" maxlength="500"></label>
+  <div class="actions span4"><button class="primary">{{template "icon" "plus"}}Speichern</button></div>
+</form>
+</div>
+{{end}}
+
+<div class="row-head" id="woche">
+  <h2>KW {{$w.Week}}/{{$w.Year}} <small class="muted">{{date (index $w.Days 0)}} – {{date (index $w.Days 6)}}</small></h2>
+  <a class="btn small" href="/times{{$d.Prev}}#woche">← Vorwoche</a>
+  {{if not $d.IsCurrent}}<a class="btn small" href="/times{{$d.Current}}#woche">aktuelle Woche</a>{{end}}
+  <a class="btn small" href="/times{{$d.Next}}#woche">Folgewoche →</a>
+</div>
+<table class="list week">
+<thead><tr><th>Projekt</th>{{range $i, $day := $w.Days}}<th class="num">{{index (list "Mo" "Di" "Mi" "Do" "Fr" "Sa" "So") $i}}<br><small>{{slice (date $day) 0 6}}</small></th>{{end}}<th class="num">Summe</th></tr></thead>
+<tbody>
+{{range $w.Rows}}
+<tr><td><a href="/projects/{{.ProjectID}}">{{.ProjectName}}</a>{{with .CustName}} <small class="muted">{{.}}</small>{{end}}</td>
+  {{range .Days}}<td class="num">{{if .}}{{minutes .}}{{end}}</td>{{end}}
+  <td class="num"><strong>{{minutes .Total}}</strong></td></tr>
+{{else}}
+<tr><td colspan="9" class="muted">In dieser Woche keine Zeiten.</td></tr>
+{{end}}
+</tbody>
+{{if $w.Rows}}
+<tfoot><tr><th>Summe</th>{{range $w.DayTotals}}<th class="num">{{if .}}{{minutes .}}{{end}}</th>{{end}}<th class="num">{{minutes $w.Total}}</th></tr>
+<tr><td colspan="9" class="muted"><small>davon abrechenbar {{minutes $w.Billable}} Std. · Angaben in Stunden:Minuten, wie erfasst (ohne Abrechnungstakt)</small></td></tr></tfoot>
+{{end}}
+</table>
+
+{{if $w.Entries}}
+<h3>Einträge der Woche</h3>
+<table class="list">
+<thead><tr><th>Datum</th><th>Projekt</th><th>Aufgabe</th><th>Kommentar</th><th class="num">Dauer</th><th>Abrechnung</th><th></th></tr></thead>
+<tbody>
+{{range $w.Entries}}
+<tr>
+  <td>{{date .Date}}</td><td><a href="/projects/{{.ProjectID}}">{{.ProjectName}}</a></td><td>{{.TaskTitle}}</td><td>{{.Note}}</td>
+  <td class="num">{{minutes .Minutes}}</td>
+  <td>{{if .Billed}}<a href="/invoices/{{.InvoiceID}}">{{with .InvoiceNumber}}{{.}}{{else}}Entwurf{{end}}</a>{{else if .Billable}}<span class="tag">offen</span>{{else}}<span class="muted">nicht abrechenbar</span>{{end}}</td>
+  <td class="num">{{if not .Billed}}<a class="btn small" href="/times/{{.ID}}">Bearbeiten</a>{{end}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+{{end}}

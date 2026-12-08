@@ -1,0 +1,30 @@
+{{define "content"}}
+{{$d := .Data}}{{$p := $d.P}}
+<div class="row-head"><h1>{{if $p.ID}}{{$p.Name}} bearbeiten{{else}}Neues Projekt{{end}}</h1>
+  <a class="btn" href="{{if $p.ID}}/projects/{{$p.ID}}{{else}}/projects{{end}}">Abbrechen</a></div>
+<form method="post" action="{{if $p.ID}}/projects/{{$p.ID}}{{else}}/projects{{end}}" class="card grid">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <label class="span2">Name *<input name="name" value="{{$p.Name}}" maxlength="120" required placeholder="z. B. Website-Relaunch"></label>
+  <label>Kunde<select name="customer_id"><option value="0">– ohne Kunde –</option>
+    {{range $d.Customers}}<option value="{{.ID}}" {{if eq .ID $p.CustomerID}}selected{{end}}>{{.Name}}{{with .Number}} ({{.}}){{end}}</option>{{end}}
+  </select><small>nötig zum Abrechnen der Zeiten</small></label>
+  <label>Status<select name="status">
+    {{range $k, $v := $d.Statuses}}<option value="{{$k}}" {{if eq $k $p.Status}}selected{{end}}>{{$v}}</option>{{end}}
+  </select></label>
+  <label>Stundensatz (netto)<input name="rate" inputmode="decimal" value="{{if $p.HourlyRateCents}}{{inCents $p.HourlyRateCents}}{{end}}" placeholder="0,00"><small>für „Zeiten abrechnen“</small></label>
+  <label>Abrechnungstakt<select name="increment">
+    {{range $d.Increments}}<option value="{{.}}" {{if eq . $p.IncrementMinutes}}selected{{end}}>{{if eq . 1}}minutengenau{{else}}{{.}} Minuten{{end}}</option>{{end}}
+  </select><small>jeder Eintrag wird darauf aufgerundet</small></label>
+  <label>Budget (netto)<input name="budget" inputmode="decimal" value="{{if $p.BudgetCents}}{{inCents $p.BudgetCents}}{{end}}" placeholder="kein Budget"></label>
+  <label>Stundenbudget<input name="budget_hours" inputmode="decimal" value="{{if $p.BudgetMinutes}}{{hoursMilli $p.BudgetMinutes}}{{end}}" placeholder="z. B. 40 oder 12,5"><small>in Stunden</small></label>
+  <label class="span4">Beschreibung<textarea name="description" rows="4" maxlength="5000">{{$p.Description}}</textarea></label>
+  <div class="actions span4"><button class="primary">Speichern</button></div>
+</form>
+{{if $p.ID}}
+<form method="post" action="/projects/{{$p.ID}}/delete" class="danger-zone">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <button class="danger" data-confirm="Projekt „{{$p.Name}}“ löschen?">{{template "icon" "trash-2"}}Projekt löschen</button>
+  <small class="muted">Nur ohne Zeiten und zugeordnete Dokumente möglich; sonst auf „abgeschlossen“ setzen.</small>
+</form>
+{{end}}
+{{end}}

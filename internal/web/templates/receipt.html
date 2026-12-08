@@ -25,6 +25,7 @@
       </select>
       {{range categories $r.Kind}}{{if and (eq .Key $r.Category) .Hint}}<small>{{.Hint}}</small>{{end}}{{end}}
     </label>
+    {{template "projectField" .Data.Project}}
     <label>Bruttobetrag *<input name="gross" id="r-gross" inputmode="decimal" value="{{if $r.GrossCents}}{{inCents $r.GrossCents}}{{end}}" required></label>
     {{if .Data.Settings.SmallBusiness}}
     <label>Steuer (Vorsteuer)<input name="tax" id="r-tax" inputmode="decimal" value="{{inCents $r.TaxCents}}"><small>Als Kleinunternehmer ohne Vorsteuerabzug: 0 lassen – der Bruttobetrag ist die Ausgabe.</small></label>

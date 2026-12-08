@@ -25,6 +25,8 @@
     <a href="/invoices" {{if eq .Nav "invoices"}}class="active" aria-current="page"{{end}}>{{template "icon" "file-text"}}<span>Rechnungen</span></a>
     <a href="/dunning" {{if eq .Nav "dunning"}}class="active" aria-current="page"{{end}}>{{template "icon" "circle-alert"}}<span>Mahnwesen</span></a>
     <a href="/outbox" {{if eq .Nav "outbox"}}class="active" aria-current="page"{{end}}>{{template "icon" "send"}}<span>Postausgang</span></a>
+    <a href="/projects" {{if eq .Nav "projects"}}class="active" aria-current="page"{{end}}>{{template "icon" "briefcase"}}<span>Projekte</span></a>
+    <a href="/times" {{if eq .Nav "times"}}class="active" aria-current="page"{{end}}>{{template "icon" "clock"}}<span>Zeiten</span>{{with runningTimer}}<span class="nav-badge timer-dot" title="Stoppuhr läuft: {{.ProjectName}}" aria-label="Stoppuhr läuft">●</span>{{end}}</a>
     <a href="/recurring" {{if eq .Nav "recurring"}}class="active" aria-current="page"{{end}}>{{template "icon" "repeat"}}<span>Wiederkehrend</span></a>
     <a href="/articles" {{if eq .Nav "articles"}}class="active" aria-current="page"{{end}}>{{template "icon" "tags"}}<span>Artikel</span></a>
     <a href="/customers" {{if eq .Nav "customers"}}class="active" aria-current="page"{{end}}>{{template "icon" "users"}}<span>Kunden</span></a>

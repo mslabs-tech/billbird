@@ -79,6 +79,7 @@ type quoteForm struct {
 	Customers []store.Customer
 	Settings  store.Settings
 	Templates []store.DocTemplate // Textvorlagen für Angebote
+	Project   int64               // ausgewähltes Projekt
 }
 
 func (s *Server) renderQuoteForm(w http.ResponseWriter, rs *reqState, q *store.Quote, errMsg string) error {
@@ -98,7 +99,8 @@ func (s *Server) renderQuoteForm(w http.ResponseWriter, rs *reqState, q *store.Q
 	if err != nil {
 		return err
 	}
-	return s.render(w, rs, "quote_edit", Page{Title: title, Nav: "quotes", Error: errMsg, Data: quoteForm{Inv: q, Customers: custs, Settings: settings, Templates: tpls}})
+	return s.render(w, rs, "quote_edit", Page{Title: title, Nav: "quotes", Error: errMsg, Data: quoteForm{Inv: q, Customers: custs, Settings: settings, Templates: tpls,
+		Project: s.formProject(rs, "quote", q.ID)}})
 }
 
 func newQuote(settings store.Settings) *store.Quote {
@@ -114,6 +116,7 @@ func (s *Server) quoteNew(w http.ResponseWriter, r *http.Request, rs *reqState) 
 		return err
 	}
 	q := newQuote(settings)
+	takeProject(r, rs, "projekt")
 	if id := formInt(r, "customer"); id > 0 {
 		if c, err := s.st.Customer(id); err == nil {
 			q.ApplyCustomer(c)
@@ -143,6 +146,7 @@ func (s *Server) quoteSave(w http.ResponseWriter, r *http.Request, rs *reqState)
 			return badRequest("Das Angebot ist schon ausgestellt.")
 		}
 	}
+	takeProject(r, rs, "project")
 	// Kopf und Positionen wie bei der Rechnung; „Fällig am“ ist hier „Gültig bis“
 	if err := s.invoiceFromForm(r, &q.Invoice); err != nil {
 		var he httpError
@@ -157,6 +161,9 @@ func (s *Server) quoteSave(w http.ResponseWriter, r *http.Request, rs *reqState)
 		if ve := (store.ValidationError{}); errors.As(err, &ve) {
 			return s.renderQuoteForm(w, rs, q, ve.Msg)
 		}
+		return err
+	}
+	if err := s.saveDocProject(r, "quote", q.ID); err != nil {
 		return err
 	}
 	s.st.Audit(rs.user.Username, "angebot gespeichert", "quote", q.ID, money.EUR(q.GrossCents))

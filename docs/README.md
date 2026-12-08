@@ -18,6 +18,7 @@
 | [Rabatte](rabatte.md) | Rabatt je Position und auf die Gesamtsumme, Rechenweg, E-Rechnung |
 | [Artikelstamm](artikel.md) | Leistungen und Produkte mit Preisen, in Positionen einfügen, CSV-Import und -Export |
 | [Angebote](angebote.md) | Angebote ausstellen, versenden, in Rechnung umwandeln |
+| [Projekte und Zeiterfassung](projekte.md) | Projekte mit Budget und Finanzübersicht, Aufgaben, Stoppuhr, Wochenbericht, Zeiten abrechnen |
 | [Mahnwesen](mahnwesen.md) | Zahlungserinnerung, 1.–3. Mahnung, Gebühren, Versand |
 | [Anlagegüter](anlagen.md) | Abschreibung (AfA), Sammelposten, Anlageverzeichnis |
 | [Bankumsätze](bank.md) | Kontoabruf, Datei-Import, Abgleich, Regeln, Lernen |

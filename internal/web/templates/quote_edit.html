@@ -23,6 +23,7 @@
     <label class="span2">Kategorie
       <select name="category"><option value="">automatisch (wie bisher bei diesem Kunden)</option>{{range categories "revenue"}}<option value="{{.Key}}" {{if eq .Key $i.Category}}selected{{end}}>{{.Label}}</option>{{end}}</select>
       <small>wird in die Rechnung übernommen</small></label>
+    {{template "projectField" .Data.Project}}
     <label class="span4">Einleitung<textarea name="intro" rows="3">{{$i.Intro}}</textarea></label>
   </div>
 

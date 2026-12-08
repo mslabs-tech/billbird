@@ -46,6 +46,7 @@
           <select name="category">{{range categories "revenue"}}<option value="{{.Key}}" {{if eq .Key $i.Category}}selected{{end}}>{{.Label}}</option>{{end}}</select>
           <button class="small">ändern</button>
         </form></dd>
+      {{template "projectLink" dict2x "Kind" "invoice" "ID" $i.ID "CSRF" $.CSRF}}
       <dt>Quelle</dt><dd>{{$i.Source}}{{with $i.ExternalRef}} ({{.}}){{end}}{{if $i.RecurringID}} · <a href="/recurring/{{$i.RecurringID}}">Vorlage</a>{{end}}</dd>
     </dl>
   </div>

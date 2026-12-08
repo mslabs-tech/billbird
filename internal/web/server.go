@@ -139,6 +139,25 @@ func (s *Server) routes() http.Handler {
 	page("POST /invoices/{id}/category", s.invoiceCategory)
 	page("POST /invoices/{id}/eur-year", s.invoiceEURYear)
 	page("GET /dunning", s.dunningPage)
+	page("GET /projects", s.projectList)
+	page("GET /projects/new", s.projectNew)
+	page("POST /projects", s.projectSave)
+	page("GET /projects/{id}", s.projectShow)
+	page("GET /projects/{id}/edit", s.projectEdit)
+	page("POST /projects/{id}", s.projectSave)
+	page("POST /projects/{id}/delete", s.projectDelete)
+	page("POST /projects/{id}/tasks", s.taskAdd)
+	page("POST /tasks/{id}", s.taskUpdate)
+	page("GET /projects/{id}/bill", s.projectBillForm)
+	page("POST /projects/{id}/bill", s.projectBill)
+	page("POST /projects/link", s.projectLink)
+	page("GET /times", s.timesPage)
+	page("POST /times", s.timeSave)
+	page("GET /times/{id}", s.timeEdit)
+	page("POST /times/{id}", s.timeSave)
+	page("POST /times/{id}/delete", s.timeDelete)
+	page("POST /timer/start", s.timerStart)
+	page("POST /timer/stop", s.timerStop)
 	page("GET /articles", s.articleList)
 	page("GET /articles/new", s.articleForm)
 	page("GET /articles/export.csv", s.articleExport)
@@ -382,6 +401,10 @@ type ctxKey struct{}
 type reqState struct {
 	user *store.User
 	sess *store.Session
+	// project: Projektauswahl aus der Anfrage (?projekt= beim Anlegen, Feld „project“ beim Speichern);
+	// projectSet = vorhanden, sonst gilt die gespeicherte Zuordnung
+	project    int64
+	projectSet bool
 }
 
 type appHandler func(w http.ResponseWriter, r *http.Request, rs *reqState) error
@@ -559,6 +582,30 @@ func (s *Server) parseTemplates() error {
 		"portalLinks": func(kind string, id int64) []store.PortalLink {
 			list, _ := s.st.PortalLinks(store.PortalLinkFilter{Kind: kind, TargetID: id, ActiveOnly: true})
 			return list
+		},
+		// Projekte und Zeiten
+		"minutes":      store.FormatMinutes,
+		"hoursMilli":   func(m int64) string { return money.FormatTrim(store.HoursMilli(m), 3) },
+		"projectState": func(st string) string { return store.ProjectStatuses[st] },
+		// projectOptions: Projekte für eine Auswahl (aktive und pausierte; das gewählte immer dabei)
+		"projectOptions": func(selected int64) []store.Project {
+			list, _ := s.st.Projects(store.ProjectFilter{})
+			if selected > 0 {
+				for _, p := range list {
+					if p.ID == selected {
+						return list
+					}
+				}
+				if p, err := s.st.Project(selected); err == nil {
+					list = append(list, *p)
+				}
+			}
+			return list
+		},
+		"docProject": func(kind string, id int64) int64 { return s.st.DocProject(kind, id) },
+		"runningTimer": func() *store.TimeEntry {
+			e, _ := s.st.RunningTimer()
+			return e
 		},
 		"add":      func(a, b int64) int64 { return a + b },
 		"mul":      func(a, b int64) int64 { return a * b },

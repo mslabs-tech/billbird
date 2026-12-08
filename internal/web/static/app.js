@@ -433,3 +433,33 @@
     });
   });
 })();
+
+// Zeiterfassung: laufende Stoppuhr anzeigen, Aufgaben passend zum gewählten Projekt
+(function () {
+  document.querySelectorAll(".timer[data-started]").forEach(function (el) {
+    var start = Date.parse(el.dataset.started);
+    if (isNaN(start)) return;
+    var tick = function () {
+      var s = Math.max(0, Math.floor((Date.now() - start) / 1000));
+      var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60;
+      el.textContent = h + ":" + String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0");
+    };
+    tick();
+    setInterval(tick, 1000);
+  });
+  document.querySelectorAll("select[data-project-select]").forEach(function (sel) {
+    var task = sel.form && sel.form.querySelector("select[data-task-select]");
+    if (!task) return;
+    var sync = function () {
+      Array.prototype.forEach.call(task.querySelectorAll("optgroup"), function (g) {
+        var show = g.dataset.project === sel.value;
+        g.hidden = !show;
+        g.disabled = !show;
+      });
+      var opt = task.options[task.selectedIndex];
+      if (opt && opt.parentNode.tagName === "OPTGROUP" && opt.parentNode.disabled) task.value = "0";
+    };
+    sel.addEventListener("change", sync);
+    sync();
+  });
+})();

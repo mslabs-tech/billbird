@@ -1,0 +1,38 @@
+{{define "content"}}
+{{$d := .Data}}
+<div class="row-head">
+  <h1>Projekte</h1>
+  <a class="btn primary" href="/projects/new">{{template "icon" "plus"}}Neues Projekt</a>
+</div>
+<p class="muted">Ein Projekt bündelt Zeiten, Aufgaben, Angebote, Rechnungen und Belege zu einem Auftrag und zeigt Budget und Ergebnis.
+  Erfasste Zeiten lassen sich direkt als Rechnungsentwurf abrechnen. <a href="/times">Zur Zeiterfassung</a></p>
+<form class="filter" method="get">
+  <input name="q" value="{{$d.Filter.Q}}" placeholder="Suchen nach Name, Kunde, Beschreibung">
+  <select name="status" aria-label="Status">
+    <option value="" {{if eq $d.Filter.Status ""}}selected{{end}}>aktiv und pausiert</option>
+    <option value="active" {{if eq $d.Filter.Status "active"}}selected{{end}}>aktiv</option>
+    <option value="paused" {{if eq $d.Filter.Status "paused"}}selected{{end}}>pausiert</option>
+    <option value="done" {{if eq $d.Filter.Status "done"}}selected{{end}}>abgeschlossen</option>
+    <option value="all" {{if eq $d.Filter.Status "all"}}selected{{end}}>alle</option>
+  </select>
+  <button>Anzeigen</button>
+</form>
+<table class="list">
+<thead><tr><th>Projekt</th><th>Kunde</th><th>Status</th><th class="num">Erfasst (Std.)</th><th class="num">Nicht abgerechnet</th><th class="num">Stundenbudget</th><th class="num">Stundensatz</th></tr></thead>
+<tbody>
+{{range $d.List}}
+<tr class="click" data-href="/projects/{{.ID}}">
+  <td><a href="/projects/{{.ID}}">{{.Name}}</a></td>
+  <td>{{.CustName}}</td>
+  <td><span class="tag">{{.StatusLabel}}</span></td>
+  <td class="num">{{minutes .Minutes}}</td>
+  <td class="num">{{if .UnbilledMinutes}}{{minutes .UnbilledMinutes}}{{else}}<span class="muted">–</span>{{end}}</td>
+  <td class="num">{{if .BudgetMinutes}}{{minutes .BudgetMinutes}}{{else}}<span class="muted">–</span>{{end}}</td>
+  <td class="num">{{if .HourlyRateCents}}{{eur .HourlyRateCents}}{{else}}<span class="muted">–</span>{{end}}</td>
+</tr>
+{{else}}
+<tr><td colspan="7" class="muted">Keine Projekte{{if $d.Filter.Q}} gefunden{{end}}.</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}

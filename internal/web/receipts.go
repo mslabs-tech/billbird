@@ -84,7 +84,8 @@ func (s *Server) renderReceipt(w http.ResponseWriter, rs *reqState, rc *store.Re
 	if err != nil {
 		return err
 	}
-	data := map[string]any{"R": rc, "Tx": tx, "Settings": settings, "Rate": "", "Today": store.Today()}
+	data := map[string]any{"R": rc, "Tx": tx, "Settings": settings, "Rate": "", "Today": store.Today(),
+		"Project": s.formProject(rs, "receipt", rc.ID)}
 	if rc.Kind == "expense" {
 		names, err := s.st.SupplierNames()
 		if err != nil {
@@ -125,6 +126,7 @@ func (s *Server) renderReceipt(w http.ResponseWriter, rs *reqState, rc *store.Re
 
 func (s *Server) receiptNew(w http.ResponseWriter, r *http.Request, rs *reqState) error {
 	rc := &store.Receipt{Kind: "expense", Date: store.Today(), Category: "sonstige"}
+	takeProject(r, rs, "projekt")
 	if r.URL.Query().Get("kind") == "income" {
 		rc.Kind, rc.Category = "income", "einnahme_sonstige"
 	} else if id := formInt(r, "supplier"); id > 0 {
@@ -211,6 +213,7 @@ func (s *Server) receiptSave(w http.ResponseWriter, r *http.Request, rs *reqStat
 	if err != nil {
 		return err
 	}
+	takeProject(r, rs, "project")
 	rc := &store.Receipt{Kind: "expense"}
 	if r.PathValue("id") != "" {
 		id, err := pathID(r)
@@ -288,6 +291,9 @@ func (s *Server) receiptSave(w http.ResponseWriter, r *http.Request, rs *reqStat
 				msg += " Datei " + fh.Filename + ": " + err.Error()
 			}
 		}
+	}
+	if err := s.saveDocProject(r, "receipt", rc.ID); err != nil {
+		return err
 	}
 	action := "beleg geändert"
 	if isNew {

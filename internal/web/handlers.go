@@ -352,6 +352,7 @@ type invoiceForm struct {
 	Rows      int
 	Terms     map[int64]store.Terms // geltende Zahlungsbedingungen je Kunde (für die Übernahme beim Kundenwechsel)
 	Templates []store.DocTemplate   // Textvorlagen für Rechnungen
+	Project   int64                 // ausgewähltes Projekt
 }
 
 func (s *Server) renderInvoiceForm(w http.ResponseWriter, rs *reqState, inv *store.Invoice, tx *store.BankTx, errMsg string) error {
@@ -384,6 +385,7 @@ func (s *Server) renderInvoiceForm(w http.ResponseWriter, rs *reqState, inv *sto
 	}
 	return s.render(w, rs, "invoice_edit", Page{Title: title, Nav: "invoices", Error: errMsg, Data: invoiceForm{
 		Inv: inv, Customers: custs, Settings: settings, Tx: tx, Rows: len(inv.Items) + 1, Terms: terms, Templates: tpls,
+		Project: s.formProject(rs, "invoice", inv.ID),
 	}})
 }
 
@@ -406,6 +408,7 @@ func (s *Server) invoiceNew(w http.ResponseWriter, r *http.Request, rs *reqState
 		return err
 	}
 	inv := s.newDraft(settings)
+	takeProject(r, rs, "projekt")
 	if id := formInt(r, "customer"); id > 0 {
 		if c, err := s.st.Customer(id); err == nil {
 			inv.ApplyCustomer(c)
@@ -492,6 +495,7 @@ func (s *Server) invoiceSave(w http.ResponseWriter, r *http.Request, rs *reqStat
 			return badRequest(store.ErrNotDraft.Error())
 		}
 	}
+	takeProject(r, rs, "project")
 	var tx *store.BankTx
 	if id := formInt(r, "tx"); id > 0 && inv.ID == 0 {
 		if tx, err = s.st.Transaction(id); err != nil {
@@ -522,6 +526,9 @@ func (s *Server) invoiceSave(w http.ResponseWriter, r *http.Request, rs *reqStat
 		if err := s.st.LinkTransaction(tx.ID, inv.ID, 0); err != nil {
 			return err
 		}
+	}
+	if err := s.saveDocProject(r, "invoice", inv.ID); err != nil {
+		return err
 	}
 	s.st.Audit(rs.user.Username, "entwurf gespeichert", "invoice", inv.ID, money.EUR(inv.GrossCents))
 	if r.FormValue("action") == "finalize" {

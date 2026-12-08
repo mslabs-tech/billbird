@@ -336,6 +336,7 @@ type InvoiceFilter struct {
 	Status     string // "", draft, open, overdue, paid, cancelled
 	Kind       string // "", invoice, cancellation
 	CustomerID int64
+	ProjectID  int64 // nur Rechnungen dieses Projekts
 	Year       string
 	From, To   string // Rechnungsdatum von/bis (JJJJ-MM-TT, jeweils einschließlich)
 	// Q sucht in Nummer, Kunde (Name, Nummer), Betreff, externer ID und Positionstexten; ein Betrag wie
@@ -363,6 +364,10 @@ func (s *Store) Invoices(f InvoiceFilter) ([]Invoice, error) {
 	if f.CustomerID > 0 {
 		where = append(where, "i.customer_id = ?")
 		args = append(args, f.CustomerID)
+	}
+	if f.ProjectID > 0 {
+		where = append(where, "i.id IN (SELECT doc_id FROM project_docs WHERE kind = 'invoice' AND project_id = ?)")
+		args = append(args, f.ProjectID)
 	}
 	if f.Year != "" {
 		where = append(where, "substr(i.issue_date, 1, 4) = ?")
@@ -521,6 +526,13 @@ func (s *Store) DeleteDraft(id int64) error {
 		}
 		// Rechnung aus einem Angebot gelöscht: Angebot wieder „angenommen“, damit es erneut berechnet werden kann
 		if _, err := tx.Exec("UPDATE quotes SET status='accepted', invoice_id=NULL WHERE invoice_id = ?", id); err != nil {
+			return err
+		}
+		// abgerechnete Zeiten wieder abrechenbar, Projektzuordnung weg
+		if err := releaseTimes(tx, id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("DELETE FROM project_docs WHERE kind = 'invoice' AND doc_id = ?", id); err != nil {
 			return err
 		}
 		res, err := tx.Exec("DELETE FROM invoices WHERE id = ? AND finalized_at IS NULL", id)
@@ -708,6 +720,14 @@ func (s *Store) Cancel(id int64, render Renderer) (*Invoice, error) {
 			return err
 		}
 		if err := finalizeTx(tx, &st, render, &out); err != nil {
+			return err
+		}
+		// Storno gehört zum selben Projekt; mit der Rechnung abgerechnete Zeiten werden wieder abrechenbar
+		if _, err := tx.Exec(`INSERT INTO project_docs(kind, doc_id, project_id)
+			SELECT 'invoice', ?, project_id FROM project_docs WHERE kind = 'invoice' AND doc_id = ?`, st.ID, orig.ID); err != nil {
+			return err
+		}
+		if err := releaseTimes(tx, orig.ID); err != nil {
 			return err
 		}
 		if orig.PaidCents != 0 {

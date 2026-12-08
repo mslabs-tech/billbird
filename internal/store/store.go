@@ -983,6 +983,59 @@ WHEN OLD.issued_at IS NOT NULL AND (
 	NEW.category IS NOT OLD.category OR NEW.seller_snapshot IS NOT OLD.seller_snapshot OR NEW.pdf IS NOT OLD.pdf OR
 	NEW.created_at IS NOT OLD.created_at OR NEW.issued_at IS NOT OLD.issued_at)
 BEGIN SELECT RAISE(ABORT, 'ausgestellte Angebote sind unveränderlich'); END;
+`, `
+-- Projekte und Zeiterfassung. Projekte bündeln Rechnungen, Angebote und Belege (project_docs, reine Zuordnung für
+-- die Übersicht – bewusst nicht in invoices/quotes, damit festgeschriebene Belege unberührt bleiben). Zeiteinträge
+-- mit started_at laufen noch (Stoppuhr, höchstens einer); invoice_id = abgerechnet mit dieser Rechnung.
+CREATE TABLE projects (
+	id INTEGER PRIMARY KEY,
+	name TEXT NOT NULL CHECK (trim(name) <> ''),
+	customer_id INTEGER REFERENCES customers(id),
+	status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','paused','done')),
+	description TEXT NOT NULL DEFAULT '',
+	hourly_rate_cents INTEGER NOT NULL DEFAULT 0 CHECK (hourly_rate_cents >= 0),
+	budget_cents INTEGER NOT NULL DEFAULT 0 CHECK (budget_cents >= 0),
+	budget_minutes INTEGER NOT NULL DEFAULT 0 CHECK (budget_minutes >= 0),
+	increment_minutes INTEGER NOT NULL DEFAULT 1 CHECK (increment_minutes IN (1,5,6,10,15,30,60)),
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+CREATE INDEX projects_customer ON projects(customer_id);
+CREATE TABLE project_tasks (
+	id INTEGER PRIMARY KEY,
+	project_id INTEGER NOT NULL REFERENCES projects(id),
+	title TEXT NOT NULL CHECK (trim(title) <> ''),
+	done_at TEXT NOT NULL DEFAULT '',
+	position INTEGER NOT NULL DEFAULT 0,
+	created_at TEXT NOT NULL
+);
+CREATE INDEX project_tasks_project ON project_tasks(project_id);
+CREATE TABLE time_entries (
+	id INTEGER PRIMARY KEY,
+	project_id INTEGER NOT NULL REFERENCES projects(id),
+	task_id INTEGER REFERENCES project_tasks(id),
+	entry_date TEXT NOT NULL,
+	minutes INTEGER NOT NULL CHECK (minutes BETWEEN 0 AND 1440),
+	note TEXT NOT NULL DEFAULT '',
+	billable INTEGER NOT NULL DEFAULT 1 CHECK (billable IN (0,1)),
+	started_at TEXT,
+	invoice_id INTEGER REFERENCES invoices(id),
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL,
+	CHECK (started_at IS NOT NULL OR minutes > 0),
+	CHECK (started_at IS NULL OR invoice_id IS NULL)
+);
+CREATE INDEX time_entries_project ON time_entries(project_id, entry_date);
+CREATE INDEX time_entries_date ON time_entries(entry_date);
+CREATE INDEX time_entries_invoice ON time_entries(invoice_id);
+CREATE UNIQUE INDEX time_entries_running ON time_entries((1)) WHERE started_at IS NOT NULL;
+CREATE TABLE project_docs (
+	kind TEXT NOT NULL CHECK (kind IN ('invoice','quote','receipt')),
+	doc_id INTEGER NOT NULL,
+	project_id INTEGER NOT NULL REFERENCES projects(id),
+	PRIMARY KEY (kind, doc_id)
+);
+CREATE INDEX project_docs_project ON project_docs(project_id);
 `}
 
 // ValidationError ist ein Eingabefehler, den der Nutzer beheben kann (HTTP 400).

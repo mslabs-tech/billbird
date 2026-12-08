@@ -191,6 +191,7 @@ type ReceiptFilter struct {
 	Category   string
 	Q          string
 	SupplierID int64
+	ProjectID  int64
 	Limit      int
 }
 
@@ -212,6 +213,10 @@ func (s *Store) Receipts(f ReceiptFilter) ([]Receipt, error) {
 	if f.SupplierID > 0 {
 		q += " AND r.supplier_id = ?"
 		args = append(args, f.SupplierID)
+	}
+	if f.ProjectID > 0 {
+		q += " AND r.id IN (SELECT doc_id FROM project_docs WHERE kind = 'receipt' AND project_id = ?)"
+		args = append(args, f.ProjectID)
 	}
 	switch f.Status {
 	case "unpaid":
@@ -319,6 +324,9 @@ func (s *Store) SetReceiptPaid(id int64, date, method string) error {
 func (s *Store) DeleteReceipt(id int64) error {
 	return s.withTx(func(tx *sql.Tx) error {
 		if _, err := tx.Exec("UPDATE bank_transactions SET status='new', receipt_id=NULL WHERE receipt_id = ?", id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("DELETE FROM project_docs WHERE kind = 'receipt' AND doc_id = ?", id); err != nil {
 			return err
 		}
 		_, err := tx.Exec("DELETE FROM receipts WHERE id = ?", id)

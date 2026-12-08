@@ -24,6 +24,7 @@
       <dt>Ausgestellt</dt><dd>{{datetime $q.FinalizedAt}}</dd>
       {{with $q.SentAt}}<dt>Versendet</dt><dd>{{datetime .}}</dd>{{end}}
       {{with $q.DecidedAt}}<dt>Entschieden</dt><dd>{{datetime .}}</dd>{{end}}
+      {{template "projectLink" dict2x "Kind" "quote" "ID" $q.ID "CSRF" $.CSRF}}
       {{if $q.InvoiceID}}<dt>Rechnung</dt><dd><a href="/invoices/{{$q.InvoiceID}}">{{with $q.InvoiceNumber}}{{.}}{{else}}Entwurf #{{$q.InvoiceID}}{{end}}</a></dd>{{end}}
     </dl>
   </div>
