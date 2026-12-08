@@ -19,7 +19,7 @@ import (
 
 func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, rs *reqState) error {
 	year := time.Now().In(store.Loc).Format("2006")
-	stats, err := s.st.Stats(year)
+	stats, err := s.st.Stats()
 	if err != nil {
 		return err
 	}
@@ -31,9 +31,27 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, rs *reqState)
 	if err != nil {
 		return err
 	}
-	data := map[string]any{"Stats": stats, "Recent": recent, "Year": year}
-	// Verlauf der letzten zwölf Monate (wie in den Auswertungen)
+	data := map[string]any{"Stats": stats, "Recent": recent, "Year": year, "SmallBusiness": settings.SmallBusiness}
 	now := time.Now().In(store.Loc)
+	// Einnahmen des Jahres bis heute wie in den Auswertungen bzw. der EÜR: nach Zahlungsdatum, aus Rechnungen und
+	// Einnahme-Belegen (Regelbesteuerung netto, Kleinunternehmer brutto)
+	_, _, yFrom, yTo := period(url.Values{}, now)
+	flows, err := s.st.Flows(yFrom.Format("2006-01-02"), yTo.Format("2006-01-02"), settings.SmallBusiness)
+	if err != nil {
+		return err
+	}
+	var income, fromInvoices int64
+	for _, f := range flows {
+		if f.Kind != "income" {
+			continue
+		}
+		income += f.Cents
+		if f.Source == "invoice" {
+			fromInvoices += f.Cents
+		}
+	}
+	data["YearIncome"], data["YearIncomeInvoices"] = income, fromInvoices
+	// Verlauf der letzten zwölf Monate (wie in den Auswertungen)
 	_, _, from, to := period(url.Values{"z": {"12m"}}, now)
 	if rep, err := s.st.BuildReport(from, to, settings.SmallBusiness); err == nil {
 		labels, long := make([]string, len(rep.Buckets)), make([]string, len(rep.Buckets))

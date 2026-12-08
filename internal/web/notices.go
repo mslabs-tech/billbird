@@ -147,7 +147,7 @@ func (s *Server) notices(now time.Time) []Notice {
 		add(Notice{"info", fmt.Sprintf("%d Rechnung(en) überfällig, zusammen %s offen.", len(over), money.EUR(sum)), "/dunning", "Mahnwesen"})
 	}
 
-	if st, err := s.st.Stats(year); err != nil {
+	if st, err := s.st.Stats(); err != nil {
 		logErr("statistik", err)
 	} else {
 		if st.UnmatchedTx > 0 {

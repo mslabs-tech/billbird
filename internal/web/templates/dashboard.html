@@ -12,7 +12,7 @@
 <div class="kpis">
   <a class="kpi" href="/invoices?status=open"><span>Offen</span><strong>{{eur .OpenCents}}</strong><small>{{.OpenCount}} Rechnung(en)</small></a>
   <a class="kpi {{if .OverdueCount}}warn{{end}}" href="/invoices?status=overdue"><span>Überfällig</span><strong>{{eur .OverdueCents}}</strong><small>{{.OverdueCount}} Rechnung(en)</small></a>
-  <a class="kpi" href="/invoices?jahr={{$.Data.Year}}"><span>Umsatz {{$.Data.Year}} (netto)</span><strong>{{eur .YearNetCents}}</strong><small>brutto {{eur .YearGrossCents}}</small></a>
+  <a class="kpi" href="/reports" title="Alle Einnahmen nach Zahlungsdatum (Rechnungen und Einnahme-Belege), wie in den Auswertungen und der EÜR"><span>Einnahmen {{$.Data.Year}}{{if not $.Data.SmallBusiness}} (netto){{end}}</span><strong>{{eur $.Data.YearIncome}}</strong><small>davon {{eur $.Data.YearIncomeInvoices}} aus Rechnungen</small></a>
   <a class="kpi {{if .UnmatchedTx}}warn{{end}}" href="/bank"><span>Offene Zahlungseingänge</span><strong>{{.UnmatchedTx}}</strong><small>{{.DraftCount}} Entwurf/Entwürfe</small></a>
 </div>
 {{end}}

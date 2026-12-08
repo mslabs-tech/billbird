@@ -28,6 +28,19 @@ Im Menü steht neben *Übersicht* die Zahl der Hinweise, die etwas zu erledigen 
 Die Hinweise zur Kleinunternehmergrenze sind eine Hilfe, keine Steuerberatung (Einzelheiten unter
 [Rechtliches](rechtliches.md)).
 
+## Kennzahlen
+
+Unter den Hinweisen stehen vier Kennzahlen:
+
+| Kachel | Bedeutung |
+|---|---|
+| Offen | festgeschriebene, noch nicht (voll) bezahlte Rechnungen; Teilzahlungen sind abgezogen |
+| Überfällig | davon die mit überschrittenem Zahlungsziel |
+| Einnahmen *Jahr* | alle Einnahmen des laufenden Jahres bis heute **nach Zahlungsdatum**: bezahlte Rechnungen und Einnahme-Belege (z. B. Stripe, Plattform-Auszahlungen, sonstige Einnahmen), Erstattungen abgezogen. Bei Regelbesteuerung netto, als Kleinunternehmer brutto. Dieselbe Zahl wie unter *Auswertungen → Dieses Jahr* und in der EÜR. Darunter der Anteil aus Rechnungen. Unbezahlte Rechnungen zählen noch nicht. |
+| Offene Zahlungseingänge | Bankbuchungen, die noch keiner Rechnung, keinem Beleg und keiner Regel zugeordnet sind |
+
+Die Summe nach **Rechnungsdatum** (auch unbezahlter Rechnungen) zeigt die Rechnungsliste mit dem Jahresfilter.
+
 ## Nicht automatisch versendet
 
 Sollte eine Rechnung automatisch per E-Mail hinausgehen – aus einer [Bankregel](bank.md#regeln-für-zahlungseingänge)

@@ -53,7 +53,7 @@ func TestQuoteIssue(t *testing.T) {
 	if list, _ := st.Invoices(InvoiceFilter{}); len(list) != 0 {
 		t.Errorf("Rechnungen: %d", len(list))
 	}
-	if s, _ := st.Stats("2026"); s.OpenCents != 0 || s.OpenCount != 0 {
+	if s, _ := st.Stats(); s.OpenCents != 0 || s.OpenCount != 0 {
 		t.Errorf("Übersicht: %+v", s)
 	}
 	inv := finalized(t, st, "2026-12-07", beratung)

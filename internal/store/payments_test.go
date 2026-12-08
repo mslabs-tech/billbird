@@ -309,7 +309,7 @@ func TestStatsOpenAfterPartial(t *testing.T) {
 	st := invoiceStore(t, false)
 	inv := finalized(t, st, "2026-03-01", Item{Description: "Leistung", QtyMilli: 1000, PriceCents: 10000, RateBP: 1900})
 	pay(t, st, inv.ID, "2026-03-05", 4000)
-	s, err := st.Stats("2026")
+	s, err := st.Stats()
 	if err != nil || s.OpenCount != 1 || s.OpenCents != 7900 {
 		t.Errorf("%v %+v", err, s)
 	}

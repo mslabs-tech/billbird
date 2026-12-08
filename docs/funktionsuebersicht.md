@@ -211,7 +211,7 @@ Stand: 8. Dezember 2026
 
 | Funktion | Stand | Wichtigkeit | Aufwand | Notiz |
 |---|---|---|---|---|
-| Startseite mit Übersicht | ✅ | hoch | – | |
+| Startseite mit Übersicht | ✅ | hoch | – | Hinweise, Kennzahlen (Einnahmen nach Zahlungsdatum wie EÜR), Verlauf 12 Monate ([Handbuch](hinweise.md#kennzahlen)) |
 | Übersichtliche Einstellungen | ✅ | mittel | – | Reiter (Firma, Steuer, Bankverbindung, Rechnungen, E-Mail, Angebote, Mahnwesen, Buchhaltung), Speicherleiste immer sichtbar mit Hinweis auf ungespeicherte Änderungen; nach dem Speichern bleibt der Reiter offen; ohne JavaScript alle Abschnitte untereinander ([Handbuch](installation.md#einstellungen)) |
 | Artikel/Leistungen mit Preisen (Stammdaten) | ✅ | mittel | – | Nummer, Text, Einheit, Preis netto/brutto, Steuersatz, Archiv; Einfügen in Rechnung, Angebot und Vorlage mit Umrechnung der Preisart |
 | Umsatz je Artikel auswerten | ❌ | niedrig | S | Positionen merken sich bisher nicht, aus welchem Artikel sie stammen |

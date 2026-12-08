@@ -408,22 +408,19 @@ func (s *Store) Invoices(f InvoiceFilter) ([]Invoice, error) {
 type Stats struct {
 	OpenCount, OverdueCount, DraftCount int
 	OpenCents, OverdueCents             int64
-	YearNetCents, YearGrossCents        int64
 	UnmatchedTx                         int
 }
 
-func (s *Store) Stats(year string) (Stats, error) {
+func (s *Store) Stats() (Stats, error) {
 	var st Stats
 	// offene Beträge abzüglich Teilzahlungen
 	err := s.db.QueryRow(`SELECT
 		COALESCE(SUM(status='open' AND kind='invoice'),0), COALESCE(SUM(CASE WHEN status='open' AND kind='invoice' THEN open END),0),
 		COALESCE(SUM(status='open' AND kind='invoice' AND due_date <> '' AND due_date < ?),0),
 		COALESCE(SUM(CASE WHEN status='open' AND kind='invoice' AND due_date <> '' AND due_date < ? THEN open END),0),
-		COALESCE(SUM(status='draft'),0),
-		COALESCE(SUM(CASE WHEN finalized_at IS NOT NULL AND substr(issue_date,1,4)=? THEN net_cents END),0),
-		COALESCE(SUM(CASE WHEN finalized_at IS NOT NULL AND substr(issue_date,1,4)=? THEN gross_cents END),0)
-		FROM (SELECT i.*, i.gross_cents - `+paidSQL+` AS open FROM invoices i)`, Today(), Today(), year, year).
-		Scan(&st.OpenCount, &st.OpenCents, &st.OverdueCount, &st.OverdueCents, &st.DraftCount, &st.YearNetCents, &st.YearGrossCents)
+		COALESCE(SUM(status='draft'),0)
+		FROM (SELECT i.*, i.gross_cents - `+paidSQL+` AS open FROM invoices i)`, Today(), Today()).
+		Scan(&st.OpenCount, &st.OpenCents, &st.OverdueCount, &st.OverdueCents, &st.DraftCount)
 	if err != nil {
 		return st, err
 	}

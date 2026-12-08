@@ -171,7 +171,7 @@ func TestEURCancellation(t *testing.T) {
 		t.Errorf("2026 nach Zurücknehmen: %d", got)
 	}
 	// Offene Erstattungen sind keine offenen Forderungen
-	if stats, _ := st.Stats("2026"); stats.OpenCount != 0 || stats.OpenCents != 0 {
+	if stats, _ := st.Stats(); stats.OpenCount != 0 || stats.OpenCents != 0 {
 		t.Errorf("Stats: %d / %d", stats.OpenCount, stats.OpenCents)
 	}
 }
