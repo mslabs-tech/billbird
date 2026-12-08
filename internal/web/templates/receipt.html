@@ -171,6 +171,26 @@
 </tbody></table>
 {{end}}
 
+{{if eq $r.Kind "expense"}}
+<h2 id="weiterberechnen">Weiterberechnen</h2>
+{{if $r.RebillInvoiceID}}
+<p>Weiterberechnet mit <a href="/invoices/{{$r.RebillInvoiceID}}">{{with $r.RebillNumber}}Rechnung {{.}}{{else}}Rechnungsentwurf{{end}}</a>.
+  Wird der Entwurf gelöscht oder die Rechnung storniert, lässt sich der Beleg erneut weiterberechnen.</p>
+{{else if .Data.Customers}}
+<form method="post" action="/receipts/{{$r.ID}}/rebill" class="card grid">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <p class="span4 muted"><small>Erstellt einen Rechnungsentwurf mit diesem Beleg als Position „Auslage …“ zum
+    {{if .Data.Settings.SmallBusiness}}Bruttobetrag{{else}}Nettobetrag{{end}} plus Aufschlag und dem Standard-Steuersatz.
+    Ist der Beleg einem Projekt zugeordnet, gehört auch die Rechnung dazu. Hinweis, keine Steuerberatung: weiterberechnete Kosten sind in
+    der Regel umsatzsteuerpflichtig, echte durchlaufende Posten nicht.</small></p>
+  <label class="span2">Kunde<select name="customer_id" required><option value="">– Kunde wählen –</option>
+    {{range .Data.Customers}}<option value="{{.ID}}">{{.Name}}{{with .Number}} ({{.}}){{end}}</option>{{end}}</select></label>
+  <label>Aufschlag in %<input name="markup" inputmode="decimal" placeholder="0"></label>
+  <div class="actions"><button>{{template "icon" "file-text"}}Rechnungsentwurf erstellen</button></div>
+</form>
+{{end}}
+{{end}}
+
 <form method="post" action="/receipts/{{$r.ID}}/delete" class="danger-zone">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <button class="danger" data-confirm="Beleg {{$r.Number}} mit allen Dateien löschen?">Beleg löschen</button>

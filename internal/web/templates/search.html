@@ -81,8 +81,16 @@
 </tbody></table>
 {{if index $.Data.R.More "articles"}}<p class="more"><a href="/articles?q={{$q}}">Alle Artikel zu „{{$q}}“</a></p>{{end}}
 {{end}}
+
+{{with .Projects}}
+<h2>Projekte</h2>
+<table class="list"><tbody>
+{{range .}}<tr class="click" data-href="/projects/{{.ID}}"><td><a href="/projects/{{.ID}}">{{.Name}}</a> <span class="tag">{{.StatusLabel}}</span></td><td>{{.CustName}}</td><td class="num">{{minutes .Minutes}} Std.</td></tr>{{end}}
+</tbody></table>
+{{if index $.Data.R.More "projects"}}<p class="more"><a href="/projects?status=all&amp;q={{$q}}">Alle Projekte zu „{{$q}}“</a></p>{{end}}
+{{end}}
 {{else}}
-<p class="muted">Sucht in Kunden, Lieferanten, Rechnungen, Angeboten, Belegen, Bankumsätzen und Artikeln – nach Nummer, Name, Betreff,
+<p class="muted">Sucht in Kunden, Lieferanten, Rechnungen, Angeboten, Belegen, Bankumsätzen, Artikeln und Projekten – nach Nummer, Name, Betreff,
   Positionstext, Verwendungszweck, IBAN oder Betrag (mit Komma, z. B. <code>319,00</code>). Eine vollständige Nummer
   öffnet den Datensatz direkt. Tipp: Die Taste <kbd>/</kbd> springt von überall ins Suchfeld.</p>
 {{end}}

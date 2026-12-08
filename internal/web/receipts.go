@@ -86,6 +86,11 @@ func (s *Server) renderReceipt(w http.ResponseWriter, rs *reqState, rc *store.Re
 	}
 	data := map[string]any{"R": rc, "Tx": tx, "Settings": settings, "Rate": "", "Today": store.Today(),
 		"Project": s.formProject(rs, "receipt", rc.ID)}
+	if rc.ID > 0 && rc.Kind == "expense" && rc.RebillInvoiceID == 0 {
+		if custs, err := s.st.Customers(false, ""); err == nil {
+			data["Customers"] = custs
+		}
+	}
 	if rc.Kind == "expense" {
 		names, err := s.st.SupplierNames()
 		if err != nil {

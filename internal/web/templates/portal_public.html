@@ -20,7 +20,7 @@
   {{range .}}
   <tr><td>{{if eq .Kind "cancellation"}}Storno {{end}}{{.Number}}</td><td>{{date .IssueDate}}</td><td class="num">{{eur .GrossCents}}</td>
     <td>{{if eq .Kind "cancellation"}}–{{else if eq .Status "paid"}}bezahlt{{else if eq .Status "cancelled"}}storniert{{else}}offen{{if .DueDate}}, fällig {{date .DueDate}}{{end}}{{if index $d.Pay .ID}} · <a href="#zahlen-{{.ID}}">bezahlen</a>{{end}}{{end}}</td>
-    <td><a href="/p/{{$d.Token}}/rechnung/{{.ID}}/pdf">PDF</a> · <a href="/p/{{$d.Token}}/rechnung/{{.ID}}/xml" title="E-Rechnung (XML)">E-Rechnung</a></td></tr>
+    <td><a href="/p/{{$d.Token}}/rechnung/{{.ID}}/pdf">PDF</a> · <a href="/p/{{$d.Token}}/rechnung/{{.ID}}/xml" title="E-Rechnung (XML)">E-Rechnung</a>{{if hasTimesheet .ID}} · <a href="/p/{{$d.Token}}/rechnung/{{.ID}}/stundennachweis">Stundennachweis</a>{{end}}</td></tr>
   {{end}}
   </tbody>
   </table>

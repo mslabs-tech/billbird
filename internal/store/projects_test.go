@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -452,5 +453,242 @@ func TestWeekReport(t *testing.T) {
 	}
 	if r, err := st.Week(2026, 53); err != nil || r.Days[0] != "2026-12-28" || r.Days[6] != "2027-01-03" {
 		t.Errorf("KW 53/2026: %v", err)
+	}
+}
+
+func TestRebillCents(t *testing.T) {
+	r := &Receipt{NetCents: 10000, TaxCents: 1900, GrossCents: 11900}
+	for _, c := range []struct {
+		small  bool
+		markup int64
+		want   int64
+	}{
+		{false, 0, 10000}, {false, 1000, 11000}, {true, 0, 11900}, {true, 1000, 13090}, {false, 10000, 20000},
+	} {
+		if got := RebillCents(r, c.small, c.markup); got != c.want {
+			t.Errorf("RebillCents(small=%v, %d) = %d, want %d", c.small, c.markup, got, c.want)
+		}
+	}
+	// 33,33 × 12,5 % = 4,16625 → 4,17 (kaufmännisch); 33,33 × 1,5 % = 0,49995 → 0,50
+	odd := &Receipt{NetCents: 3333, GrossCents: 3966}
+	if got := RebillCents(odd, false, 1250); got != 3750 {
+		t.Errorf("12,5 %%: %d", got)
+	}
+	if got := RebillCents(odd, false, 150); got != 3383 {
+		t.Errorf("1,5 %%: %d", got)
+	}
+}
+
+func projectExpense(t *testing.T, st *Store, p *Project, supplier, date string, net, tax int64) *Receipt {
+	t.Helper()
+	r := &Receipt{Kind: "expense", Date: date, Supplier: supplier, Description: "Material", Category: "sonstige", NetCents: net, TaxCents: tax, GrossCents: net + tax}
+	if err := st.SaveReceipt(r); err != nil {
+		t.Fatal(err)
+	}
+	if p != nil {
+		if err := st.SetDocProject("receipt", r.ID, p.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return r
+}
+
+// Zeiten und Belege zusammen: 90 min × 80,00 = 120,00; Beleg 50,00 netto + 10 % = 55,00; zusammen 175,00 netto,
+// 19 % = 33,25, brutto 208,25.
+func TestBillReceipts(t *testing.T) {
+	st := invoiceStore(t, false)
+	p, c := projectFixture(t, st, 8000, 1)
+	e := entry(t, st, p, 0, "2026-12-02", 90, "Montage", true)
+	r := projectExpense(t, st, p, "Baumarkt", "2026-12-01", 5000, 950)
+	other := projectExpense(t, st, nil, "Tankstelle", "2026-12-01", 4000, 760)
+	income := &Receipt{Kind: "income", Date: "2026-12-01", Supplier: "Zahler", Category: "einnahme_sonstige", NetCents: 100, GrossCents: 100}
+	st.SaveReceipt(income)
+	base := func() *Invoice {
+		inv := &Invoice{}
+		inv.ApplyCustomer(c)
+		return inv
+	}
+	if list, _ := st.RebillableReceipts(p.ID); len(list) != 1 || list[0].ID != r.ID {
+		t.Fatalf("weiterberechenbar: %+v", list)
+	}
+	for name, req := range map[string]BillRequest{
+		"gehört nicht zu diesem Projekt": {ProjectID: p.ID, ReceiptIDs: []int64{other.ID}, RateBP: 1900},
+		"Nur Ausgabenbelege":             {ProjectID: 0, ReceiptIDs: []int64{income.ID}, RateBP: 1900},
+		"Aufschlag":                      {ProjectID: p.ID, ReceiptIDs: []int64{r.ID}, MarkupBP: 10001},
+		"mindestens einen":               {ProjectID: p.ID},
+		"nur mit Projekt":                {TimeIDs: []int64{e.ID}, RateCents: 8000, Group: BillTotal},
+	} {
+		if _, err := st.Bill(req, base()); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	inv, err := st.Bill(BillRequest{ProjectID: p.ID, TimeIDs: []int64{e.ID}, ReceiptIDs: []int64{r.ID}, Group: BillTotal,
+		RateCents: 8000, RateBP: 1900, MarkupBP: 1000}, base())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(inv.Items) != 2 || inv.NetCents != 17500 || inv.TaxCents != 3325 || inv.GrossCents != 20825 {
+		t.Fatalf("Rechnung: %d/%d/%d %+v", inv.NetCents, inv.TaxCents, inv.GrossCents, inv.Items)
+	}
+	if it := inv.Items[1]; it.Description != "Auslage 01.12.2026: Baumarkt – Material" || it.PriceCents != 5500 || it.QtyMilli != 1000 || it.RateBP != 1900 {
+		t.Errorf("Belegposition: %+v", it)
+	}
+	if inv.ServiceFrom != "2026-12-02" || inv.ServiceTo != "" {
+		t.Errorf("Zeitraum aus den Zeiten: %s–%s", inv.ServiceFrom, inv.ServiceTo)
+	}
+	if got, _ := st.Receipt(r.ID); got.RebillInvoiceID != inv.ID {
+		t.Error("Beleg nicht verknüpft")
+	}
+	if _, err := st.Bill(BillRequest{ProjectID: p.ID, ReceiptIDs: []int64{r.ID}, RateBP: 1900}, base()); err == nil || !strings.Contains(err.Error(), "schon weiterberechnet (Entwurf)") {
+		t.Errorf("doppelt: %v", err)
+	}
+	// Entwurf löschen gibt Beleg frei
+	st.DeleteDraft(inv.ID)
+	if list, _ := st.RebillableReceipts(p.ID); len(list) != 1 {
+		t.Error("Beleg nach Löschen nicht frei")
+	}
+	// ohne Projekt, nur Beleg: kein Leistungszeitraum, keine Projektzuordnung
+	inv, err = st.Bill(BillRequest{ReceiptIDs: []int64{other.ID}, RateBP: 1900}, base())
+	if err != nil || inv.NetCents != 4000 || inv.ServiceFrom != "" || st.DocProject("invoice", inv.ID) != 0 {
+		t.Errorf("ohne Projekt: %v %+v", err, inv)
+	}
+	fin, err := st.Finalize(inv.ID, fakeRender)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.Receipt(other.ID); got.RebillNumber != fin.Number {
+		t.Errorf("Rechnungsnummer am Beleg: %q", got.RebillNumber)
+	}
+	if _, err := st.Cancel(fin.ID, fakeRender); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.Receipt(other.ID); got.RebillInvoiceID != 0 {
+		t.Error("Beleg nach Storno nicht frei")
+	}
+}
+
+// Kleinunternehmer: Kosten brutto weiterberechnen (keine Vorsteuer), keine USt auf der Rechnung.
+func TestBillReceiptsSmallBusiness(t *testing.T) {
+	st := invoiceStore(t, true)
+	p, c := projectFixture(t, st, 0, 1)
+	r := projectExpense(t, st, p, "Druckerei", "2026-12-01", 10000, 1900)
+	inv := &Invoice{SmallBusiness: true}
+	inv.ApplyCustomer(c)
+	inv, err := st.Bill(BillRequest{ProjectID: p.ID, ReceiptIDs: []int64{r.ID}, RateBP: 1900, MarkupBP: 500}, inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 119,00 + 5 % = 124,95
+	if inv.NetCents != 12495 || inv.TaxCents != 0 || inv.GrossCents != 12495 {
+		t.Errorf("Kleinunternehmer: %d/%d/%d", inv.NetCents, inv.TaxCents, inv.GrossCents)
+	}
+}
+
+// Stundennachweis: beim Festschreiben einmal erzeugt, unveränderlich, bleibt nach Storno erhalten.
+func TestTimesheetStored(t *testing.T) {
+	st := invoiceStore(t, false)
+	var calls int
+	var got *Timesheet
+	st.SetTimesheetRenderer(func(ts *Timesheet, seller Settings, draft bool) ([]byte, error) {
+		calls++
+		got = ts
+		return []byte("%PDF Nachweis " + ts.Invoice.Number), nil
+	})
+	p, c := projectFixture(t, st, 6000, 15)
+	t1, _ := st.AddTask(p.ID, "Pflege")
+	entry(t, st, p, t1.ID, "2026-12-03", 10, "Update", true)
+	entry(t, st, p, 0, "2026-12-01", 50, "Analyse", true)
+	ids := []int64{}
+	all, _ := st.TimeEntries(TimeFilter{ProjectID: p.ID})
+	for _, e := range all {
+		ids = append(ids, e.ID)
+	}
+	inv := &Invoice{}
+	inv.ApplyCustomer(c)
+	inv, err := st.BillTimes(p.ID, ids, BillPerEntry, 6000, 1900, inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.HasTimesheet(inv.ID) {
+		t.Error("Entwurf: Vorschau möglich")
+	}
+	if ts, _ := st.Timesheet(inv.ID); ts == nil || ts.Minutes != 60 || ts.BilledMinutes != 75 || ts.Entries[0].Date != "2026-12-01" || ts.IncrementMinutes != 15 {
+		t.Errorf("Vorschau: %+v", ts)
+	}
+	if _, err := st.TimesheetPDF(inv.ID); err != ErrNotFound {
+		t.Error("Entwurf hat gespeicherten Nachweis")
+	}
+	fin, err := st.Finalize(inv.ID, fakeRender)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pdf, err := st.TimesheetPDF(fin.ID)
+	if err != nil || string(pdf) != "%PDF Nachweis "+fin.Number || calls != 1 || got.Invoice.Number != fin.Number || got.ProjectName != "Website-Relaunch" {
+		t.Fatalf("gespeichert: %q %v calls=%d", pdf, err, calls)
+	}
+	if _, err := st.db.Exec("UPDATE invoice_timesheets SET pdf = x'00'"); err == nil {
+		t.Error("Nachweis änderbar")
+	}
+	if _, err := st.db.Exec("DELETE FROM invoice_timesheets"); err == nil {
+		t.Error("Nachweis löschbar")
+	}
+	if _, err := st.Cancel(fin.ID, fakeRender); err != nil {
+		t.Fatal(err)
+	}
+	if pdf2, _ := st.TimesheetPDF(fin.ID); string(pdf2) != string(pdf) || calls != 1 {
+		t.Error("Nachweis nach Storno verändert")
+	}
+	// Rechnung ohne Zeiten: kein Nachweis
+	plain := &Invoice{}
+	plain.ApplyCustomer(c)
+	plain.Items = []Item{{Description: "X", QtyMilli: 1000, PriceCents: 100, RateBP: 1900}}
+	st.CreateDraft(plain)
+	f2, _ := st.Finalize(plain.ID, fakeRender)
+	if st.HasTimesheet(f2.ID) || calls != 1 {
+		t.Error("Nachweis ohne Zeiten")
+	}
+	// Fehler beim Erzeugen: Festschreiben scheitert, nichts vergeben
+	st.SetTimesheetRenderer(func(*Timesheet, Settings, bool) ([]byte, error) { return nil, errors.New("kaputt") })
+	all, _ = st.TimeEntries(TimeFilter{ProjectID: p.ID, Unbilled: true})
+	inv = &Invoice{}
+	inv.ApplyCustomer(c)
+	inv, _ = st.BillTimes(p.ID, []int64{all[0].ID}, BillTotal, 6000, 1900, inv)
+	if _, err := st.Finalize(inv.ID, fakeRender); err == nil || !strings.Contains(err.Error(), "Stundennachweis") {
+		t.Errorf("Fehler: %v", err)
+	}
+	if again, _ := st.Invoice(inv.ID); !again.IsDraft() || again.Number != "" {
+		t.Error("trotz Fehler festgeschrieben")
+	}
+}
+
+func TestTimeExternalRef(t *testing.T) {
+	st := openTest(t)
+	p, _ := projectFixture(t, st, 0, 1)
+	e := &TimeEntry{ProjectID: p.ID, Date: "2026-12-01", Minutes: 30, Billable: true, ExternalRef: "tick-1"}
+	if err := st.SaveTimeEntry(e); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveTimeEntry(&TimeEntry{ProjectID: p.ID, Date: "2026-12-01", Minutes: 30, ExternalRef: " tick-1 "}); err != ErrDuplicateRef {
+		t.Errorf("doppelt: %v", err)
+	}
+	if got, err := st.TimeEntryByExternalRef("tick-1"); err != nil || got.ID != e.ID {
+		t.Errorf("finden: %v", err)
+	}
+	// ohne Ref beliebig viele
+	entry(t, st, p, 0, "2026-12-01", 5, "", true)
+	entry(t, st, p, 0, "2026-12-01", 5, "", true)
+}
+
+func TestSearchProjects(t *testing.T) {
+	st := openTest(t)
+	p, _ := projectFixture(t, st, 0, 1)
+	st.AddTask(p.ID, "Logo_Entwurf 100%")
+	done := &Project{Name: "Altprojekt Kunde GmbH", Status: "done", IncrementMinutes: 1}
+	st.SaveProject(done)
+	for q, want := range map[string]int{"relaunch": 1, "Kunde GmbH": 2, "logo_entw": 1, "100%": 1, "o_E": 1, "x_y": 0, "Altprojekt": 1} {
+		r, err := st.Search(q)
+		if err != nil || len(r.Projects) != want {
+			t.Errorf("Suche %q: %d Projekte (%v)", q, len(r.Projects), err)
+		}
 	}
 }

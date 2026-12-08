@@ -98,6 +98,9 @@ type Receipt struct {
 	UpdatedAt      string
 	FileCount      int
 	Files          []ReceiptFile
+	// Weiterberechnet mit dieser Rechnung (Entwurf oder festgeschrieben); 0 = nicht weiterberechnet
+	RebillInvoiceID int64
+	RebillNumber    string
 }
 
 type ReceiptFile struct {
@@ -151,13 +154,13 @@ func (r *Receipt) validate(c Category, ok bool) error {
 const receiptCols = `r.id, r.number, r.kind, r.receipt_date, r.supplier, r.supplier_vat_id, r.external_no, r.description, r.category,
 	r.net_cents, r.tax_cents, r.gross_cents, r.due_date, r.paid_at, r.payment_method, r.source, r.notes, r.created_at, r.updated_at,
 	r.eur_year, r.asset_method, r.asset_life_years, r.acquired_on, r.disposed_on, (SELECT COUNT(*) FROM receipt_files f WHERE f.receipt_id = r.id),
-	COALESCE(r.supplier_id, 0)`
+	COALESCE(r.supplier_id, 0), COALESCE(r.rebill_invoice_id, 0), COALESCE((SELECT x.number FROM invoices x WHERE x.id = r.rebill_invoice_id), '')`
 
 func scanReceipt(sc scanner) (*Receipt, error) {
 	r := &Receipt{}
 	err := sc.Scan(&r.ID, &r.Number, &r.Kind, &r.Date, &r.Supplier, &r.SupplierVatID, &r.ExternalNo, &r.Description, &r.Category,
 		&r.NetCents, &r.TaxCents, &r.GrossCents, &r.DueDate, &r.PaidAt, &r.PaymentMethod, &r.Source, &r.Notes, &r.CreatedAt, &r.UpdatedAt, &r.EURYear,
-		&r.AssetMethod, &r.AssetLifeYears, &r.AcquiredOn, &r.DisposedOn, &r.FileCount, &r.SupplierID)
+		&r.AssetMethod, &r.AssetLifeYears, &r.AcquiredOn, &r.DisposedOn, &r.FileCount, &r.SupplierID, &r.RebillInvoiceID, &r.RebillNumber)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

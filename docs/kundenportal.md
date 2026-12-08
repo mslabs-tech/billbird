@@ -8,7 +8,8 @@ Kunden rufen ihre Dokumente über einen **geheimen Link** ohne eigenes Konto ab.
 | **Dokument-Link** | genau eine Rechnung, ein Angebot oder eine Mahnung (mit der gemahnten Rechnung) | Rechnungs- bzw. Angebotsseite → *Link für den Kunden*, oder automatisch mit `{link}` im E-Mail-Text |
 
 Entwürfe sind nie abrufbar. Auf der Portalseite stehen je Dokument Nummer, Datum, Betrag, bei Rechnungen der Stand
-(offen mit Fälligkeit, bezahlt, storniert) und die Downloads: Rechnungen als PDF und E-Rechnung (XML), Angebote und
+(offen mit Fälligkeit, bezahlt, storniert) und die Downloads: Rechnungen als PDF und E-Rechnung (XML), dazu der
+[Stundennachweis](projekte.md#stundennachweis), wenn mit der Rechnung Zeiten abgerechnet wurden; Angebote und
 Mahnungen als PDF – jeweils die beim Festschreiben bzw. Ausstellen gespeicherten Dateien.
 
 ## Bezahlen

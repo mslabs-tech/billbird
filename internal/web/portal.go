@@ -242,6 +242,21 @@ func (s *Server) portalFile(w http.ResponseWriter, r *http.Request, l *store.Por
 		if file == "xml" {
 			data, name, mime = xml, safeFilename(inv.Number)+".xml", "application/xml"
 		}
+	case art == "rechnung" && file == "stundennachweis":
+		found := false
+		var number string
+		for k := range docs.Invoices {
+			if docs.Invoices[k].ID == id {
+				found, number = true, docs.Invoices[k].Number
+			}
+		}
+		if !found {
+			return store.ErrNotFound
+		}
+		if data, err = s.st.TimesheetPDF(id); err != nil {
+			return err
+		}
+		name, mime, entity = "Stundennachweis-"+safeFilename(number)+".pdf", "application/pdf", "invoice"
 	case art == "angebot" && file == "pdf":
 		var q *store.Quote
 		for k := range docs.Quotes {

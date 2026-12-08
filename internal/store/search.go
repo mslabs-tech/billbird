@@ -61,16 +61,17 @@ type SearchResult struct {
 	Receipts     []Receipt
 	Transactions []BankTx
 	Articles     []Article
+	Projects     []Project
 	More         map[string]bool
 }
 
 // Total zählt alle gezeigten Treffer.
 func (r *SearchResult) Total() int {
-	return len(r.Customers) + len(r.Suppliers) + len(r.Invoices) + len(r.Quotes) + len(r.Receipts) + len(r.Transactions) + len(r.Articles)
+	return len(r.Customers) + len(r.Suppliers) + len(r.Invoices) + len(r.Quotes) + len(r.Receipts) + len(r.Transactions) + len(r.Articles) + len(r.Projects)
 }
 
-// Search sucht q in Kunden und Lieferanten (auch archivierte), Rechnungen und Entwürfen, Angeboten, Belegen, Bankumsätzen
-// und Artikeln. Ein Betrag mit Komma findet Rechnungen, Angebote, Belege und Buchungen mit diesem Betrag.
+// Search sucht q in Kunden und Lieferanten (auch archivierte), Rechnungen und Entwürfen, Angeboten, Belegen, Bankumsätzen,
+// Artikeln und Projekten (alle Status, auch über Aufgaben). Ein Betrag mit Komma findet Rechnungen, Angebote, Belege und Buchungen mit diesem Betrag.
 func (s *Store) Search(q string) (*SearchResult, error) {
 	q = strings.TrimSpace(q)
 	r := &SearchResult{More: map[string]bool{}}
@@ -115,6 +116,10 @@ func (s *Store) Search(q string) (*SearchResult, error) {
 		return nil, err
 	}
 	r.Articles = arts[:cut("articles", len(arts))]
+	if r.Projects, err = s.Projects(ProjectFilter{Status: "all", Q: q, Limit: n}); err != nil {
+		return nil, err
+	}
+	r.Projects = r.Projects[:cut("projects", len(r.Projects))]
 	return r, nil
 }
 

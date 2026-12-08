@@ -1,14 +1,16 @@
 {{define "content"}}
 {{$d := .Data}}{{$p := $d.P}}
-<div class="row-head"><h1>Zeiten abrechnen: {{$p.Name}}</h1><a class="btn" href="/projects/{{$p.ID}}">Zurück zum Projekt</a></div>
-<p class="muted">Aus den ausgewählten Zeiten entsteht ein Rechnungsentwurf an {{with $p.CustName}}<strong>{{.}}</strong>{{else}}den Projektkunden{{end}}
-  zum Stundensatz von <strong>{{if $p.HourlyRateCents}}{{eur $p.HourlyRateCents}}{{else}}– (bitte im Projekt eintragen){{end}}</strong> netto.
+<div class="row-head"><h1>Abrechnen: {{$p.Name}}</h1><a class="btn" href="/projects/{{$p.ID}}">Zurück zum Projekt</a></div>
+<p class="muted">Aus den ausgewählten Zeiten und Belegen entsteht ein Rechnungsentwurf an {{with $p.CustName}}<strong>{{.}}</strong>{{else}}den Projektkunden{{end}}
+  ; Zeiten zum Stundensatz von <strong>{{if $p.HourlyRateCents}}{{eur $p.HourlyRateCents}}{{else}}– (bitte im Projekt eintragen){{end}}</strong> netto.
   {{if gt $p.IncrementMinutes 1}}Jeder Eintrag wird auf {{$p.IncrementMinutes}} Minuten aufgerundet.{{end}}
   Die Menge steht in Stunden mit drei Nachkommastellen (z. B. 50 min = 0,833 Std.). Den Entwurf kannst du vor dem Festschreiben noch ändern;
-  wird er gelöscht oder die Rechnung storniert, sind die Zeiten wieder abrechenbar.</p>
-{{if $d.Entries}}
+  wird er gelöscht oder die Rechnung storniert, sind Zeiten und Belege wieder frei. Beim Festschreiben entsteht ein Stundennachweis als Anlage.</p>
+{{if or $d.Entries $d.Receipts}}
 <form method="post" action="/projects/{{$p.ID}}/bill">
   <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  {{if $d.Entries}}
+  <h2>Zeiten</h2>
   <table class="list">
   <thead><tr><th><span class="hidden">Auswahl</span></th><th>Datum</th><th>Aufgabe</th><th>Kommentar</th><th class="num">Erfasst</th><th class="num">Berechnet (Std.)</th></tr></thead>
   <tbody>
@@ -23,14 +25,35 @@
   </tbody>
   </table>
   <fieldset class="card">
-    <legend>Positionen auf der Rechnung</legend>
+    <legend>Positionen für die Zeiten</legend>
     <label class="inline"><input type="radio" name="group" value="entry" {{if eq $d.Group "entry"}}checked{{end}}> eine Position je Eintrag (Datum, Aufgabe, Kommentar)</label>
     <label class="inline"><input type="radio" name="group" value="task" {{if eq $d.Group "task"}}checked{{end}}> eine Position je Aufgabe</label>
     <label class="inline"><input type="radio" name="group" value="total" {{if eq $d.Group "total"}}checked{{end}}> eine Position für alles</label>
   </fieldset>
+  {{end}}
+  {{if $d.Receipts}}
+  <h2>Belege weiterberechnen</h2>
+  <p class="muted"><small>Ausgabenbelege des Projekts, die noch nicht weiterberechnet sind. Je Beleg entsteht eine Position
+    „Auslage …“ zum {{if $d.SmallBusiness}}Bruttobetrag (als Kleinunternehmer ohne Vorsteuerabzug){{else}}Nettobetrag{{end}} plus Aufschlag,
+    mit dem Standard-Steuersatz. Hinweis, keine Steuerberatung: Weiterberechnete Kosten sind in der Regel Teil deiner Leistung und
+    umsatzsteuerpflichtig; nur echte durchlaufende Posten (im fremden Namen und für fremde Rechnung) sind es nicht – diese Position dann im Entwurf anpassen.</small></p>
+  <table class="list">
+  <thead><tr><th><span class="hidden">Auswahl</span></th><th>Beleg</th><th>Datum</th><th>Lieferant</th><th>Beschreibung</th><th class="num">{{if $d.SmallBusiness}}Brutto{{else}}Netto{{end}}</th></tr></thead>
+  <tbody>
+  {{range $d.Receipts}}
+  <tr>
+    <td><input type="checkbox" name="receipt" value="{{.ID}}" {{if index $d.SelectedReceipts .ID}}checked{{end}} aria-label="Beleg {{.Number}} weiterberechnen"></td>
+    <td><a href="/receipts/{{.ID}}">{{.Number}}</a></td><td>{{date .Date}}</td><td>{{.Supplier}}</td><td>{{.Description}}</td>
+    <td class="num">{{if $d.SmallBusiness}}{{eur .GrossCents}}{{else}}{{eur .NetCents}}{{end}}</td>
+  </tr>
+  {{end}}
+  </tbody>
+  </table>
+  <label>Aufschlag in %<input name="markup" inputmode="decimal" value="{{$d.Markup}}" placeholder="0"></label>
+  {{end}}
   <div class="actions"><button class="primary">{{template "icon" "file-text"}}Rechnungsentwurf erstellen</button></div>
 </form>
 {{else}}
-<p>Keine abrechenbaren Zeiten offen.</p>
+<p>Keine abrechenbaren Zeiten und keine weiterzuberechnenden Belege offen.</p>
 {{end}}
 {{end}}

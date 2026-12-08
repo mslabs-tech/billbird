@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 )
@@ -62,7 +63,8 @@ func (s *Store) Project(id int64) (*Project, error) {
 type ProjectFilter struct {
 	Status     string
 	CustomerID int64
-	Q          string
+	Q          string // sucht in Name, Kunde, Beschreibung und Aufgaben
+	Limit      int
 }
 
 func (s *Store) Projects(f ProjectFilter) ([]Project, error) {
@@ -81,11 +83,14 @@ func (s *Store) Projects(f ProjectFilter) ([]Project, error) {
 		args = append(args, f.CustomerID)
 	}
 	if t := strings.TrimSpace(f.Q); t != "" {
-		q += " AND (p.name LIKE ? OR c.name LIKE ? OR p.description LIKE ?)"
-		like := "%" + t + "%"
-		args = append(args, like, like, like)
+		cond, a := textMatch(t, "", "p.name", "COALESCE(c.name, '')", "p.description")
+		q += " AND (" + cond + " OR p.id IN (SELECT k.project_id FROM project_tasks k WHERE k.title LIKE ? ESCAPE '\\'))"
+		args = append(append(args, a...), likeArg(t))
 	}
 	q += " ORDER BY CASE p.status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END, p.name COLLATE NOCASE"
+	if f.Limit > 0 {
+		q += fmt.Sprintf(" LIMIT %d", f.Limit)
+	}
 	rows, err := s.db.Query(q, args...)
 	if err != nil {
 		return nil, err

@@ -111,6 +111,12 @@ func (s *Server) sendInvoice(ctx context.Context, inv *store.Invoice, env envelo
 		{Name: safeFilename(inv.Number) + ".pdf", Mime: "application/pdf", Data: pdf},
 		{Name: safeFilename(inv.Number) + ".xml", Mime: "application/xml", Data: xml},
 	}
+	// Stundennachweis als weitere Anlage, wenn mit der Rechnung Zeiten abgerechnet wurden
+	if ts, err := s.st.TimesheetPDF(inv.ID); err == nil {
+		atts = append(atts, mail.Attachment{Name: "Stundennachweis-" + safeFilename(inv.Number) + ".pdf", Mime: "application/pdf", Data: ts})
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
 	if err := s.deliver(ctx, st, env, atts, store.EmailLog{DocKind: "invoice", InvoiceID: inv.ID, Actor: actor}); err != nil {
 		return err
 	}

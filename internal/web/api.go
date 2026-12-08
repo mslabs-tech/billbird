@@ -25,6 +25,11 @@ func (s *Server) apiRoutes(m *http.ServeMux) {
 	m.Handle("GET /api/v1/invoices/{id}", s.api(s.apiGetInvoice))
 	m.Handle("GET /api/v1/invoices/{id}/pdf", s.api(s.apiInvoicePDF))
 	m.Handle("POST /api/v1/invoices/{id}/paid", s.api(s.apiInvoicePaid))
+	m.Handle("GET /api/v1/projects", s.api(s.apiProjects))
+	m.Handle("POST /api/v1/projects", s.api(s.apiCreateProject))
+	m.Handle("GET /api/v1/projects/{id}", s.api(s.apiGetProject))
+	m.Handle("GET /api/v1/projects/{id}/times", s.api(s.apiProjectTimes))
+	m.Handle("POST /api/v1/projects/{id}/times", s.api(s.apiCreateTime))
 }
 
 func (s *Server) api(h apiHandler) http.Handler {

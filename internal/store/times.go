@@ -31,6 +31,7 @@ type TimeEntry struct {
 	StartedAt     string // "" = abgeschlossen
 	InvoiceID     int64
 	InvoiceNumber string
+	ExternalRef   string // ID aus einem anderen Programm (API), eindeutig
 	CreatedAt     string
 }
 
@@ -44,14 +45,14 @@ func (e *TimeEntry) Billed() bool { return e.InvoiceID > 0 }
 const MaxEntryMinutes = 24 * 60
 
 const timeCols = `t.id, t.project_id, p.name, COALESCE(c.name, ''), COALESCE(t.task_id, 0), COALESCE(k.title, ''), t.entry_date,
-	t.minutes, t.note, t.billable, COALESCE(t.started_at, ''), COALESCE(t.invoice_id, 0), COALESCE(i.number, ''), t.created_at
+	t.minutes, t.note, t.billable, COALESCE(t.started_at, ''), COALESCE(t.invoice_id, 0), COALESCE(i.number, ''), COALESCE(t.external_ref, ''), t.created_at
 	FROM time_entries t JOIN projects p ON p.id = t.project_id LEFT JOIN customers c ON c.id = p.customer_id
 	LEFT JOIN project_tasks k ON k.id = t.task_id LEFT JOIN invoices i ON i.id = t.invoice_id`
 
 func scanTime(r scanner) (*TimeEntry, error) {
 	e := &TimeEntry{}
 	err := r.Scan(&e.ID, &e.ProjectID, &e.ProjectName, &e.CustName, &e.TaskID, &e.TaskTitle, &e.Date, &e.Minutes, &e.Note,
-		&e.Billable, &e.StartedAt, &e.InvoiceID, &e.InvoiceNumber, &e.CreatedAt)
+		&e.Billable, &e.StartedAt, &e.InvoiceID, &e.InvoiceNumber, &e.ExternalRef, &e.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -165,14 +166,29 @@ func (s *Store) SaveTimeEntry(e *TimeEntry) error {
 	if err := checkNote(e.Note); err != nil {
 		return err
 	}
+	e.ExternalRef = strings.TrimSpace(e.ExternalRef)
+	if utf8.RuneCountInString(e.ExternalRef) > 200 {
+		return invalidf("external_ref: höchstens 200 Zeichen.")
+	}
 	return s.withTx(func(tx *sql.Tx) error {
 		if err := checkEntryRefs(tx, e.ProjectID, e.TaskID); err != nil {
 			return err
 		}
 		now := nowTS()
 		if e.ID == 0 {
-			res, err := tx.Exec(`INSERT INTO time_entries(project_id, task_id, entry_date, minutes, note, billable, created_at, updated_at)
-				VALUES(?,?,?,?,?,?,?,?)`, e.ProjectID, nullID(e.TaskID), e.Date, e.Minutes, e.Note, e.Billable, now, now)
+			var ext any
+			if e.ExternalRef != "" {
+				var n int
+				if err := tx.QueryRow("SELECT COUNT(*) FROM time_entries WHERE external_ref = ?", e.ExternalRef).Scan(&n); err != nil {
+					return err
+				}
+				if n > 0 {
+					return ErrDuplicateRef
+				}
+				ext = e.ExternalRef
+			}
+			res, err := tx.Exec(`INSERT INTO time_entries(project_id, task_id, entry_date, minutes, note, billable, external_ref, created_at, updated_at)
+				VALUES(?,?,?,?,?,?,?,?,?)`, e.ProjectID, nullID(e.TaskID), e.Date, e.Minutes, e.Note, e.Billable, ext, now, now)
 			if err != nil {
 				return err
 			}
@@ -194,6 +210,14 @@ func (s *Store) SaveTimeEntry(e *TimeEntry) error {
 		e.StartedAt = ""
 		return err
 	})
+}
+
+// ErrDuplicateRef: Zeiteintrag mit dieser external_ref gibt es schon.
+var ErrDuplicateRef = errors.New("Zeiteintrag mit dieser external_ref gibt es schon")
+
+// TimeEntryByExternalRef sucht einen Zeiteintrag über die ID aus einem anderen Programm.
+func (s *Store) TimeEntryByExternalRef(ref string) (*TimeEntry, error) {
+	return scanTime(s.db.QueryRow("SELECT "+timeCols+" WHERE t.external_ref = ?", strings.TrimSpace(ref)))
 }
 
 // DeleteTimeEntry löscht einen nicht abgerechneten Eintrag (auch eine laufende Stoppuhr).
@@ -357,9 +381,12 @@ func FormatMinutes(m int64) string {
 	return fmt.Sprintf("%s%d:%02d", sign, m/60, m%60)
 }
 
-// releaseTimes macht die mit einer Rechnung abgerechneten Zeiten wieder abrechenbar.
+// releaseTimes macht die mit einer Rechnung abgerechneten Zeiten und weiterberechneten Belege wieder frei.
 func releaseTimes(tx *sql.Tx, invoiceID int64) error {
-	_, err := tx.Exec("UPDATE time_entries SET invoice_id = NULL, updated_at = ? WHERE invoice_id = ?", nowTS(), invoiceID)
+	if _, err := tx.Exec("UPDATE time_entries SET invoice_id = NULL, updated_at = ? WHERE invoice_id = ?", nowTS(), invoiceID); err != nil {
+		return err
+	}
+	_, err := tx.Exec("UPDATE receipts SET rebill_invoice_id = NULL WHERE rebill_invoice_id = ?", invoiceID)
 	return err
 }
 
@@ -372,32 +399,76 @@ const (
 	BillTotal    = "total" // eine Position für alles
 )
 
-// BillTimes erstellt aus abrechenbaren, noch nicht abgerechneten Einträgen eines Projekts einen Rechnungsentwurf.
-// base enthält Kopf und Texte (Kunde, Steuerart …); Positionen in Stunden (Tausendstel, aus den Minuten nach
-// Abrechnungstakt) zum Stundensatz rateCents mit Steuersatz rateBP. Die Einträge sind danach mit dem Entwurf
-// verknüpft; gleichzeitiges Abrechnen derselben Einträge schlägt fehl.
+// MaxMarkupBP: höchster Aufschlag beim Weiterberechnen (100 %).
+const MaxMarkupBP = 10000
+
+// BillRequest beschreibt, was abgerechnet wird.
+type BillRequest struct {
+	ProjectID  int64   // 0 = ohne Projekt (nur Belege)
+	TimeIDs    []int64 // Zeiteinträge (nur mit Projekt)
+	ReceiptIDs []int64 // Ausgabenbelege zum Weiterberechnen
+	Group      string  // Gruppierung der Zeiten
+	RateCents  int64   // Stundensatz netto
+	RateBP     int64   // Umsatzsteuersatz der Positionen
+	MarkupBP   int64   // Aufschlag auf weiterberechnete Belege (Basispunkte, 0–10000)
+}
+
+// RebillCents ist der Betrag, zu dem ein Beleg weiterberechnet wird: Kosten (netto; als Kleinunternehmer brutto,
+// da ohne Vorsteuerabzug) plus Aufschlag, kaufmännisch auf Cent gerundet.
+func RebillCents(r *Receipt, smallBusiness bool, markupBP int64) int64 {
+	cost := r.NetCents
+	if smallBusiness {
+		cost = r.GrossCents
+	}
+	return cost + roundHalfUp(cost*markupBP, 10000)
+}
+
+func roundHalfUp(num, den int64) int64 {
+	if num < 0 {
+		return -((-num + den/2) / den)
+	}
+	return (num + den/2) / den
+}
+
+// BillTimes erstellt aus abrechenbaren, noch nicht abgerechneten Einträgen eines Projekts einen Rechnungsentwurf
+// (Kurzform von Bill ohne Belege).
 func (s *Store) BillTimes(projectID int64, ids []int64, group string, rateCents, rateBP int64, base *Invoice) (*Invoice, error) {
+	return s.Bill(BillRequest{ProjectID: projectID, TimeIDs: ids, Group: group, RateCents: rateCents, RateBP: rateBP}, base)
+}
+
+// Bill erstellt einen Rechnungsentwurf aus Zeiten eines Projekts und/oder weiterberechneten Ausgabenbelegen.
+// base enthält Kopf und Texte (Kunde, Steuerart …). Zeiten: Positionen in Stunden (Tausendstel, aus den Minuten
+// nach Abrechnungstakt) zum Stundensatz. Belege: je Beleg eine Position zu RebillCents. Einträge und Belege sind
+// danach mit dem Entwurf verknüpft; gleichzeitiges Abrechnen derselben schlägt fehl.
+func (s *Store) Bill(req BillRequest, base *Invoice) (*Invoice, error) {
 	switch {
-	case len(ids) == 0:
-		return nil, invalidf("Bitte mindestens einen Zeiteintrag auswählen.")
-	case rateCents <= 0:
+	case len(req.TimeIDs) == 0 && len(req.ReceiptIDs) == 0:
+		return nil, invalidf("Bitte mindestens einen Zeiteintrag oder Beleg auswählen.")
+	case len(req.TimeIDs) > 0 && req.RateCents <= 0:
 		return nil, invalidf("Bitte einen Stundensatz angeben.")
-	case group != BillPerEntry && group != BillPerTask && group != BillTotal:
+	case len(req.TimeIDs) > 0 && req.Group != BillPerEntry && req.Group != BillPerTask && req.Group != BillTotal:
 		return nil, invalidf("unbekannte Gruppierung")
+	case len(req.TimeIDs) > 0 && req.ProjectID == 0:
+		return nil, invalidf("Zeiten nur mit Projekt abrechnen.")
+	case req.MarkupBP < 0 || req.MarkupBP > MaxMarkupBP:
+		return nil, invalidf("Aufschlag: 0 bis 100 %%.")
 	}
-	p, err := s.Project(projectID)
-	if err != nil {
-		return nil, err
+	var p *Project
+	if req.ProjectID > 0 {
+		var err error
+		if p, err = s.Project(req.ProjectID); err != nil {
+			return nil, err
+		}
 	}
-	err = s.withTx(func(tx *sql.Tx) error {
+	err := s.withTx(func(tx *sql.Tx) error {
 		var entries []TimeEntry
-		for _, id := range ids {
+		for _, id := range req.TimeIDs {
 			e, err := scanTime(tx.QueryRow("SELECT "+timeCols+" WHERE t.id = ?", id))
 			if err != nil {
 				return err
 			}
 			switch {
-			case e.ProjectID != projectID:
+			case e.ProjectID != req.ProjectID:
 				return invalidf("Ein Eintrag gehört zu einem anderen Projekt.")
 			case e.Running():
 				return invalidf("Eine laufende Stoppuhr kann nicht abgerechnet werden – bitte erst beenden.")
@@ -408,22 +479,62 @@ func (s *Store) BillTimes(projectID int64, ids []int64, group string, rateCents,
 			}
 			entries = append(entries, *e)
 		}
+		var receipts []Receipt
+		for _, id := range req.ReceiptIDs {
+			r, err := scanReceipt(tx.QueryRow("SELECT "+receiptCols+" FROM receipts r WHERE r.id = ?", id))
+			if err != nil {
+				return err
+			}
+			var rp int64
+			tx.QueryRow("SELECT project_id FROM project_docs WHERE kind = 'receipt' AND doc_id = ?", id).Scan(&rp)
+			switch {
+			case r.Kind != "expense":
+				return invalidf("Nur Ausgabenbelege lassen sich weiterberechnen.")
+			case r.RebillInvoiceID > 0:
+				return invalidf("Beleg %s ist schon weiterberechnet (%s).", r.Number, orDraft(r.RebillNumber))
+			case req.ProjectID > 0 && rp != req.ProjectID:
+				return invalidf("Beleg %s gehört nicht zu diesem Projekt.", r.Number)
+			case r.GrossCents <= 0:
+				return invalidf("Beleg %s hat keinen Betrag.", r.Number)
+			}
+			receipts = append(receipts, *r)
+		}
 		sort.Slice(entries, func(a, b int) bool {
 			if entries[a].Date != entries[b].Date {
 				return entries[a].Date < entries[b].Date
 			}
 			return entries[a].ID < entries[b].ID
 		})
-		base.Items = timeItems(p, entries, group, rateCents, rateBP)
-		base.ServiceFrom, base.ServiceTo = entries[0].Date, entries[len(entries)-1].Date
-		if base.ServiceFrom == base.ServiceTo {
-			base.ServiceTo = ""
+		sort.Slice(receipts, func(a, b int) bool {
+			if receipts[a].Date != receipts[b].Date {
+				return receipts[a].Date < receipts[b].Date
+			}
+			return receipts[a].ID < receipts[b].ID
+		})
+		base.Items = nil
+		var dates []string
+		if len(entries) > 0 {
+			base.Items = timeItems(p, entries, req.Group, req.RateCents, req.RateBP)
+			dates = append(dates, entries[0].Date, entries[len(entries)-1].Date)
+		}
+		for _, r := range receipts {
+			base.Items = append(base.Items, Item{Description: rebillText(&r), QtyMilli: 1000,
+				PriceCents: RebillCents(&r, base.SmallBusiness, req.MarkupBP), RateBP: req.RateBP})
+		}
+		// Leistungszeitraum aus den Zeiten (Belege allein: kein Zeitraum, gilt dann das Rechnungsdatum)
+		if len(dates) > 0 {
+			base.ServiceFrom, base.ServiceTo = dates[0], dates[1]
+			if base.ServiceFrom == base.ServiceTo {
+				base.ServiceTo = ""
+			}
 		}
 		if err := insertInvoice(tx, base); err != nil {
 			return err
 		}
-		if err := setDocProject(tx, "invoice", base.ID, projectID); err != nil {
-			return err
+		if req.ProjectID > 0 {
+			if err := setDocProject(tx, "invoice", base.ID, req.ProjectID); err != nil {
+				return err
+			}
 		}
 		for _, e := range entries {
 			res, err := tx.Exec("UPDATE time_entries SET invoice_id = ?, updated_at = ? WHERE id = ? AND invoice_id IS NULL AND started_at IS NULL",
@@ -435,12 +546,83 @@ func (s *Store) BillTimes(projectID int64, ids []int64, group string, rateCents,
 				return invalidf("Ein Eintrag wurde gerade anderweitig abgerechnet – bitte erneut versuchen.")
 			}
 		}
+		for _, r := range receipts {
+			res, err := tx.Exec("UPDATE receipts SET rebill_invoice_id = ? WHERE id = ? AND rebill_invoice_id IS NULL", base.ID, r.ID)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n != 1 {
+				return invalidf("Ein Beleg wurde gerade anderweitig weiterberechnet – bitte erneut versuchen.")
+			}
+		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	return base, nil
+}
+
+func orDraft(number string) string {
+	if number == "" {
+		return "Entwurf"
+	}
+	return number
+}
+
+// rebillText ist der Positionstext eines weiterberechneten Belegs.
+func rebillText(r *Receipt) string {
+	t := "Auslage " + germanDate(r.Date)
+	if r.Supplier != "" {
+		t += ": " + r.Supplier
+	}
+	if r.Description != "" {
+		t += " – " + r.Description
+	}
+	if r.ExternalNo != "" {
+		t += " (Beleg " + r.ExternalNo + ")"
+	}
+	return t
+}
+
+// RebillableReceipts sind die noch nicht weiterberechneten Ausgabenbelege eines Projekts.
+func (s *Store) RebillableReceipts(projectID int64) ([]Receipt, error) {
+	list, err := s.Receipts(ReceiptFilter{ProjectID: projectID, Kind: "expense", Limit: -1})
+	if err != nil {
+		return nil, err
+	}
+	var out []Receipt
+	for _, r := range list {
+		if r.RebillInvoiceID == 0 && r.GrossCents > 0 {
+			out = append(out, r)
+		}
+	}
+	sort.Slice(out, func(a, b int) bool {
+		return out[a].Date < out[b].Date || (out[a].Date == out[b].Date && out[a].ID < out[b].ID)
+	})
+	return out, nil
+}
+
+// TimesOfInvoice sind die mit einer Rechnung abgerechneten Zeiten (älteste zuerst).
+func (s *Store) TimesOfInvoice(invoiceID int64) ([]TimeEntry, error) {
+	return timesOfInvoice(s.db, invoiceID)
+}
+
+func timesOfInvoice(q querier, invoiceID int64) ([]TimeEntry, error) {
+	rows, err := q.Query("SELECT "+timeCols+" WHERE t.invoice_id = ? ORDER BY t.entry_date, t.id", invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []TimeEntry
+	for rows.Next() {
+		e, err := scanTime(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *e)
+	}
+	return out, rows.Err()
 }
 
 // timeItems baut die Rechnungspositionen. Jeder Eintrag wird auf den Takt aufgerundet, dann summiert.
@@ -585,4 +767,88 @@ func (s *Store) Week(year, week int) (*WeekReport, error) {
 		return strings.ToLower(r.Rows[a].ProjectName) < strings.ToLower(r.Rows[b].ProjectName)
 	})
 	return r, nil
+}
+
+// ---------- Stundennachweis ----------
+
+// Timesheet sind die Angaben für den Stundennachweis einer Rechnung.
+type Timesheet struct {
+	Invoice          *Invoice
+	ProjectName      string
+	IncrementMinutes int
+	Entries          []TimeEntry // älteste zuerst
+	Minutes          int64       // erfasst
+	BilledMinutes    int64       // nach Abrechnungstakt
+}
+
+// TimesheetRenderer erzeugt das PDF eines Stundennachweises (draft = Vorschau mit Wasserzeichen).
+type TimesheetRenderer func(ts *Timesheet, seller Settings, draft bool) ([]byte, error)
+
+// SetTimesheetRenderer legt fest, womit beim Festschreiben der Stundennachweis erzeugt wird.
+func (s *Store) SetTimesheetRenderer(r TimesheetRenderer) { s.timesheet = r }
+
+func buildTimesheet(q querier, inv *Invoice) (*Timesheet, error) {
+	entries, err := timesOfInvoice(q, inv.ID)
+	if err != nil || len(entries) == 0 {
+		return nil, err
+	}
+	ts := &Timesheet{Invoice: inv, Entries: entries, ProjectName: entries[0].ProjectName, IncrementMinutes: 1}
+	if err := q.QueryRow("SELECT increment_minutes FROM projects WHERE id = ?", entries[0].ProjectID).Scan(&ts.IncrementMinutes); err != nil {
+		return nil, err
+	}
+	for _, e := range entries {
+		ts.Minutes += e.Minutes
+		ts.BilledMinutes += RoundUpMinutes(e.Minutes, ts.IncrementMinutes)
+	}
+	return ts, nil
+}
+
+// Timesheet liefert die Angaben für den Stundennachweis (nil, wenn keine Zeiten mit der Rechnung abgerechnet sind).
+func (s *Store) Timesheet(invoiceID int64) (*Timesheet, error) {
+	inv, err := s.Invoice(invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	return buildTimesheet(s.db, inv)
+}
+
+// storeTimesheet erzeugt beim Festschreiben den Stundennachweis und speichert ihn unveränderlich.
+func (s *Store) storeTimesheet(tx *sql.Tx, inv *Invoice) error {
+	if s.timesheet == nil {
+		return nil
+	}
+	ts, err := buildTimesheet(tx, inv)
+	if err != nil || ts == nil {
+		return err
+	}
+	seller, err := loadDocumentSettings(tx)
+	if err != nil {
+		return err
+	}
+	pdf, err := s.timesheet(ts, seller, false)
+	if err != nil {
+		return fmt.Errorf("Stundennachweis: %w", err)
+	}
+	_, err = tx.Exec("INSERT INTO invoice_timesheets(invoice_id, pdf, created_at) VALUES(?,?,?)", inv.ID, pdf, nowTS())
+	return err
+}
+
+// TimesheetPDF liefert den gespeicherten Stundennachweis einer festgeschriebenen Rechnung (ErrNotFound = keiner).
+func (s *Store) TimesheetPDF(invoiceID int64) ([]byte, error) {
+	var pdf []byte
+	err := s.db.QueryRow("SELECT pdf FROM invoice_timesheets WHERE invoice_id = ?", invoiceID).Scan(&pdf)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return pdf, err
+}
+
+// HasTimesheet meldet, ob es zu einer Rechnung einen Stundennachweis gibt (gespeichert oder, beim Entwurf,
+// abgerechnete Zeiten für die Vorschau).
+func (s *Store) HasTimesheet(invoiceID int64) bool {
+	var n int
+	s.db.QueryRow(`SELECT (SELECT COUNT(*) FROM invoice_timesheets WHERE invoice_id = ?)
+		+ (SELECT COUNT(*) FROM time_entries t JOIN invoices i ON i.id = t.invoice_id WHERE t.invoice_id = ? AND i.finalized_at IS NULL)`,
+		invoiceID, invoiceID).Scan(&n)
+	return n > 0
 }

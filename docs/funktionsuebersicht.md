@@ -117,7 +117,7 @@ Stand: 8. Dezember 2026
 | Wiederkehrende Belege | 🟡 | niedrig | S | über Bankregeln und Lernen abgedeckt, kein eigener Zeitplan |
 | Belege per E-Mail einsenden (eigener Posteingang) | ❌ | mittel | L | IMAP-Abruf eines Postfachs; Zugangsdaten nur über Umgebungsvariablen |
 | Automatische Inhaltserkennung (Text aus PDF/Foto) | 🟡 | mittel | L | E-Rechnungen werden ausgelesen; für PDFs mit Textebene machbar, OCR für Fotos nur lokal (kein externer Dienst) |
-| Belege an Kunden/Projekte weiterberechnen | ❌ | niedrig | M | Belege lassen sich Projekten zuordnen (Kosten in der Projektübersicht); Weiterberechnen als Rechnungsposition fehlt |
+| Belege an Kunden/Projekte weiterberechnen | ✅ | niedrig | M | Ausgabenbeleg als Position „Auslage …“ mit Aufschlag, am Beleg oder in der Projektabrechnung; gesperrt bis Entwurf gelöscht oder Rechnung storniert ([Handbuch](projekte.md#belege-weiterberechnen)) |
 | Belege automatisch aus Online-Portalen abrufen (Lieferanten-Kundenkonten) | ➖ | niedrig | XL | je Portal eigene Anbindung; über Posteingang per E-Mail meist ausreichend |
 | Volltextsuche im Belegarchiv (auch im Dateiinhalt) | 🟡 | niedrig | M | Suche über Lieferant, Nummer, Beschreibung; nicht im PDF-Text |
 | Überweisung für offenen Beleg vorbereiten (QR-Code aus Beleg-IBAN oder SEPA-Datei) | ✅ | niedrig | – | GiroCode am offenen Beleg (IBAN aus E-Rechnung oder Lieferant, Zahlbetrag, Verwendungszweck); keine SEPA-Datei; Zahlungsauslösung über die Bank-Schnittstelle bewusst nicht (nur Lesezugriff) ([Handbuch](lieferanten.md#überweisen-per-qr-code)) |
@@ -150,9 +150,11 @@ Stand: 8. Dezember 2026
 | Zeiterfassung im Browser (Stoppuhr, nachtragen, Kommentar) | ✅ | niedrig–mittel | M | eine Stoppuhr, Nachtragen mit 1:30 / 1,5 / 90 min, abrechenbar ja/nein |
 | Zeiten direkt abrechnen (Zeiten → Rechnungspositionen) | ✅ | mittel, falls nach Stunden abgerechnet wird | S | Abrechnungstakt, Positionen je Eintrag/Aufgabe/gesamt, Einträge gesperrt; frei nach Löschen des Entwurfs oder Storno |
 | Wochenbericht Zeiten | ✅ | niedrig | S | ISO-Kalenderwoche, Projekte × Tage |
-| Zeiten als CSV exportieren, Monats-/Jahresbericht | ❌ | niedrig | S | bisher nur Wochenbericht auf der Seite |
-| Projekte und Zeiten in Schnellsuche und API | ❌ | niedrig | S | |
-| Stundennachweis als Anlage zur Rechnung (PDF) | ❌ | niedrig | M | bisher nur Positionen je Eintrag auf der Rechnung |
+| Zeiten als CSV exportieren | ✅ | niedrig | S | Woche, Zeitraum oder Projekt ([Handbuch](projekte.md#csv-export)) |
+| Monats-/Jahresbericht Zeiten (Summen je Projekt und Monat) | ❌ | niedrig | S | bisher Wochenbericht und CSV-Export |
+| Projekte und Zeiten in Schnellsuche und API | ✅ | niedrig | S | Suche über Name, Kunde, Beschreibung, Aufgaben; API: Projekte lesen/anlegen, Zeiten lesen/erfassen mit `external_ref` ([API](api.md#projekte-und-zeiten)) |
+| Stundennachweis als Anlage zur Rechnung (PDF) | ✅ | niedrig | M | beim Festschreiben als PDF/A gespeichert (unveränderlich), im E-Mail-Anhang und im Kundenportal ([Handbuch](projekte.md#stundennachweis)) |
+| Zeiten per API ändern/löschen, Aufgaben per API | ❌ | niedrig | S | bisher nur anlegen und lesen |
 | Zusammenarbeit im Team, Zeiten je Mitarbeiter | ➖ | niedrig | L | Zielgruppe: ein Benutzer |
 
 ## 9. Bank
@@ -205,7 +207,7 @@ Stand: 8. Dezember 2026
 |---|---|---|---|---|
 | CSV-Export aller wichtigen Daten | ✅ | mittel | – | Rechnungen, Belege, EÜR, Bankumsätze (mit Filter), Kunden, Lieferanten und Artikel |
 | Komplettsicherung und Wiederherstellung | ✅ | hoch | – | eine Datei, auch per Kommandozeile |
-| REST-API | 🟡 | mittel | – | Rechnungen anlegen/abrufen/bezahlt melden; Kunden, Belege, Listen fehlen |
+| REST-API | 🟡 | mittel | – | Rechnungen anlegen/abrufen/bezahlt melden; Projekte lesen/anlegen, Zeiten lesen/erfassen; Kunden, Belege, Rechnungslisten fehlen |
 | Import von Artikeln, Kontakten, Rechnungen per CSV | 🟡 | mittel | M | Kunden, Lieferanten und Artikel ✅ ([Handbuch](artikel.md#csv-export-und--import)); alte Rechnungen fehlen |
 | Datenexport nach GoBD für Betriebsprüfung (Beschreibungsstandard, index.xml) | ✅ | mittel | – | ZIP je Jahr mit Rechnungen, Positionen, Zahlungen, Abzügen, Belegen, Bankumsätzen, Stammdaten; index.xml gegen die DTD getestet ([Handbuch](betriebspruefung.md)) |
 | E-Rechnungen automatisch aus einem E-Mail-Postfach übernehmen | ❌ | mittel | L | wie Beleg-Posteingang; XML wird schon ausgelesen |
@@ -218,7 +220,7 @@ Stand: 8. Dezember 2026
 | Übersichtliche Einstellungen | ✅ | mittel | – | Reiter (Firma, Steuer, Bankverbindung, Rechnungen, E-Mail, Angebote, Mahnwesen, Buchhaltung), Speicherleiste immer sichtbar mit Hinweis auf ungespeicherte Änderungen; nach dem Speichern bleibt der Reiter offen; ohne JavaScript alle Abschnitte untereinander ([Handbuch](installation.md#einstellungen)) |
 | Artikel/Leistungen mit Preisen (Stammdaten) | ✅ | mittel | – | Nummer, Text, Einheit, Preis netto/brutto, Steuersatz, Archiv; Einfügen in Rechnung, Angebot und Vorlage mit Umrechnung der Preisart |
 | Umsatz je Artikel auswerten | ❌ | niedrig | S | Positionen merken sich bisher nicht, aus welchem Artikel sie stammen |
-| Schnellsuche über alle Inhalte | ✅ | mittel | – | Kunden, Lieferanten, Rechnungen, Angebote, Belege, Bankumsätze, Artikel; auch nach Betrag und IBAN; eindeutige Nummer öffnet direkt; Taste / ([Handbuch](suche.md)) |
+| Schnellsuche über alle Inhalte | ✅ | mittel | – | Kunden, Lieferanten, Rechnungen, Angebote, Belege, Bankumsätze, Artikel, Projekte; auch nach Betrag und IBAN; eindeutige Nummer öffnet direkt; Taste / ([Handbuch](suche.md)) |
 | Hinweise und Benachrichtigungen (z. B. Freigabe läuft ab, überfällige Rechnungen) | 🟡 | mittel | S | zentrale Liste in der Übersicht mit Zahl im Menü, verschwindet bei Erledigung, inkl. nicht automatisch versendeter Rechnungen ([Handbuch](hinweise.md)); es fehlt eine Benachrichtigung per E-Mail |
 | GoBD: Unveränderbarkeit, lückenlose Nummern, Protokoll | ✅ | hoch | – | |
 | Verfahrensdokumentation (GoBD) | ✅ | hoch | – | aus eigenen Angaben erzeugt, jede Fassung unveränderlich mit PDF |

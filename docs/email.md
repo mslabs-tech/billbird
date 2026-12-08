@@ -1,6 +1,7 @@
 # E-Mail-Versand
 
-Billbird verschickt Rechnungen mit PDF und E-Rechnung (XML) im Anhang über deinen eigenen SMTP-Server bzw. dein
+Billbird verschickt Rechnungen mit PDF und E-Rechnung (XML) im Anhang (bei abgerechneten Zeiten zusätzlich den
+[Stundennachweis](projekte.md#stundennachweis)) über deinen eigenen SMTP-Server bzw. dein
 E-Mail-Postfach. Zugangsdaten stehen nur in Umgebungsvariablen, nicht in der Datenbank – z. B. in einer `.env`
 neben `docker-compose.yml`:
 

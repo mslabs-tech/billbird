@@ -28,8 +28,9 @@ func Today() string { return time.Now().In(Loc).Format("2006-01-02") }
 func nowTS() string { return time.Now().UTC().Format(time.RFC3339) }
 
 type Store struct {
-	db   *sql.DB
-	path string
+	db        *sql.DB
+	path      string
+	timesheet TimesheetRenderer // erzeugt beim Festschreiben den Stundennachweis (nil = keiner)
 }
 
 func Open(path string) (*Store, error) {
@@ -1036,6 +1037,23 @@ CREATE TABLE project_docs (
 	PRIMARY KEY (kind, doc_id)
 );
 CREATE INDEX project_docs_project ON project_docs(project_id);
+`, `
+-- Stundennachweis: beim Festschreiben einmal erzeugt und gespeichert (wie das Rechnungs-PDF, nie neu gerendert).
+CREATE TABLE invoice_timesheets (
+	invoice_id INTEGER PRIMARY KEY REFERENCES invoices(id),
+	pdf BLOB NOT NULL,
+	created_at TEXT NOT NULL
+);
+CREATE TRIGGER invoice_timesheets_no_update BEFORE UPDATE ON invoice_timesheets
+BEGIN SELECT RAISE(ABORT, 'Stundennachweise sind unveränderlich'); END;
+CREATE TRIGGER invoice_timesheets_no_delete BEFORE DELETE ON invoice_timesheets
+BEGIN SELECT RAISE(ABORT, 'Stundennachweise sind unveränderlich'); END;
+-- Weiterberechnete Ausgabenbelege: Rechnung, mit der der Beleg dem Kunden berechnet wurde.
+ALTER TABLE receipts ADD COLUMN rebill_invoice_id INTEGER REFERENCES invoices(id);
+CREATE INDEX receipts_rebill ON receipts(rebill_invoice_id);
+-- Zeiteinträge aus anderen Programmen (API): eigene ID macht das Anlegen wiederholbar.
+ALTER TABLE time_entries ADD COLUMN external_ref TEXT;
+CREATE UNIQUE INDEX time_entries_external ON time_entries(external_ref) WHERE external_ref IS NOT NULL;
 `}
 
 // ValidationError ist ein Eingabefehler, den der Nutzer beheben kann (HTTP 400).

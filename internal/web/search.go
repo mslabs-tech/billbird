@@ -9,7 +9,7 @@ import (
 	"billbird/internal/store"
 )
 
-// Schnellsuche über Kunden, Rechnungen, Angebote, Belege, Bankumsätze und Artikel.
+// Schnellsuche über Kunden, Rechnungen, Angebote, Belege, Bankumsätze, Artikel und Projekte.
 // Eine Nummer, die genau einen Datensatz trifft (z. B. „RE-2026-0042“), öffnet ihn direkt.
 func (s *Server) searchPage(w http.ResponseWriter, r *http.Request, rs *reqState) error {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))

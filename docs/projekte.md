@@ -1,8 +1,8 @@
 # Projekte und Zeiterfassung
 
 Ein **Projekt** fasst einen Auftrag zusammen: erfasste Zeiten, Aufgaben, Angebote, Rechnungen und Belege. Die
-Projektseite zeigt Umsatz, Kosten, Ergebnis und den Stand des Budgets. Erfasste Zeiten lassen sich mit einem Klick als
-Rechnungsentwurf abrechnen.
+Projektseite zeigt Umsatz, Kosten, Ergebnis und den Stand des Budgets. Erfasste Zeiten und Auslagen (Belege) lassen
+sich mit einem Klick als Rechnungsentwurf abrechnen; zur Rechnung entsteht ein Stundennachweis als PDF-Anlage.
 
 Projekte lohnen sich vor allem, wenn du **nach Aufwand (Stunden)** abrechnest oder für einen Kunden **mehrere
 Aufträge** auseinanderhalten willst. Wer nur Festpreise oder Produkte berechnet, braucht sie nicht – alles andere
@@ -59,12 +59,13 @@ stehen hier **wie erfasst**, ohne Abrechnungstakt. Laufende Stoppuhren zählen e
 
 ## Zeiten abrechnen
 
-Auf der Projektseite *Zeiten abrechnen* (erscheint, sobald abrechenbare Zeit offen ist):
+Auf der Projektseite *Abrechnen* (erscheint, sobald abrechenbare Zeit oder ein weiterzuberechnender Beleg offen ist):
 
 1. Einträge auswählen (anfangs alle offenen, abrechenbaren).
 2. Positionen wählen: **je Eintrag** (Datum · Aufgabe: Kommentar), **je Aufgabe** (Projekt – Aufgabe (Zeitraum);
    Einträge ohne Aufgabe als „Weitere Leistungen“) oder **eine Position** für alles.
-3. *Rechnungsentwurf erstellen*.
+3. Optional Belege zum Weiterberechnen ankreuzen (siehe [unten](#belege-weiterberechnen)).
+4. *Rechnungsentwurf erstellen*.
 
 So wird gerechnet:
 
@@ -86,6 +87,66 @@ gleichzeitig zweimal abgerechnet, entsteht nur ein Entwurf. Wieder frei werden s
 
 Beispiel (Takt 15 min, 85,00 €/h, 19 %): Einträge 50, 20 und 70 min → 60 + 30 + 75 min = 2,750 Std. =
 233,75 € netto, 44,41 € USt., 278,16 € brutto.
+
+## Belege weiterberechnen
+
+Ausgaben, die du dem Kunden in Rechnung stellst (Material, Fremdleistung, Reisekosten), lassen sich als Position
+übernehmen – auf zwei Wegen:
+
+- **Im Projekt** unter *Abrechnen*: Die Liste *Belege weiterberechnen* zeigt alle dem Projekt zugeordneten
+  **Ausgaben**-Belege, die noch nicht weiterberechnet sind. Zusammen mit Zeiten oder allein abrechenbar.
+- **Am Beleg** unter *Weiterberechnen*: Kunde wählen, optional Aufschlag – es entsteht ein eigener Rechnungsentwurf.
+  Ist der Beleg einem Projekt zugeordnet, gehört die Rechnung ebenfalls dazu.
+
+Je Beleg entsteht eine Position „Auslage *Datum*: *Lieferant* – *Beschreibung* (Beleg *externe Nr.*)“, Menge 1:
+
+- **Preis** = Kosten plus **Aufschlag** (0–100 %, z. B. `10` oder `7,5`), kaufmännisch auf Cent gerundet. Kosten sind
+  der **Nettobetrag** des Belegs, als Kleinunternehmer der **Bruttobetrag** (ohne Vorsteuerabzug ist das deine
+  Ausgabe). Beispiel: 200,00 € netto + 7,5 % = 215,00 € netto.
+- **Steuersatz** ist der Standardsatz aus den Einstellungen (als Kleinunternehmer ohne Ausweis).
+
+Hinweis, keine Steuerberatung: Weiterberechnete Kosten gehören in der Regel zu deiner Leistung und sind
+umsatzsteuerpflichtig, auch wenn der Beleg einen anderen oder keinen Steuersatz hatte. Nur echte **durchlaufende
+Posten** (im Namen und für Rechnung des Kunden verauslagt, z. B. Gebühren einer Behörde, die der Kunde schuldet) sind
+es nicht – dann die Position im Entwurf anpassen. Im Zweifel die Steuerberatung fragen.
+
+Ein weiterberechneter Beleg zeigt die Rechnung an und ist gesperrt, bis der Entwurf gelöscht oder die Rechnung
+storniert wird. In der Finanzübersicht des Projekts zählt der Beleg weiter als Kosten, die Rechnung als Umsatz.
+
+## Stundennachweis
+
+Wurden mit einer Rechnung Zeiten abgerechnet, erzeugt Billbird beim **Festschreiben** einen Stundennachweis (PDF/A, im
+Briefformat der Rechnung): alle abgerechneten Einträge mit Datum, Aufgabe, Kommentar, erfasster und berechneter Dauer
+(nach Abrechnungstakt) und Summen. Er wird wie das Rechnungs-PDF **einmal gespeichert und nie neu erzeugt** – auch
+nach einem Storno bleibt er unverändert abrufbar.
+
+- **Entwurf**: Knopf *Stundennachweis-Vorschau* (mit Wasserzeichen „ENTWURF“).
+- **Festgeschriebene Rechnung**: Knopf *Stundennachweis*.
+- **E-Mail-Versand**: Der Nachweis hängt als `Stundennachweis-<Nummer>.pdf` neben PDF und E-Rechnung an.
+- **[Kundenportal](kundenportal.md)**: Link *Stundennachweis* neben den Downloads der Rechnung.
+
+Maßgeblich für die Beträge ist die Rechnung; der Nachweis zeigt die Zeiten in Stunden:Minuten (z. B. „2:40 (2,667)
+Std.“). Rechnungen ohne abgerechnete Zeiten haben keinen Nachweis.
+
+## CSV-Export
+
+Unter *Zeiten → Zeiten als CSV exportieren* (aktuelle Woche oder Zeitraum von/bis, optional ein Projekt) und auf der
+Projektseite (*Alle Zeiten des Projekts als CSV*). Semikolon-getrennt, UTF-8 mit BOM, älteste zuerst; ohne Zeitraum
+alle Einträge, laufende Stoppuhren fehlen.
+
+| Spalte | Inhalt |
+|---|---|
+| Datum | `JJJJ-MM-TT` |
+| Projekt, Kunde, Aufgabe, Kommentar | Texte (beginnt ein Wert mit `=`, `+`, `-` oder `@`, steht ein `'` davor, damit Tabellenprogramme ihn nicht als Formel ausführen) |
+| Dauer (h:mm), Minuten, Stunden | wie erfasst, Stunden mit drei Nachkommastellen und Komma (`0,833`) |
+| Abrechenbar | `ja` / `nein` |
+| Berechnet (Minuten, nach Takt) | nur bei abrechenbaren Einträgen |
+| Rechnung | Nummer, „Entwurf“ oder leer |
+
+## Schnellsuche und API
+
+Die [Schnellsuche](suche.md) findet Projekte über Name, Kunde, Beschreibung und Aufgaben. Über die [API](api.md#projekte-und-zeiten)
+lassen sich Projekte anlegen und lesen sowie Zeiten aus anderen Programmen erfassen.
 
 ## Dokumente zuordnen
 
@@ -121,9 +182,9 @@ Auftragsübersicht, keine Gewinnermittlung. Steuerliche Angaben in Billbird sind
 
 ## Rechte und Datensicherung
 
-Benutzer mit [Lesezugang](lesezugang.md) sehen Projekte, Zeiten und Wochenbericht, können aber nichts anlegen,
-ändern oder die Stoppuhr bedienen. Projekte, Aufgaben und Zeiten liegen in der Datenbank und sind in jeder
-[Datensicherung](datensicherung.md) enthalten.
+Benutzer mit [Lesezugang](lesezugang.md) sehen Projekte, Zeiten, Wochenbericht und Stundennachweise und können die
+Zeiten als CSV exportieren, aber nichts anlegen, ändern, abrechnen oder die Stoppuhr bedienen. Projekte, Aufgaben,
+Zeiten und Stundennachweise liegen in der Datenbank und sind in jeder [Datensicherung](datensicherung.md) enthalten.
 
 ## Fehlersuche
 
@@ -131,7 +192,8 @@ Benutzer mit [Lesezugang](lesezugang.md) sehen Projekte, Zeiten und Wochenberich
 |---|---|
 | „Dem Projekt ist kein Kunde zugeordnet“ | im Projekt unter *Bearbeiten* einen Kunden wählen |
 | „Bitte einen Stundensatz angeben.“ | Stundensatz im Projekt eintragen |
-| „… ist schon abgerechnet (RE-…)“ | der Eintrag hängt an einer Rechnung; Entwurf löschen bzw. Rechnung stornieren, um ihn wieder freizugeben |
+| „… ist schon abgerechnet (RE-…)“ / „… schon weiterberechnet“ | Eintrag bzw. Beleg hängt an einer Rechnung; Entwurf löschen bzw. Rechnung stornieren, um ihn wieder freizugeben |
+| „Stundennachweis: …“ beim Festschreiben | der Nachweis ließ sich nicht erzeugen (z. B. Schrift fehlerhaft); die Rechnung bleibt Entwurf – Ursache beheben, erneut festschreiben |
 | „Die Stoppuhr läuft seit mehr als 24 Stunden“ | Eintrag öffnen, Dauer von Hand eintragen und speichern (beendet die Stoppuhr) oder löschen |
 | „… sind keine vollen Minuten“ | Dauer als Stunden:Minuten angeben, z. B. `0:20` statt `0,33` |
 | Projekt fehlt in der Zeiterfassung | nur **aktive** Projekte werden angeboten – Status prüfen |

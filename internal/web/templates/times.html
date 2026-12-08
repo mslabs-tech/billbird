@@ -78,6 +78,18 @@
 {{end}}
 </table>
 
+<details class="card import" id="export">
+  <summary>Zeiten als CSV exportieren</summary>
+  <p><a class="btn small" href="/times/export.csv?von={{index $w.Days 0}}&amp;bis={{index $w.Days 6}}">{{template "icon" "download"}}Diese Woche</a></p>
+  <form method="get" action="/times/export.csv" class="inline-form">
+    <label>von<input type="date" name="von"></label>
+    <label>bis<input type="date" name="bis"></label>
+    <label>Projekt<select name="projekt"><option value="0">alle</option>{{range projectOptions 0}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+    <button>{{template "icon" "download"}}Exportieren</button>
+  </form>
+  <small class="muted">Semikolon-getrennt, UTF-8; ohne Zeitraum alle Einträge. Spalten: Datum, Projekt, Kunde, Aufgabe, Kommentar, Dauer, Minuten, Stunden, abrechenbar, berechnete Minuten nach Takt, Rechnung.</small>
+</details>
+
 {{if $w.Entries}}
 <h3>Einträge der Woche</h3>
 <table class="list">

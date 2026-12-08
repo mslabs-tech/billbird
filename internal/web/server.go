@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"billbird/internal/invoice"
 	"billbird/internal/mail"
 	"billbird/internal/money"
 	"billbird/internal/psd2"
@@ -69,6 +70,7 @@ type Server struct {
 func New(cfg Config, st *store.Store) (*Server, error) {
 	s := &Server{cfg: cfg, st: st, limiter: newLimiter(), portalLimiter: newLimiter(),
 		stripeKick: make(chan struct{}, 1), stripeKickDelay: 5 * time.Second, stripeRetry: time.Minute}
+	st.SetTimesheetRenderer(invoice.RenderTimesheet) // Stundennachweis beim Festschreiben
 	if err := s.parseTemplates(); err != nil {
 		return nil, err
 	}
@@ -134,6 +136,7 @@ func (s *Server) routes() http.Handler {
 	page("POST /invoices/{id}/copy", s.invoiceCopy)
 	page("GET /invoices/{id}/pdf", s.invoicePDF)
 	page("GET /invoices/{id}/xml", s.invoiceXML)
+	page("GET /invoices/{id}/stundennachweis", s.invoiceTimesheet)
 	page("POST /invoices/{id}/send", s.invoiceSend)
 	page("POST /invoices/{id}/pending/dismiss", s.invoicePendingDismiss)
 	page("POST /invoices/{id}/category", s.invoiceCategory)
@@ -152,6 +155,7 @@ func (s *Server) routes() http.Handler {
 	page("POST /projects/{id}/bill", s.projectBill)
 	page("POST /projects/link", s.projectLink)
 	page("GET /times", s.timesPage)
+	page("GET /times/export.csv", s.timesExport)
 	page("POST /times", s.timeSave)
 	page("GET /times/{id}", s.timeEdit)
 	page("POST /times/{id}", s.timeSave)
@@ -210,6 +214,7 @@ func (s *Server) routes() http.Handler {
 	page("GET /receipts/girocode/{id}", s.receiptGiroCode)
 	page("POST /receipts/{id}", s.receiptSave)
 	page("POST /receipts/{id}/delete", s.receiptDelete)
+	page("POST /receipts/{id}/rebill", s.receiptRebill)
 	page("POST /receipts/{id}/files", s.receiptFileAdd)
 	page("GET /receipts/files/{id}", s.receiptFileGet)
 	page("POST /receipts/files/{id}/delete", s.receiptFileDelete)
@@ -603,6 +608,8 @@ func (s *Server) parseTemplates() error {
 			return list
 		},
 		"docProject": func(kind string, id int64) int64 { return s.st.DocProject(kind, id) },
+		// hasTimesheet: festgeschriebene Rechnung mit gespeichertem Stundennachweis bzw. Entwurf mit abgerechneten Zeiten
+		"hasTimesheet": func(invoiceID int64) bool { return s.st.HasTimesheet(invoiceID) },
 		"runningTimer": func() *store.TimeEntry {
 			e, _ := s.st.RunningTimer()
 			return e

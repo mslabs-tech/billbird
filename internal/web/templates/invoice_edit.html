@@ -3,6 +3,7 @@
 <div class="row-head">
   <h1>{{if $i.ID}}Rechnungsentwurf #{{$i.ID}}{{else}}Neue Rechnung{{end}}</h1>
   {{if $i.ID}}<a class="btn" href="/invoices/{{$i.ID}}/pdf" target="_blank" rel="noopener">PDF-Vorschau</a>{{end}}
+  {{if and $i.ID (hasTimesheet $i.ID)}}<a class="btn" href="/invoices/{{$i.ID}}/stundennachweis" target="_blank" rel="noopener" title="wird beim Festschreiben erzeugt und mitversendet">Stundennachweis-Vorschau</a>{{end}}
 </div>
 {{with .Data.Tx}}
 <div class="flash">Aus Zahlungseingang vom {{date .BookingDate}}: <strong>{{eur .AmountCents}}</strong> von {{.Counterparty}} – „{{.Purpose}}“. Die Rechnung wird als bezahlt angelegt.</div>

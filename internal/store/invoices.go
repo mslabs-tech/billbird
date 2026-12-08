@@ -562,7 +562,10 @@ func (s *Store) Finalize(id int64, render Renderer) (*Invoice, error) {
 		if !inv.IsDraft() {
 			return ErrNotDraft
 		}
-		return finalizeTx(tx, inv, render, &out)
+		if err := finalizeTx(tx, inv, render, &out); err != nil {
+			return err
+		}
+		return s.storeTimesheet(tx, out)
 	})
 	return out, err
 }

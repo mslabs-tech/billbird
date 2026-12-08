@@ -4,7 +4,7 @@
   <h1>{{$p.Name}} <span class="tag">{{$p.StatusLabel}}</span></h1>
   <a class="btn" href="/projects/{{$p.ID}}/edit">{{template "icon" "pencil"}}Bearbeiten</a>
   <a class="btn" href="/times?projekt={{$p.ID}}">{{template "icon" "clock"}}Zeit erfassen</a>
-  {{if $p.UnbilledMinutes}}<a class="btn primary" href="/projects/{{$p.ID}}/bill">{{template "icon" "file-text"}}Zeiten abrechnen</a>{{end}}
+  {{if or $p.UnbilledMinutes $d.Rebillable}}<a class="btn primary" href="/projects/{{$p.ID}}/bill">{{template "icon" "file-text"}}Abrechnen</a>{{end}}
 </div>
 <p class="muted">{{if $p.CustomerID}}Kunde: <a href="/customers/{{$p.CustomerID}}">{{$p.CustName}}</a>{{else}}ohne Kunde{{end}}
   {{if $p.HourlyRateCents}} · Stundensatz {{eur $p.HourlyRateCents}}{{end}}
@@ -77,6 +77,7 @@
 {{end}}
 </tbody>
 </table>
+<p><a class="btn small" href="/times/export.csv?projekt={{$p.ID}}">{{template "icon" "download"}}Alle Zeiten des Projekts als CSV</a></p>
 {{if eq (len $d.Entries) 50}}<p class="muted"><small>Die letzten 50 Einträge; ältere im <a href="/times">Wochenbericht</a>.</small></p>{{end}}
 
 <h2>Dokumente</h2>
@@ -89,7 +90,7 @@
 <tbody>
 {{range $d.Quotes}}<tr class="click" data-href="/quotes/{{.ID}}"><td>Angebot</td><td><a href="/quotes/{{.ID}}">{{with .Number}}{{.}}{{else}}Entwurf{{end}}</a></td><td>{{date .IssueDate}}</td><td>{{.CustName}}</td><td class="num">{{eur .NetCents}}</td><td>{{quoteStatus .Status}}</td></tr>{{end}}
 {{range $d.Invoices}}<tr class="click" data-href="/invoices/{{.ID}}"><td>{{if eq .Kind "cancellation"}}Stornorechnung{{else}}Rechnung{{end}}</td><td><a href="/invoices/{{.ID}}">{{with .Number}}{{.}}{{else}}Entwurf{{end}}</a></td><td>{{date .IssueDate}}</td><td>{{.CustName}}</td><td class="num">{{eur .NetCents}}</td><td>{{statusLabel .Status}}</td></tr>{{end}}
-{{range $d.Receipts}}<tr class="click" data-href="/receipts/{{.ID}}"><td>{{if eq .Kind "income"}}Einnahme-Beleg{{else}}Ausgabe-Beleg{{end}}</td><td><a href="/receipts/{{.ID}}">{{.Number}}</a></td><td>{{date .Date}}</td><td>{{.Supplier}}</td><td class="num">{{eur .NetCents}}</td><td>{{if .PaidAt}}bezahlt{{else}}offen{{end}}</td></tr>{{end}}
+{{range $d.Receipts}}<tr class="click" data-href="/receipts/{{.ID}}"><td>{{if eq .Kind "income"}}Einnahme-Beleg{{else}}Ausgabe-Beleg{{end}}</td><td><a href="/receipts/{{.ID}}">{{.Number}}</a></td><td>{{date .Date}}</td><td>{{.Supplier}}</td><td class="num">{{eur .NetCents}}</td><td>{{if .PaidAt}}bezahlt{{else}}offen{{end}}{{if .RebillInvoiceID}} · weiterberechnet <a href="/invoices/{{.RebillInvoiceID}}">{{with .RebillNumber}}{{.}}{{else}}Entwurf{{end}}</a>{{end}}</td></tr>{{end}}
 {{if not (or $d.Quotes $d.Invoices $d.Receipts)}}<tr><td colspan="6" class="muted">Noch keine Dokumente zugeordnet.</td></tr>{{end}}
 </tbody>
 </table>
