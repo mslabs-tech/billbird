@@ -934,6 +934,14 @@ func (s *Server) settingsSave(w http.ResponseWriter, r *http.Request, rs *reqSta
 	if msg := paymentURLError(st.PaymentURL); msg != "" {
 		return s.render(w, rs, "settings", Page{Title: "Einstellungen", Nav: "settings", Data: s.settingsView(st), Error: msg})
 	}
+	if r.Form.Has("layout") { // Inhaltsblöcke nur, wenn der Reiter „Gestaltung“ mitgeschickt wurde
+		on := func(k string) bool { return r.FormValue(k) == "1" }
+		st.HideHeader, st.HideSenderLine, st.HideFooter = !on("show_header"), !on("show_sender_line"), !on("show_footer")
+		st.HideFooterBank, st.HideGiroCode = !on("show_footer_bank"), !on("show_girocode")
+		if msg := st.LayoutError(); msg != "" {
+			return s.render(w, rs, "settings", Page{Title: "Einstellungen", Nav: "settings", Data: s.settingsView(st), Error: msg})
+		}
+	}
 	st.SmallBusiness = r.FormValue("small_business") == "1"
 	st.InvoicePrefix, st.CustomerPrefix = f("invoice_prefix"), f("customer_prefix")
 	if r.Form.Has("supplier_prefix") {

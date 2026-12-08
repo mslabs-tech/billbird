@@ -60,6 +60,25 @@ func newLetter(s store.Settings, title, number string, addr []string, info []kv,
 	p.SetCreator("Billbird", true)
 
 	p.SetFooterFunc(func() {
+		if s.HideFooter {
+			// Pflichtangaben (§ 14 Abs. 4 Nr. 2 UStG, Registerangaben) bleiben als eine Zeile stehen
+			if legal := joinNonEmpty([]string{nonEmpty("Steuernr. ", s.TaxNumber), nonEmpty("USt-IdNr. ", s.VatID), s.Register}, " · "); legal != "" {
+				p.SetXY(left, -14)
+				p.SetFont("Sans", "", 7)
+				gray()
+				p.CellFormat(width, 4, tr(legal), "", 0, "L", false, 0, "")
+			}
+			p.SetXY(left, -10)
+			p.SetFont("Sans", "", 7)
+			gray()
+			p.CellFormat(width, 4, tr(fmt.Sprintf("%s %s · Seite %d von {nb}", title, number, p.PageNo())), "", 0, "R", false, 0, "")
+			black()
+			return
+		}
+		bank := []string{s.BankName, nonEmpty("IBAN ", s.IBAN), nonEmpty("BIC ", s.BIC)}
+		if s.HideFooterBank {
+			bank = nil
+		}
 		p.SetY(-28)
 		p.SetDrawColor(200, 200, 200)
 		p.Line(left, p.GetY(), left+width, p.GetY())
@@ -69,7 +88,7 @@ func newLetter(s store.Settings, title, number string, addr []string, info []kv,
 		cols := [][]string{
 			{s.CompanyName, s.Owner, s.Street, strings.TrimSpace(s.Zip + " " + s.City)},
 			{nonEmpty("Tel. ", s.Phone), s.Email, s.Website},
-			{s.BankName, nonEmpty("IBAN ", s.IBAN), nonEmpty("BIC ", s.BIC)},
+			bank,
 			{nonEmpty("Steuernr. ", s.TaxNumber), nonEmpty("USt-IdNr. ", s.VatID), s.Register},
 		}
 		y := p.GetY()
@@ -93,7 +112,7 @@ func newLetter(s store.Settings, title, number string, addr []string, info []kv,
 			p.TransformEnd()
 			black()
 		}
-		if p.PageNo() > 1 {
+		if p.PageNo() > 1 && !s.HideHeader {
 			p.SetY(15)
 			p.SetFont("Sans", "", 8)
 			gray()
@@ -112,24 +131,30 @@ func newLetter(s store.Settings, title, number string, addr []string, info []kv,
 		p.RegisterImageOptionsReader("logo", opt, bytes.NewReader(s.Logo.PNG))
 		p.ImageOptions("logo", left, 12, w, h, false, opt, 0, "")
 	}
-	p.SetFont("Sans", "B", 15)
-	p.SetXY(left, 15)
-	p.CellFormat(width, 7, tr(s.CompanyName), "", 1, "R", false, 0, "")
-	p.SetFont("Sans", "", 8.5)
-	gray()
-	for _, l := range []string{s.Street, strings.TrimSpace(s.Zip + " " + s.City), s.Email, s.Phone} {
-		if l != "" {
-			p.CellFormat(width, 4, tr(l), "", 1, "R", false, 0, "")
+	if !s.HideHeader {
+		p.SetFont("Sans", "B", 15)
+		p.SetXY(left, 15)
+		p.CellFormat(width, 7, tr(s.CompanyName), "", 1, "R", false, 0, "")
+		p.SetFont("Sans", "", 8.5)
+		gray()
+		for _, l := range []string{s.Street, strings.TrimSpace(s.Zip + " " + s.City), s.Email, s.Phone} {
+			if l != "" {
+				p.CellFormat(width, 4, tr(l), "", 1, "R", false, 0, "")
+			}
 		}
+		black()
 	}
-	black()
 
 	// Anschriftfeld (DIN 5008 Form B: 45 mm von oben)
 	p.SetXY(left, 47)
-	p.SetFont("Sans", "U", 7)
-	gray()
-	p.CellFormat(85, 4, tr(joinNonEmpty([]string{s.CompanyName, s.Street, strings.TrimSpace(s.Zip + " " + s.City)}, " · ")), "", 1, "L", false, 0, "")
-	black()
+	if !s.HideSenderLine {
+		p.SetFont("Sans", "U", 7)
+		gray()
+		p.CellFormat(85, 4, tr(joinNonEmpty([]string{s.CompanyName, s.Street, strings.TrimSpace(s.Zip + " " + s.City)}, " · ")), "", 1, "L", false, 0, "")
+		black()
+	} else {
+		p.SetXY(left, 51)
+	}
 	p.SetFont("Sans", "", 10.5)
 	p.SetX(left)
 	p.MultiCell(85, 5, tr(joinNonEmpty(addr, "\n")), "", "L", false)

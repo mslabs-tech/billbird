@@ -41,6 +41,7 @@ Die Einstellungen sind in Reiter aufgeteilt:
 | E-Mail | Betreff und Text der Rechnungs-E-Mail, Kopie an sich selbst, Mailserver-Status und Testmail ([E-Mail](email.md)) |
 | Angebote | Nummer, Gültigkeit, Texte und E-Mail ([Angebote](angebote.md)) |
 | Mahnwesen | Fristen, Gebühren, Texte und E-Mail ([Mahnwesen](mahnwesen.md)) |
+| Gestaltung | Inhaltsblöcke der Dokumente ([Gestaltung](gestaltung.md)) |
 | Buchhaltung | automatisches Verbuchen nach gelernten Mustern, Kategorien, Verfahrensdokumentation, Änderungsprotokoll, [Datenexport für die Betriebsprüfung](betriebspruefung.md) |
 
 Alle Reiter gehören zu einem Formular: **Einstellungen speichern** in der Leiste am unteren Rand speichert alles auf

@@ -9,6 +9,7 @@
   <a href="#email">E-Mail</a>
   <a href="#angebote">Angebote</a>
   <a href="#mahnwesen">Mahnwesen</a>
+  <a href="#gestaltung">Gestaltung</a>
   <a href="#buchhaltung">Buchhaltung</a>
 </nav>
 
@@ -207,6 +208,22 @@
         <label class="span4">Betreff<input name="dunning_subject" value="{{$s.DunningSubject}}"></label>
         <label class="span4">Text<textarea name="dunning_body" rows="6">{{$s.DunningBody}}</textarea></label>
       </div>
+    </div>
+  </section>
+
+  <section class="settings-panel" id="gestaltung" data-panel>
+    <div class="card">
+      <h2>Inhaltsblöcke</h2>
+      <p class="muted lead">Was auf Rechnungen, Angeboten und Mahnungen steht – z. B. ausblenden, was dein Briefpapier schon zeigt.</p>
+      <input type="hidden" name="layout" value="1">
+      <label class="inline"><input type="checkbox" name="show_header" value="1" {{if not $s.HideHeader}}checked{{end}}> Briefkopf: Firmendaten oben rechts (und Kopfzeile der Folgeseiten)</label>
+      <label class="inline"><input type="checkbox" name="show_sender_line" value="1" {{if not $s.HideSenderLine}}checked{{end}}> Absenderzeile über der Anschrift (für den Fensterumschlag)</label>
+      <label class="inline"><input type="checkbox" name="show_footer" value="1" {{if not $s.HideFooter}}checked{{end}}> Fußzeile mit Firmenangaben</label>
+      <label class="inline"><input type="checkbox" name="show_footer_bank" value="1" {{if not $s.HideFooterBank}}checked{{end}}> Bankverbindung in der Fußzeile</label>
+      <label class="inline"><input type="checkbox" name="show_girocode" value="1" {{if not $s.HideGiroCode}}checked{{end}}> GiroCode (QR-Code zum Überweisen) auf Rechnungen und Mahnungen</label>
+      <p class="muted"><small>Pflichtangaben bleiben immer: Ohne Fußzeile stehen Steuernummer, USt-IdNr. und Registerangaben als eine Zeile am
+        Seitenende. Name und Anschrift deiner Firma müssen im Briefkopf, in der Absenderzeile oder in der Fußzeile stehen – alle drei
+        zugleich lassen sich nicht abschalten. Hinweis zur Hilfe, keine Rechtsberatung.</small></p>
     </div>
   </section>
 

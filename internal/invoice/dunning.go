@@ -82,7 +82,7 @@ func renderDunning(d *store.Dunning, inv *store.Invoice, s store.Settings, sink 
 	row("Zu zahlen bis "+germanDate(d.DueDate), money.EUR(d.TotalCents()), true)
 	bottom := p.GetY()
 
-	if s.IBAN != "" {
+	if s.IBAN != "" && !s.HideGiroCode {
 		if png := giroCode(s, d.TotalCents(), inv.Number); png != nil {
 			p.RegisterImageOptionsReader("girocode", fpdf.ImageOptions{ImageType: "PNG"}, bytes.NewReader(png))
 			p.ImageOptions("girocode", left, top, 24, 24, false, fpdf.ImageOptions{ImageType: "PNG"}, 0, "")

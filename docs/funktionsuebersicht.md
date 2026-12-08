@@ -81,7 +81,7 @@ Stand: 8. Dezember 2026
 |---|---|---|---|---|
 | Eigenes Logo | ✅ | mittel | – | Upload in den Einstellungen (PNG/JPEG/GIF, normalisiert, ohne Metadaten), oben links auf Rechnung, Angebot und Mahnung |
 | Eigenes Briefpapier (Hintergrund-PDF, eigenes für Folgeseiten) | ❌ | niedrig | M | |
-| Inhaltsblöcke ein-/ausschalten (z. B. Fußzeile, Bankdaten) | ❌ | niedrig | S | |
+| Inhaltsblöcke ein-/ausschalten (z. B. Fußzeile, Bankdaten) | ✅ | niedrig | – | Briefkopf, Absenderzeile, Fußzeile, Bankdaten in der Fußzeile, GiroCode; Pflichtangaben bleiben immer (Steuernummer als Zeile, Name/Anschrift nicht vollständig abschaltbar) ([Handbuch](gestaltung.md)) |
 | Mehrere Vorlagen je Dokumentart | ❌ | niedrig | M | |
 | Schriftauswahl / eigene Schriften | ❌ | niedrig | M | Schriften müssen lokal eingebettet bleiben |
 | Freies Layout per Stylesheet | ➖ | niedrig | XL | PDF wird direkt erzeugt, nicht aus HTML |

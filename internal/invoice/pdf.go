@@ -248,14 +248,14 @@ func renderPDF(inv *store.Invoice, s store.Settings, draft bool, sink func(strin
 	sumBottom := p.GetY()
 
 	// GiroCode (EPC-QR) links neben den Summen, nur für offene Rechnungen
-	if inv.Kind == "invoice" && inv.PaidAt == "" && inv.GrossCents > 0 && s.IBAN != "" {
+	if inv.Kind == "invoice" && inv.PaidAt == "" && inv.GrossCents > 0 && s.IBAN != "" && !s.HideGiroCode {
 		if png := giroCode(s, inv.GrossCents, inv.Number); png != nil {
 			p.RegisterImageOptionsReader("girocode", fpdf.ImageOptions{ImageType: "PNG"}, bytes.NewReader(png))
 			p.ImageOptions("girocode", left, sumTop, 24, 24, false, fpdf.ImageOptions{ImageType: "PNG"}, 0, "")
 			p.SetXY(left+26, sumTop+7)
 			p.SetFont("Sans", "", 7.5)
 			gray()
-			p.MultiCell(45, 3.6, "GiroCode: mit der Banking-App scannen und bequem überweisen.", "", "L", false)
+			p.MultiCell(45, 3.6, tr("GiroCode: mit der Banking-App scannen und bequem überweisen."), "", "L", false)
 			black()
 			if b := sumTop + 26; b > sumBottom {
 				sumBottom = b

@@ -10,6 +10,7 @@
 | [Schnellsuche](suche.md) | Suche über Kunden, Lieferanten, Rechnungen, Angebote, Belege, Bankumsätze und Artikel |
 | [Kunden und Lieferanten als CSV](kontakte-csv.md) | Export, Import aus anderen Programmen, Dubletten |
 | [Lieferanten](lieferanten.md) | Kontakte zu Ausgabenbelegen, automatische Zuordnung, Zusammenführen |
+| [Gestaltung der Dokumente](gestaltung.md) | Inhaltsblöcke ein- und ausblenden, Pflichtangaben |
 | [Rechnungsliste](rechnungen.md) | Suche, Filter nach Kunde/Jahr/Zeitraum, Summen, CSV-Export |
 | [E-Mail-Versand](email.md) | SMTP, Texte, Cc/Bcc, automatischer Versand, Postausgang |
 | [Skonto](skonto.md) | Skonto auf Rechnung und E-Rechnung, Abzug beim Zahlungseingang, EÜR |

@@ -72,6 +72,14 @@ type Settings struct {
 	DunningSubject  string    `json:"dunning_subject"` // E-Mail-Betreff
 	DunningBody     string    `json:"dunning_body"`    // E-Mail-Text
 
+	// Gestaltung der Schreiben (Rechnung, Angebot, Mahnung): Inhaltsblöcke ausblenden, Standard = alles sichtbar.
+	// Pflichtangaben bleiben immer: siehe LayoutError und invoice.newLetter.
+	HideHeader     bool `json:"hide_header"`      // Firmendaten im Briefkopf oben rechts (und Kopfzeile der Folgeseiten)
+	HideSenderLine bool `json:"hide_sender_line"` // Absenderzeile über dem Anschriftfeld
+	HideFooter     bool `json:"hide_footer"`      // Fußzeile mit Firmenangaben; Steuernummer/USt-IdNr./Register bleiben als Zeile
+	HideFooterBank bool `json:"hide_footer_bank"` // Bankverbindung in der Fußzeile
+	HideGiroCode   bool `json:"hide_girocode"`    // GiroCode auf Rechnung und Mahnung
+
 	// NoAutoLearn: gelernte Zuordnungen nur vorschlagen, nicht automatisch verbuchen
 	NoAutoLearn bool `json:"no_auto_learn"`
 
@@ -137,6 +145,15 @@ func (s Settings) Missing() []string {
 		m = append(m, "IBAN")
 	}
 	return m
+}
+
+// LayoutError prüft die Inhaltsblöcke: Name und Anschrift des Unternehmers müssen auf jedem Schreiben stehen
+// (§ 14 Abs. 4 Nr. 1 UStG), also im Briefkopf, in der Absenderzeile oder in der Fußzeile ("" = in Ordnung).
+func (s Settings) LayoutError() string {
+	if s.HideHeader && s.HideSenderLine && s.HideFooter {
+		return "Name und Anschrift deiner Firma müssen auf jeder Rechnung stehen: Briefkopf, Absenderzeile oder Fußzeile bitte eingeschaltet lassen."
+	}
+	return ""
 }
 
 // InvoiceNumberPrefix setzt das Jahr in das Präfix ein.
