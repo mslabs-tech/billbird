@@ -22,6 +22,7 @@
   </div>
 </form>
 {{if $x.ID}}
+{{template "personsCard" (dict2x "Entity" "supplier" "ID" $x.ID "List" .Data.Persons "CSRF" $.CSRF)}}
 {{with $x.Aliases}}
 <div class="card">
   <h3>Weitere Schreibweisen</h3>

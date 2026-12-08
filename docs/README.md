@@ -9,6 +9,7 @@
 | [Hinweise](hinweise.md) | Liste in der Übersicht: was zu erledigen ist, z. B. nicht versendete Rechnungen |
 | [Schnellsuche](suche.md) | Suche über Kunden, Lieferanten, Rechnungen, Angebote, Belege, Bankumsätze und Artikel |
 | [Kunden und Lieferanten als CSV](kontakte-csv.md) | Export, Import aus anderen Programmen, Dubletten |
+| [Ansprechpartner](ansprechpartner.md) | mehrere Ansprechpartner je Kunde und Lieferant, Kopie beim Versand, Suche |
 | [Lieferanten](lieferanten.md) | Kontakte zu Ausgabenbelegen, automatische Zuordnung, Zusammenführen |
 | [Gestaltung der Dokumente](gestaltung.md) | Inhaltsblöcke, Briefpapier, Schrift, Textvorlagen, eigene Felder an Kontakten |
 | [Rechnungsliste](rechnungen.md) | Suche, Filter nach Kunde/Jahr/Zeitraum, Summen, CSV-Export |

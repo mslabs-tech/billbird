@@ -216,6 +216,9 @@ func (s *Server) routes() http.Handler {
 	page("POST /receipts/{id}", s.receiptSave)
 	page("POST /receipts/{id}/delete", s.receiptDelete)
 	page("POST /receipts/{id}/rebill", s.receiptRebill)
+	page("POST /customers/{id}/persons", s.personSave)
+	page("POST /suppliers/{id}/persons", s.personSave)
+	page("POST /persons/{id}/delete", s.personDelete)
 	page("POST /receipts/{id}/files", s.receiptFileAdd)
 	page("GET /receipts/files/{id}", s.receiptFileGet)
 	page("POST /receipts/files/{id}/delete", s.receiptFileDelete)
@@ -609,6 +612,18 @@ func (s *Server) parseTemplates() error {
 			return list
 		},
 		"docProject": func(kind string, id int64) int64 { return s.st.DocProject(kind, id) },
+		// copyEmails: Cc-Vorbelegung aus den Ansprechpartnern des Kunden; personsWithEmail für die Schnellauswahl
+		"copyEmails": func(customerID int64) string { return strings.Join(s.st.CopyEmails(customerID), ", ") },
+		"personsWithEmail": func(customerID int64) []store.Person {
+			list, _ := s.st.Persons("customer", customerID)
+			var out []store.Person
+			for _, p := range list {
+				if p.Email != "" {
+					out = append(out, p)
+				}
+			}
+			return out
+		},
 		// hasTimesheet: festgeschriebene Rechnung mit gespeichertem Stundennachweis bzw. Entwurf mit abgerechneten Zeiten
 		"hasTimesheet": func(invoiceID int64) bool { return s.st.HasTimesheet(invoiceID) },
 		"runningTimer": func() *store.TimeEntry {

@@ -210,7 +210,7 @@
   <form method="post" action="/dunnings/{{.ID}}/send" class="mail-form">
     <input type="hidden" name="csrf" value="{{$.CSRF}}">
     <label>An<input name="to" value="{{$i.CustEmail}}" required placeholder="kunde@example.de"><small>mehrere Adressen mit Komma trennen</small></label>
-    {{template "mailCopies" $.Data.BCC}}
+    {{template "mailCopies" (dict2x "BCC" $.Data.BCC "Customer" $i.CustomerID)}}
     <label>Betreff<input name="subject" value="{{$.Data.Dunning.MailSubject}}" required></label>
     <label>Text<textarea name="body" rows="8">{{$.Data.Dunning.MailBody}}</textarea></label>
     <p class="muted">Anhänge: {{.Name}} und Rechnung {{$i.Number}} als PDF</p>
@@ -237,10 +237,10 @@
   <form method="post" action="/invoices/{{$i.ID}}/send" class="mail-form">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <label>An<input name="to" value="{{$i.CustEmail}}" required placeholder="kunde@example.de"><small>mehrere Adressen mit Komma trennen</small></label>
-    {{template "mailCopies" .Data.BCC}}
+    {{template "mailCopies" (dict2x "BCC" .Data.BCC "Customer" $i.CustomerID)}}
     <label>Betreff<input name="subject" value="{{.Data.MailSubject}}" required></label>
     <label>Text<textarea name="body" rows="8">{{.Data.MailBody}}</textarea></label>
-    <p class="muted">Anhänge: {{$i.Number}}.pdf (mit eingebetteter E-Rechnung) und {{$i.Number}}.xml</p>
+    <p class="muted">Anhänge: {{$i.Number}}.pdf (mit eingebetteter E-Rechnung) und {{$i.Number}}.xml{{if hasTimesheet $i.ID}} sowie Stundennachweis-{{$i.Number}}.pdf{{end}}</p>
     <div class="actions"><button class="primary" {{if $i.SentAt}}data-confirm="Diese Rechnung wurde schon versendet. Erneut senden?"{{end}}>Senden</button></div>
   </form>
   {{else}}

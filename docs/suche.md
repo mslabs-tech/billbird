@@ -7,8 +7,8 @@ hinein (außer während in ein Feld getippt wird); *Enter* zeigt die Treffer unt
 
 | Bereich | gesucht in |
 |---|---|
-| Kunden (auch archivierte) | Name, Kundennummer, Ansprechpartner, E-Mail, Ort, USt-IdNr., externe ID |
-| Lieferanten (auch archivierte) | Name, weitere Schreibweisen, Lieferantennummer, Ansprechpartner, E-Mail, Ort, USt-IdNr., IBAN |
+| Kunden (auch archivierte) | Name, Kundennummer, Ansprechpartner, E-Mail, Ort, USt-IdNr., externe ID; [weitere Ansprechpartner](ansprechpartner.md) (Name, Funktion, E-Mail, Telefon) |
+| Lieferanten (auch archivierte) | Name, weitere Schreibweisen, Lieferantennummer, Ansprechpartner, E-Mail, Ort, USt-IdNr., IBAN; weitere Ansprechpartner |
 | Rechnungen, Stornos, Entwürfe | Nummer, Kundenname und -nummer, Betreff, externe ID, Positionstexte, Gesamtbetrag |
 | Angebote | Nummer, Kundenname und -nummer, Betreff, Positionstexte, Gesamtbetrag |
 | Belege (Ausgaben und Einnahmen) | Nummer, Lieferant/Zahler, Beschreibung, externe Belegnummer, Notiz, Bruttobetrag |

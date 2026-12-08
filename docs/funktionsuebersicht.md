@@ -135,7 +135,7 @@ Stand: 8. Dezember 2026
 | Beliebig viele Kunden mit Kundennummer | ✅ | hoch | – | Suche, Archivierung, externe ID |
 | Lieferanten als eigene Kontakte | ✅ | mittel | – | eigene Liste mit Nummer, Anschrift, USt-IdNr., IBAN; Belege werden über den Namen automatisch zugeordnet (neuer Name = neuer Lieferant), Zusammenführen mit gemerkter Schreibweise, Ausgaben je Jahr ([Handbuch](lieferanten.md)) |
 | Gruppen/Farben für Kontakte | ❌ | niedrig | S | |
-| Mehrere Ansprechpartner je Kontakt | ❌ | niedrig | S | |
+| Mehrere Ansprechpartner je Kontakt | ✅ | niedrig | S | Name, Funktion, E-Mail, Telefon; Cc-Vorbelegung beim Versand, Suche ([Handbuch](ansprechpartner.md)); fehlt: im CSV-Import/-Export und in der API |
 | Bild am Kontakt | ❌ | niedrig | XS | |
 | Bankdaten und SEPA-Lastschriftmandat am Kontakt | ❌ | niedrig–mittel | M | Mandat sinnvoll erst mit Lastschrift-Datei (pain.008) |
 | CSV-Export der Kontakte | ✅ | niedrig | – | Kunden und Lieferanten, wieder einlesbar ([Handbuch](kontakte-csv.md)) |

@@ -75,8 +75,10 @@ func (s *Store) Suppliers(includeArchived bool, q string, limit int) ([]Supplier
 	if q = strings.TrimSpace(q); q != "" {
 		cond, a := textMatch(q, "", "s.name", "s.number", "s.contact", "s.email", "s.city", "s.vat_id")
 		where += " AND (" + cond + ` OR replace(s.iban, ' ', '') LIKE ? ESCAPE '\'` +
-			` OR EXISTS (SELECT 1 FROM supplier_aliases a WHERE a.supplier_id = s.id AND a.name LIKE ? ESCAPE '\'))`
-		args = append(append(args, a...), likeArg(strings.ReplaceAll(q, " ", "")), likeArg(q))
+			` OR EXISTS (SELECT 1 FROM supplier_aliases a WHERE a.supplier_id = s.id AND a.name LIKE ? ESCAPE '\')`
+		pc, pa := personMatch("supplier", "s.id", q)
+		where += " OR " + pc + ")"
+		args = append(append(append(args, a...), likeArg(strings.ReplaceAll(q, " ", "")), likeArg(q)), pa...)
 	}
 	qs := "SELECT " + supplierCols + " FROM suppliers s " + where + " ORDER BY s.archived, s.name COLLATE NOCASE"
 	if limit > 0 {
@@ -225,6 +227,9 @@ func (s *Store) DeleteSupplier(id int64) error {
 		if n, _ := res.RowsAffected(); n == 0 {
 			return ErrNotFound
 		}
+		if _, err := tx.Exec("DELETE FROM contact_persons WHERE entity = 'supplier' AND entity_id = ?", id); err != nil {
+			return err
+		}
 		_, err = tx.Exec(supplierValuesDelete, id)
 		return err
 	})
@@ -250,6 +255,7 @@ func (s *Store) MergeSupplier(from, into int64) error {
 		}{
 			{"UPDATE receipts SET supplier_id = ? WHERE supplier_id = ?", []any{into, from}},
 			{"UPDATE supplier_aliases SET supplier_id = ? WHERE supplier_id = ?", []any{into, from}},
+			{"UPDATE contact_persons SET entity_id = ? WHERE entity = 'supplier' AND entity_id = ?", []any{into, from}},
 			{`UPDATE suppliers SET
 				contact = CASE WHEN contact = '' THEN ? ELSE contact END, street = CASE WHEN street = '' THEN ? ELSE street END,
 				zip = CASE WHEN zip = '' THEN ? ELSE zip END, city = CASE WHEN city = '' THEN ? ELSE city END,

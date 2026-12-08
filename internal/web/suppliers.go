@@ -72,6 +72,9 @@ func (s *Server) renderSupplier(w http.ResponseWriter, rs *reqState, x *store.Su
 			years[len(years)-1].Gross += rc.GrossCents
 		}
 		data["Receipts"], data["Others"], data["Years"], data["More"] = receipts, others, years, x.ReceiptCount > len(receipts)
+		if data["Persons"], err = s.st.Persons("supplier", x.ID); err != nil {
+			return err
+		}
 	}
 	return s.render(w, rs, "supplier", Page{Title: title, Nav: "suppliers", Error: errMsg, Data: data})
 }

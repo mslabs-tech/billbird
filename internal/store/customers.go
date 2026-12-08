@@ -74,9 +74,10 @@ func (s *Store) Customers(includeArchived bool, q string) ([]Customer, error) {
 	where := "WHERE (? OR archived = 0)"
 	args := []any{includeArchived}
 	if q = strings.TrimSpace(q); q != "" {
-		where += " AND (name LIKE ? OR number LIKE ? OR email LIKE ? OR city LIKE ?)"
-		like := "%" + q + "%"
-		args = append(args, like, like, like, like)
+		cond, a := textMatch(q, "", "name", "number", "contact", "email", "city")
+		pc, pa := personMatch("customer", "customers.id", q)
+		where += " AND (" + cond + " OR " + pc + ")"
+		args = append(append(args, a...), pa...)
 	}
 	rows, err := s.db.Query("SELECT "+customerCols+" FROM customers "+where+" ORDER BY name COLLATE NOCASE", args...)
 	if err != nil {

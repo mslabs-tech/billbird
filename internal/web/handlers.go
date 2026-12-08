@@ -112,8 +112,12 @@ func (s *Server) renderCustomer(w http.ResponseWriter, rs *reqState, title strin
 	if err != nil {
 		return err
 	}
+	persons, err := s.st.Persons("customer", c.ID)
+	if err != nil {
+		return err
+	}
 	return s.render(w, rs, "customer", Page{Title: title, Nav: "customers", Error: errMsg, Data: map[string]any{
-		"C": c, "Invoices": invoices, "S": settings, "T": store.TermsFor(c, settings), "Fields": fields}})
+		"C": c, "Invoices": invoices, "S": settings, "T": store.TermsFor(c, settings), "Fields": fields, "Persons": persons}})
 }
 
 func termsMap(custs []store.Customer, settings store.Settings) map[int64]store.Terms {

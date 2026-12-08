@@ -59,12 +59,62 @@
 <label class="span2">Hinweis auf der Rechnung<input name="tax_exempt_note" maxlength="300" value="{{.TaxExemptNote}}" placeholder="wird aus der Auswahl übernommen" data-exempt-note></label>
 {{end}}
 
-{{/* Weitere Empfänger im Versandformular (optional). Argument: true, wenn eine Kopie an die eigene Adresse geht. */}}
-{{define "mailCopies"}}
+{{/* Weitere Empfänger im Versandformular (optional). Argument: dict2x "BCC" (Kopie an die eigene Adresse) "Customer" (Kunden-ID).
+   Cc ist mit den Ansprechpartnern des Kunden vorbelegt, die „Kopie von Dokumenten“ erhalten. */}}
+{{define "mailCopies"}}{{$persons := personsWithEmail .Customer}}
 <div class="mail-copies">
-  <label>Cc<input name="cc" placeholder="optional, sichtbar für alle"><small>z. B. Buchhaltung des Kunden</small></label>
-  <label>Bcc<input name="bcc" placeholder="optional, unsichtbar"><small>{{if .}}eine Kopie an dich geht automatisch mit{{else}}Blindkopie, für andere Empfänger nicht sichtbar{{end}}</small></label>
+  <label>Cc<input name="cc" value="{{copyEmails .Customer}}" placeholder="optional, sichtbar für alle"><small>z. B. Buchhaltung des Kunden</small></label>
+  <label>Bcc<input name="bcc" placeholder="optional, unsichtbar"><small>{{if .BCC}}eine Kopie an dich geht automatisch mit{{else}}Blindkopie, für andere Empfänger nicht sichtbar{{end}}</small></label>
+  {{with $persons}}<p class="span2 person-picks"><small class="muted">Ansprechpartner:</small>
+    {{range .}}<button type="button" class="small" data-add-cc="{{.Email}}" title="{{.Email}} zu Cc hinzufügen">{{.Name}}{{with .Role}} ({{.}}){{end}}</button>{{end}}</p>{{end}}
 </div>
+{{end}}
+
+{{/* Ansprechpartner eines Kontakts. Argument: dict2x "Entity" "customer|supplier" "ID" … "List" []Person "CSRF" … */}}
+{{define "personsCard"}}{{$base := printf "/%ss/%d/persons" .Entity .ID}}{{$csrf := .CSRF}}{{$entity := .Entity}}
+<h2 id="ansprechpartner">Weitere Ansprechpartner</h2>
+{{if .List}}
+<div class="table-scroll">
+<table class="list">
+<thead><tr><th>Name</th><th>Funktion</th><th>E-Mail</th><th>Telefon</th>{{if eq $entity "customer"}}<th>Kopie</th>{{end}}<th></th></tr></thead>
+<tbody>
+{{range .List}}
+<tr>
+  <td><strong>{{.Name}}</strong>{{with .Notes}}<br><small class="muted">{{.}}</small>{{end}}</td>
+  <td>{{.Role}}</td>
+  <td>{{with .Email}}<a href="mailto:{{.}}">{{.}}</a>{{end}}</td>
+  <td>{{with .Phone}}<a href="tel:{{.}}">{{.}}</a>{{end}}</td>
+  {{if eq $entity "customer"}}<td>{{if .CopyDocs}}{{template "icon" "check"}}<span class="hidden">ja</span>{{end}}</td>{{end}}
+  <td class="num">
+    <details class="row-edit"><summary class="btn small">Bearbeiten</summary>
+      {{template "personForm" (dict2x "Action" $base "P" . "CSRF" $csrf "Entity" $entity)}}
+      <form method="post" action="/persons/{{.ID}}/delete" class="inline-form"><input type="hidden" name="csrf" value="{{$csrf}}">
+        <button class="small danger" data-confirm="Ansprechpartner {{.Name}} löschen?">Löschen</button></form>
+    </details>
+  </td>
+</tr>
+{{end}}
+</tbody>
+</table>
+</div>
+{{else}}<p class="muted">Noch keine weiteren Ansprechpartner.</p>{{end}}
+<details class="card"><summary>{{template "icon" "plus"}}Ansprechpartner hinzufügen</summary>
+  {{template "personForm" (dict2x "Action" $base "P" nil "CSRF" $csrf "Entity" $entity)}}
+</details>
+{{end}}
+
+{{define "personForm"}}{{$p := .P}}
+<form method="post" action="{{.Action}}" class="grid">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  {{with $p}}<input type="hidden" name="person_id" value="{{.ID}}">{{end}}
+  <label class="span2">Name *<input name="name" value="{{with $p}}{{.Name}}{{end}}" maxlength="120" required></label>
+  <label class="span2">Funktion<input name="role" value="{{with $p}}{{.Role}}{{end}}" maxlength="80" placeholder="z. B. Buchhaltung, Einkauf"></label>
+  <label class="span2">E-Mail<input name="email" type="email" value="{{with $p}}{{.Email}}{{end}}" maxlength="200"></label>
+  <label class="span2">Telefon<input name="phone" type="tel" value="{{with $p}}{{.Phone}}{{end}}" maxlength="40"></label>
+  <label class="span4">Notiz<input name="notes" value="{{with $p}}{{.Notes}}{{end}}" maxlength="1000"></label>
+  {{if eq .Entity "customer"}}<label class="inline span4"><input type="checkbox" name="copy_docs" value="1" {{with $p}}{{if .CopyDocs}}checked{{end}}{{end}}> Kopie von Rechnungen, Angeboten und Mahnungen (beim Versand als Cc vorbelegt)</label>{{end}}
+  <div class="actions span4"><button class="primary">Speichern</button></div>
+</form>
 {{end}}
 
 {{/* Versandprotokoll eines Dokuments. Argument: []store.EmailLog */}}

@@ -35,6 +35,7 @@
   </div>
 </form>
 {{if $c.ID}}
+{{template "personsCard" (dict2x "Entity" "customer" "ID" $c.ID "List" .Data.Persons "CSRF" $.CSRF)}}
 {{template "portalCard" (dict2x "Kind" "customer" "ID" $c.ID "CSRF" $.CSRF "Back" (printf "/customers/%d" $c.ID))}}
 <h2>Rechnungen</h2>
 {{template "invoiceTable" .Data.Invoices}}

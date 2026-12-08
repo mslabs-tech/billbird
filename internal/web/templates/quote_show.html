@@ -78,7 +78,7 @@
   <form method="post" action="/quotes/{{$q.ID}}/send" class="mail-form">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <label>An<input name="to" value="{{$q.CustEmail}}" required placeholder="kunde@example.de"><small>mehrere Adressen mit Komma trennen</small></label>
-    {{template "mailCopies" .Data.BCC}}
+    {{template "mailCopies" (dict2x "BCC" .Data.BCC "Customer" $q.CustomerID)}}
     <label>Betreff<input name="subject" value="{{.Data.MailSubject}}" required></label>
     <label>Text<textarea name="body" rows="8">{{.Data.MailBody}}</textarea></label>
     <p class="muted">Anhang: {{$q.Number}}.pdf</p>

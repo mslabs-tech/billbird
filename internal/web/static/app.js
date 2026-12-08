@@ -463,3 +463,17 @@
     sync();
   });
 })();
+
+// Versandformular: Ansprechpartner per Klick zu Cc hinzufügen
+(function () {
+  document.querySelectorAll("button[data-add-cc]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var cc = b.form && b.form.elements["cc"];
+      if (!cc) return;
+      var mail = b.dataset.addCc;
+      var list = cc.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+      if (list.indexOf(mail) < 0) list.push(mail);
+      cc.value = list.join(", ");
+    });
+  });
+})();

@@ -533,3 +533,10 @@ progress.budget.over { accent-color: var(--warn); }
 .nav-badge.timer-dot { background: var(--warn); }
 table.week th small { font-weight: 400; }
 table.week td, table.week th { white-space: nowrap; }
+
+/* Ansprechpartner */
+.person-picks { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin: 0; }
+details.row-edit { text-align: left; }
+details.row-edit[open] { min-width: min(36rem, 80vw); }
+details.row-edit > summary { list-style: none; display: inline-block; }
+details.row-edit > summary::-webkit-details-marker { display: none; }

@@ -125,6 +125,8 @@ func (s *Store) Search(q string) (*SearchResult, error) {
 
 func (s *Store) searchCustomers(q string, limit int) ([]Customer, error) {
 	cond, args := textMatch(q, "", "name", "number", "contact", "email", "city", "vat_id", "COALESCE(external_ref,'')")
+	pc, pa := personMatch("customer", "customers.id", q)
+	cond, args = "("+cond+" OR "+pc+")", append(args, pa...)
 	rows, err := s.db.Query("SELECT "+customerCols+" FROM customers WHERE "+cond+" ORDER BY archived, name COLLATE NOCASE LIMIT ?", append(args, limit)...)
 	if err != nil {
 		return nil, err

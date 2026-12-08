@@ -53,7 +53,7 @@ Im Versandformular:
 | Feld | Bedeutung |
 |---|---|
 | An | Pflicht; vorbelegt mit der E-Mail-Adresse des Kunden. Mehrere Adressen mit Komma oder Semikolon trennen. |
-| Cc | optional, sichtbare Kopie (z. B. die Buchhaltung des Kunden) |
+| Cc | optional, sichtbare Kopie (z. B. die Buchhaltung des Kunden); vorbelegt mit den [Ansprechpartnern](ansprechpartner.md) des Kunden, die eine Kopie erhalten, die übrigen per Klick |
 | Bcc | optional, Blindkopie: steht nicht in der Nachricht, andere Empfänger sehen sie nicht |
 
 Höchstens 20 Empfänger zusammen; jede Adresse bekommt die Nachricht nur einmal. Ist eine Adresse ungültig, wird

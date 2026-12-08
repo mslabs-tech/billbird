@@ -48,7 +48,7 @@ EPC069-12 (Version 002, ohne BIC); Empfänger und Verwendungszweck werden bei Be
 Bankbuchungen und Rechnungen schreiben Namen oft unterschiedlich („Hosting AG“, „HOSTING AKTIENGESELLSCHAFT“). Auf
 der Seite des überzähligen Lieferanten unter *Zusammenführen* den richtigen wählen:
 
-- alle Belege wandern zum gewählten Lieferanten,
+- alle Belege und [Ansprechpartner](ansprechpartner.md) wandern zum gewählten Lieferanten,
 - dort leere Angaben (Anschrift, E-Mail, USt-IdNr., IBAN …) werden ergänzt, Notizen angehängt,
 - der Name wird als **weitere Schreibweise** gemerkt: künftige Belege mit diesem Namen landen direkt beim richtigen
   Lieferanten. Eine Schreibweise lässt sich dort wieder entfernen.

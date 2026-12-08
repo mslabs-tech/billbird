@@ -1054,6 +1054,23 @@ CREATE INDEX receipts_rebill ON receipts(rebill_invoice_id);
 -- Zeiteinträge aus anderen Programmen (API): eigene ID macht das Anlegen wiederholbar.
 ALTER TABLE time_entries ADD COLUMN external_ref TEXT;
 CREATE UNIQUE INDEX time_entries_external ON time_entries(external_ref) WHERE external_ref IS NOT NULL;
+`, `
+-- Weitere Ansprechpartner an Kunden und Lieferanten (zusätzlich zum Feld „Ansprechpartner“ des Kontakts).
+-- copy_docs: E-Mail-Adresse beim Versand von Rechnung, Angebot und Mahnung als Kopie (Cc) vorschlagen.
+CREATE TABLE contact_persons (
+	id INTEGER PRIMARY KEY,
+	entity TEXT NOT NULL CHECK (entity IN ('customer','supplier')),
+	entity_id INTEGER NOT NULL,
+	name TEXT NOT NULL CHECK (trim(name) <> ''),
+	role TEXT NOT NULL DEFAULT '',
+	email TEXT NOT NULL DEFAULT '',
+	phone TEXT NOT NULL DEFAULT '',
+	notes TEXT NOT NULL DEFAULT '',
+	copy_docs INTEGER NOT NULL DEFAULT 0 CHECK (copy_docs IN (0,1)),
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+CREATE INDEX contact_persons_entity ON contact_persons(entity, entity_id);
 `}
 
 // ValidationError ist ein Eingabefehler, den der Nutzer beheben kann (HTTP 400).
