@@ -61,7 +61,7 @@ Stand: 8. Dezember 2026
 | E-Mail-Versand mit CC/BCC und Vorlagen | ✅ | niedrig | – | Vorlagen je Dokumentart, Kopie an sich selbst, Cc und Bcc beim Versand von Rechnung, Angebot und Mahnung ([Handbuch](email.md#empfänger)) |
 | Postausgang (Liste aller versendeten Dokumente) | ✅ | niedrig | – | Rechnungen, Mahnungen, Angebote mit Empfängern, Anhängen, Fehlversuchen; Filter und Suche ([Handbuch](email.md#postausgang)) |
 | Kundenportal (Dokumente online abrufen) | ✅ | niedrig | – | geheime, widerrufbare Links je Kunde oder Dokument, optional befristet; `{link}` in E-Mails ([Handbuch](kundenportal.md)) |
-| Kundenportal: Rechnung online bezahlen (Zahlungslink, GiroCode auf der Portalseite) | ❌ | niedrig | S | Portal zeigt bisher nur Stand und Dokumente |
+| Kundenportal: Rechnung online bezahlen (Zahlungslink, GiroCode auf der Portalseite) | ✅ | niedrig | – | je offener Rechnung Bankverbindung, offener Betrag, Verwendungszweck und GiroCode; optional Zahlungslink aus einer Vorlage mit `{nummer}`, `{betrag}`, `{cent}`; Hinweise auf Skonto und Mahngebühren; Zahlung kommt über Bankabgleich bzw. Zahlungsdienst herein ([Handbuch](kundenportal.md#bezahlen)) |
 
 ## 2. Angebote
 

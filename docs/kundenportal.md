@@ -11,6 +11,29 @@ Entwürfe sind nie abrufbar. Auf der Portalseite stehen je Dokument Nummer, Datu
 (offen mit Fälligkeit, bezahlt, storniert) und die Downloads: Rechnungen als PDF und E-Rechnung (XML), Angebote und
 Mahnungen als PDF – jeweils die beim Festschreiben bzw. Ausstellen gespeicherten Dateien.
 
+## Bezahlen
+
+Zu jeder **offenen** Rechnung des Links (nicht bei bezahlten, stornierten oder Stornorechnungen) zeigt die
+Portalseite unter *Offene Rechnungen bezahlen*:
+
+- **Überweisung**: Empfänger, IBAN, BIC, den **noch offenen Betrag** (nach Teilzahlungen) und die Rechnungsnummer als
+  Verwendungszweck, dazu einen **GiroCode** (EPC-QR-Code) für die Banking-App. Die Bankverbindung ist die, die beim
+  Festschreiben galt und auf der Rechnung steht – eine spätere Änderung in den Einstellungen wirkt nur auf neue
+  Rechnungen. Ohne gültige IBAN entfällt dieser Teil.
+- **Skonto**: Solange die Skontofrist läuft und noch nichts gezahlt ist, nennt die Seite den Zahlbetrag mit Abzug.
+  Der GiroCode enthält immer den vollen offenen Betrag.
+- **Mahngebühren**: Wurde die Rechnung mit Gebühren gemahnt, steht ein Hinweis darauf da; die Gebühren sind im
+  Betrag und im GiroCode nicht enthalten (so ordnet der Bankabgleich die Zahlung weiter automatisch zu).
+- **Online bezahlen** (optional): ein Knopf zu deinem Zahlungsdienst, wenn unter *Einstellungen → Bankverbindung* ein
+  **Zahlungslink** eingetragen ist. Platzhalter: `{nummer}` = Rechnungsnummer, `{betrag}` = offener Betrag mit Punkt
+  (z. B. `119.00`), `{cent}` = offener Betrag in Cent (z. B. `11900`); eingesetzte Werte sind URL-kodiert. Beispiel:
+  `https://pay.example.com/?ref={nummer}&amount={betrag}`. Erlaubt sind nur vollständige `https://`-Adressen ohne
+  Zugangsdaten, höchstens 500 Zeichen. Welche Platzhalter dein Zahlungsdienst versteht, steht in dessen Doku.
+
+Billbird nimmt selbst kein Geld entgegen und erfährt von der Zahlung erst über den [Bankabgleich](bank.md) bzw. die
+Anbindung des Zahlungsdienstes – bis dahin bleibt die Rechnung im Portal offen. Ist weder eine IBAN noch ein
+Zahlungslink vorhanden, entfällt der Abschnitt.
+
 ## Link erzeugen
 
 1. Auf der Kunden-, Rechnungs- oder Angebotsseite *Link für den Kunden* öffnen.
@@ -62,6 +85,7 @@ Benutzer mit [Lesezugang](lesezugang.md) sehen die Links, können aber keine erz
 |---|---|
 | `GET /p/{token}` | Portalseite |
 | `GET /p/{token}/rechnung/{id}/pdf`, `…/xml` | Rechnung als PDF bzw. E-Rechnung |
+| `GET /p/{token}/rechnung/{id}/girocode` | GiroCode (PNG) einer offenen Rechnung; 404, wenn bezahlt oder ohne IBAN |
 | `GET /p/{token}/angebot/{id}/pdf` | Angebot |
 | `GET /p/{token}/mahnung/{id}/pdf` | Mahnschreiben |
 
@@ -75,4 +99,8 @@ Ein Dokument, das nicht zum Link gehört, liefert 404.
   Konfiguration eintragen und Billbird neu starten.
 - **Kunde sieht „Link ungültig“**: Link widerrufen, abgelaufen oder unvollständig kopiert (manche E-Mail-Programme
   brechen lange Zeilen um). Einen neuen Link erzeugen.
+- **Kein Abschnitt *Offene Rechnungen bezahlen***: Rechnung schon bezahlt oder storniert, oder weder IBAN (beim
+  Festschreiben) noch Zahlungslink vorhanden.
+- **„Zahlungslink: bitte eine vollständige Adresse mit https:// angeben“**: Adresse mit `https://` beginnen, ohne
+  Leerzeichen oder Anführungszeichen.
 - **„Zu viele ungültige Aufrufe“**: 15 Minuten warten; danach geht es mit einem gültigen Link wieder.

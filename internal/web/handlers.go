@@ -930,6 +930,10 @@ func (s *Server) settingsSave(w http.ResponseWriter, r *http.Request, rs *reqSta
 	st.Email, st.Phone, st.Website = f("email"), f("phone"), f("website")
 	st.TaxNumber, st.VatID, st.Register = f("tax_number"), strings.ReplaceAll(f("vat_id"), " ", ""), f("register")
 	st.BankName, st.IBAN, st.BIC = f("bank_name"), strings.ToUpper(strings.ReplaceAll(f("iban"), " ", "")), strings.ToUpper(f("bic"))
+	st.PaymentURL = f("payment_url")
+	if msg := paymentURLError(st.PaymentURL); msg != "" {
+		return s.render(w, rs, "settings", Page{Title: "Einstellungen", Nav: "settings", Data: s.settingsView(st), Error: msg})
+	}
 	st.SmallBusiness = r.FormValue("small_business") == "1"
 	st.InvoicePrefix, st.CustomerPrefix = f("invoice_prefix"), f("customer_prefix")
 	if r.Form.Has("supplier_prefix") {

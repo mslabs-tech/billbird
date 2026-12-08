@@ -84,7 +84,7 @@ func TestPortal(t *testing.T) {
 		resp.Header.Get("Referrer-Policy") != "no-referrer" || resp.Header.Get("Cache-Control") != "no-store" {
 		t.Errorf("Kopfzeilen: %v", resp.Header)
 	}
-	if strings.Count(page, "/rechnung/") != 4 { // zwei Rechnungen × PDF und XML
+	if strings.Count(page, "/rechnung/") != 6 { // zwei offene Rechnungen × PDF, XML und GiroCode
 		t.Errorf("Downloads: %d", strings.Count(page, "/rechnung/"))
 	}
 	resp, pdf := anon(t, fmt.Sprintf("%s/rechnung/%d/pdf", custURL, a2))

@@ -196,8 +196,14 @@ func (s *Server) portalView(w http.ResponseWriter, r *http.Request, l *store.Por
 		return err
 	}
 	s.st.TouchPortalLink(l.ID)
+	pay := map[int64]*portalPay{}
+	for k := range docs.Invoices {
+		if p := s.portalPayment(&docs.Invoices[k], settings); p != nil {
+			pay[docs.Invoices[k].ID] = p
+		}
+	}
 	return s.render(w, nil, "portal_public", Page{Title: "Dokumente – " + settings.CompanyName, Data: map[string]any{
-		"S": settings, "L": l, "Docs": docs, "Token": r.PathValue("token"),
+		"S": settings, "L": l, "Docs": docs, "Token": r.PathValue("token"), "Pay": pay,
 	}})
 }
 
@@ -211,6 +217,13 @@ func (s *Server) portalFile(w http.ResponseWriter, r *http.Request, l *store.Por
 	var data []byte
 	var name, mime, entity string
 	switch {
+	case art == "rechnung" && file == "girocode":
+		for k := range docs.Invoices {
+			if docs.Invoices[k].ID == id {
+				return s.portalGiroCode(w, &docs.Invoices[k])
+			}
+		}
+		return store.ErrNotFound
 	case art == "rechnung" && (file == "pdf" || file == "xml"):
 		var inv *store.Invoice
 		for k := range docs.Invoices {

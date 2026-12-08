@@ -19,11 +19,37 @@
   <tbody>
   {{range .}}
   <tr><td>{{if eq .Kind "cancellation"}}Storno {{end}}{{.Number}}</td><td>{{date .IssueDate}}</td><td class="num">{{eur .GrossCents}}</td>
-    <td>{{if eq .Kind "cancellation"}}–{{else if eq .Status "paid"}}bezahlt{{else if eq .Status "cancelled"}}storniert{{else}}offen{{if .DueDate}}, fällig {{date .DueDate}}{{end}}{{end}}</td>
+    <td>{{if eq .Kind "cancellation"}}–{{else if eq .Status "paid"}}bezahlt{{else if eq .Status "cancelled"}}storniert{{else}}offen{{if .DueDate}}, fällig {{date .DueDate}}{{end}}{{if index $d.Pay .ID}} · <a href="#zahlen-{{.ID}}">bezahlen</a>{{end}}{{end}}</td>
     <td><a href="/p/{{$d.Token}}/rechnung/{{.ID}}/pdf">PDF</a> · <a href="/p/{{$d.Token}}/rechnung/{{.ID}}/xml" title="E-Rechnung (XML)">E-Rechnung</a></td></tr>
   {{end}}
   </tbody>
   </table>
+  {{end}}
+  {{if $d.Pay}}
+  <h2>Offene Rechnungen bezahlen</h2>
+  {{range $d.Docs.Invoices}}{{$inv := .}}{{with index $d.Pay .ID}}
+  <div class="card transfer" id="zahlen-{{$inv.ID}}">
+    <h3>Rechnung {{$inv.Number}}: {{eur .Cents}} offen{{if $inv.DueDate}}, fällig {{date $inv.DueDate}}{{end}}</h3>
+    {{with .Transfer}}
+    <div class="transfer-body">
+      <img src="/p/{{$d.Token}}/rechnung/{{$inv.ID}}/girocode" width="164" height="164" alt="GiroCode für die Überweisung von {{eur .Cents}} an {{.Name}}">
+      <dl>
+        <dt>Empfänger</dt><dd>{{.Name}}</dd>
+        <dt>IBAN</dt><dd><code>{{iban .IBAN}}</code></dd>
+        {{with .BIC}}<dt>BIC</dt><dd><code>{{.}}</code></dd>{{end}}
+        <dt>Betrag</dt><dd>{{eur .Cents}}</dd>
+        <dt>Verwendungszweck</dt><dd>{{.Reference}}</dd>
+      </dl>
+    </div>
+    <p class="muted"><small>GiroCode mit der Banking-App scannen und die Angaben dort prüfen.</small></p>
+    {{end}}
+    {{if .SkontoDate}}<p>Bei Zahlung bis zum {{date .SkontoDate}} dürfen Sie {{rate .SkontoBP}} Skonto abziehen und überweisen nur <strong>{{eur .SkontoPay}}</strong>.</p>{{end}}
+    {{if .FeesCents}}<p>Zusätzlich sind Mahngebühren von {{eur .FeesCents}} laut Mahnschreiben angefallen; sie sind im Betrag oben nicht enthalten.</p>{{end}}
+    {{with .URL}}<p><a class="btn primary" href="{{.}}" rel="noopener noreferrer" target="_blank">Online bezahlen</a>
+      <small class="muted">öffnet die Seite unseres Zahlungsdienstes</small></p>{{end}}
+  </div>
+  {{end}}{{end}}
+  <p class="muted"><small>Bereits überwiesen? Zahlungen erscheinen hier, sobald sie bei uns verbucht sind – das kann einige Tage dauern.</small></p>
   {{end}}
   {{with $d.Docs.Quotes}}
   <h2>Angebote</h2>

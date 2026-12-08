@@ -84,6 +84,9 @@
         <label class="span2">IBAN *<input name="iban" value="{{$s.IBAN}}"></label>
         <label>BIC<input name="bic" value="{{$s.BIC}}"></label>
         <label>Bank<input name="bank_name" value="{{$s.BankName}}"></label>
+        <label class="span4">Zahlungslink im Kundenportal<input name="payment_url" type="url" value="{{$s.PaymentURL}}" placeholder="https://pay.example.com/?ref={nummer}&amp;amount={betrag}">
+          <small>optional: Adresse deines Zahlungsdienstes (https). Platzhalter {nummer} = Rechnungsnummer, {betrag} = offener Betrag wie 119.00, {cent} = 11900.
+            Das Portal zeigt dann bei offenen Rechnungen „Online bezahlen“. Billbird prüft die Zahlung nicht selbst – sie kommt über Bankabgleich bzw. Zahlungsdienst herein.</small></label>
       </div>
     </div>
   </section>

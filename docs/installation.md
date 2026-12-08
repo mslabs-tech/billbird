@@ -36,7 +36,7 @@ Die Einstellungen sind in Reiter aufgeteilt:
 |---|---|
 | Firma | Name, Anschrift, Kontakt (die E-Mail-Adresse ist auch die Antwortadresse), [Logo](#logo) |
 | Steuer | Steuernummer, USt-IdNr., Handelsregister, Kleinunternehmer, Standard-Steuersatz, Vorgabe für [Steuerbefreiungen](rechtliches.md) |
-| Bankverbindung | IBAN, BIC, Bank |
+| Bankverbindung | IBAN, BIC, Bank; optional Zahlungslink für das [Kundenportal](kundenportal.md#bezahlen) |
 | Rechnungen | Nummernkreise (Rechnung, Kunde, Lieferant), Zahlungsbedingungen mit [Skonto](skonto.md), Texte auf der Rechnung |
 | E-Mail | Betreff und Text der Rechnungs-E-Mail, Kopie an sich selbst, Mailserver-Status und Testmail ([E-Mail](email.md)) |
 | Angebote | Nummer, Gültigkeit, Texte und E-Mail ([Angebote](angebote.md)) |

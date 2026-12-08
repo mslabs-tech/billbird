@@ -30,6 +30,9 @@ type Settings struct {
 	BankName string `json:"bank_name"`
 	IBAN     string `json:"iban"`
 	BIC      string `json:"bic"`
+	// PaymentURL ist die Vorlage eines Zahlungslinks für das Kundenportal ("" = keiner), Platzhalter {nummer},
+	// {betrag} und {cent} (siehe web.PaymentLink).
+	PaymentURL string `json:"payment_url"`
 
 	SmallBusiness    bool   `json:"small_business"` // § 19 UStG
 	DefaultTaxRateBP int64  `json:"default_tax_rate_bp"`
