@@ -643,7 +643,17 @@ func (s *Server) syncConnection(ctx context.Context, c *store.BankConnection) (i
 }
 
 // StartJobs startet die Hintergrundaufgaben: wiederkehrende Rechnungen und Kontoabruf.
+// indexFiles liest den Text noch nicht erfasster Belegdateien für die Volltextsuche.
+func (s *Server) indexFiles(ctx context.Context) {
+	if n, err := s.st.IndexPendingFiles(ctx); err != nil && ctx.Err() == nil {
+		slog.Error("volltext", "err", err)
+	} else if n > 0 {
+		slog.Info("volltext: belegdateien gelesen", "anzahl", n)
+	}
+}
+
 func (s *Server) StartJobs(ctx context.Context) {
+	go s.indexFiles(ctx)
 	if s.cfg.Stripe != nil && s.cfg.StripeWebhook != "" {
 		go s.stripeKickLoop(ctx)
 	}

@@ -1071,6 +1071,31 @@ CREATE TABLE contact_persons (
 	updated_at TEXT NOT NULL
 );
 CREATE INDEX contact_persons_entity ON contact_persons(entity, entity_id);
+`, `
+-- Volltextsuche im Belegarchiv: Angaben des Belegs und Text seiner Dateien (PDF-Textebene, XML) in einem FTS5-Index
+-- (rowid = Beleg-ID). receipt_files.text NULL = noch nicht gelesen (wird beim Start nachgeholt). Trigger halten den
+-- Index bei jeder Änderung aktuell, egal auf welchem Weg der Beleg entsteht.
+ALTER TABLE receipt_files ADD COLUMN text TEXT;
+CREATE VIRTUAL TABLE receipt_fts USING fts5(content, tokenize = 'unicode61 remove_diacritics 2');
+INSERT INTO receipt_fts(rowid, content) SELECT r.id, (SELECT x.number || ' ' || x.supplier || ' ' || x.description || ' ' || x.external_no || ' ' || x.notes || ' ' ||
+		COALESCE((SELECT group_concat(f.name || ' ' || COALESCE(f.text, ''), ' ') FROM receipt_files f WHERE f.receipt_id = x.id), '')
+		FROM receipts x WHERE x.id = r.id) FROM receipts r;
+CREATE TRIGGER receipt_fts_ins AFTER INSERT ON receipts BEGIN DELETE FROM receipt_fts WHERE rowid = NEW.id; INSERT INTO receipt_fts(rowid, content) SELECT NEW.id, (SELECT r.number || ' ' || r.supplier || ' ' || r.description || ' ' || r.external_no || ' ' || r.notes || ' ' ||
+		COALESCE((SELECT group_concat(f.name || ' ' || COALESCE(f.text, ''), ' ') FROM receipt_files f WHERE f.receipt_id = r.id), '')
+		FROM receipts r WHERE r.id = NEW.id) WHERE EXISTS (SELECT 1 FROM receipts WHERE id = NEW.id); END;
+CREATE TRIGGER receipt_fts_upd AFTER UPDATE OF number, supplier, description, external_no, notes ON receipts BEGIN DELETE FROM receipt_fts WHERE rowid = NEW.id; INSERT INTO receipt_fts(rowid, content) SELECT NEW.id, (SELECT r.number || ' ' || r.supplier || ' ' || r.description || ' ' || r.external_no || ' ' || r.notes || ' ' ||
+		COALESCE((SELECT group_concat(f.name || ' ' || COALESCE(f.text, ''), ' ') FROM receipt_files f WHERE f.receipt_id = r.id), '')
+		FROM receipts r WHERE r.id = NEW.id) WHERE EXISTS (SELECT 1 FROM receipts WHERE id = NEW.id); END;
+CREATE TRIGGER receipt_fts_del AFTER DELETE ON receipts BEGIN DELETE FROM receipt_fts WHERE rowid = OLD.id; END;
+CREATE TRIGGER receipt_files_fts_ins AFTER INSERT ON receipt_files BEGIN DELETE FROM receipt_fts WHERE rowid = NEW.receipt_id; INSERT INTO receipt_fts(rowid, content) SELECT NEW.receipt_id, (SELECT r.number || ' ' || r.supplier || ' ' || r.description || ' ' || r.external_no || ' ' || r.notes || ' ' ||
+		COALESCE((SELECT group_concat(f.name || ' ' || COALESCE(f.text, ''), ' ') FROM receipt_files f WHERE f.receipt_id = r.id), '')
+		FROM receipts r WHERE r.id = NEW.receipt_id) WHERE EXISTS (SELECT 1 FROM receipts WHERE id = NEW.receipt_id); END;
+CREATE TRIGGER receipt_files_fts_upd AFTER UPDATE OF text, name ON receipt_files BEGIN DELETE FROM receipt_fts WHERE rowid = NEW.receipt_id; INSERT INTO receipt_fts(rowid, content) SELECT NEW.receipt_id, (SELECT r.number || ' ' || r.supplier || ' ' || r.description || ' ' || r.external_no || ' ' || r.notes || ' ' ||
+		COALESCE((SELECT group_concat(f.name || ' ' || COALESCE(f.text, ''), ' ') FROM receipt_files f WHERE f.receipt_id = r.id), '')
+		FROM receipts r WHERE r.id = NEW.receipt_id) WHERE EXISTS (SELECT 1 FROM receipts WHERE id = NEW.receipt_id); END;
+CREATE TRIGGER receipt_files_fts_del AFTER DELETE ON receipt_files BEGIN DELETE FROM receipt_fts WHERE rowid = OLD.receipt_id; INSERT INTO receipt_fts(rowid, content) SELECT OLD.receipt_id, (SELECT r.number || ' ' || r.supplier || ' ' || r.description || ' ' || r.external_no || ' ' || r.notes || ' ' ||
+		COALESCE((SELECT group_concat(f.name || ' ' || COALESCE(f.text, ''), ' ') FROM receipt_files f WHERE f.receipt_id = r.id), '')
+		FROM receipts r WHERE r.id = OLD.receipt_id) WHERE EXISTS (SELECT 1 FROM receipts WHERE id = OLD.receipt_id); END;
 `}
 
 // ValidationError ist ein Eingabefehler, den der Nutzer beheben kann (HTTP 400).

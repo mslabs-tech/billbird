@@ -25,7 +25,7 @@
   <input type="hidden" name="kind" value="{{$f.Kind}}"><input type="hidden" name="status" value="{{$f.Status}}">
   <select name="jahr"><option value="">alle Jahre</option>{{range .Data.Years}}<option {{if eq . $f.Year}}selected{{end}}>{{.}}</option>{{end}}</select>
   <select name="kat"><option value="">alle Kategorien</option>{{range categories $f.Kind}}<option value="{{.Key}}" {{if eq .Key $f.Category}}selected{{end}}>{{.Label}}</option>{{end}}</select>
-  <input name="q" value="{{$f.Q}}" placeholder="Suche: Lieferant, Nummer, Beschreibung">
+  <input name="q" value="{{$f.Q}}" placeholder="Suche: Lieferant, Nummer, Beschreibung, Text in PDF/XML">
   <button>Filtern</button>
 </form>
 <table class="list">
@@ -36,7 +36,7 @@
   <td><a href="/receipts/{{.ID}}">{{.Number}}</a></td>
   <td>{{date .Date}}</td>
   <td>{{.Supplier}}{{with .ExternalNo}}<br><small class="muted">{{.}}</small>{{end}}</td>
-  <td>{{.Description}}</td>
+  <td>{{.Description}}{{if $f.Q}}{{with receiptSnippet .ID $f.Q}}<br><small class="muted snippet">{{.}}</small>{{end}}{{end}}</td>
   <td><small>{{catLabel .Category}}</small>{{if eq .Source "learned"}} <span class="tag learned" title="automatisch nach gelernten Mustern zugeordnet">gelernt</span>{{else if eq .Source "rule"}} <span class="tag">Regel</span>{{end}}</td>
   <td class="num">{{eur .NetCents}}</td>
   <td class="num">{{eur .TaxCents}}</td>

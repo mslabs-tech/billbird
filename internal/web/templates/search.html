@@ -54,7 +54,7 @@
 <table class="list"><tbody>
 {{range .}}<tr class="click" data-href="/receipts/{{.ID}}">
   <td><a href="/receipts/{{.ID}}">{{.Number}}</a> <span class="tag">{{if eq .Kind "income"}}Einnahme{{else}}Ausgabe{{end}}</span></td>
-  <td>{{date .Date}}</td><td>{{.Supplier}}{{with .Description}}<br><small class="muted">{{.}}</small>{{end}}</td>
+  <td>{{date .Date}}</td><td>{{.Supplier}}{{with .Description}}<br><small class="muted">{{.}}</small>{{end}}{{with receiptSnippet .ID $q}}<br><small class="muted snippet">{{.}}</small>{{end}}</td>
   <td class="num">{{eur .GrossCents}}</td>
 </tr>{{end}}
 </tbody></table>

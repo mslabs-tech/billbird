@@ -1,6 +1,7 @@
 package store
 
 import (
+	"billbird/internal/textextract"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -229,6 +230,10 @@ func (s *Store) Receipts(f ReceiptFilter) ([]Receipt, error) {
 	}
 	if t := strings.TrimSpace(f.Q); t != "" {
 		cond, a := textMatch(t, "r.gross_cents", "r.supplier", "r.description", "r.external_no", "r.number", "r.notes")
+		// zusätzlich Volltext: alle Wörter als Wortanfang, auch im Text der Dateien
+		if fc, fa := fulltextCond(t); fc != "" {
+			cond, a = "("+cond+" OR "+fc+")", append(a, fa...)
+		}
 		q += " AND " + cond
 		args = append(args, a...)
 	}
@@ -339,8 +344,9 @@ func (s *Store) DeleteReceipt(id int64) error {
 
 func (s *Store) AddReceiptFile(receiptID int64, name, mime string, data []byte) error {
 	sum := sha256.Sum256(data)
-	_, err := s.db.Exec(`INSERT INTO receipt_files(receipt_id, name, mime, size, sha256, data, created_at) VALUES(?,?,?,?,?,?,?)`,
-		receiptID, name, mime, len(data), hex.EncodeToString(sum[:]), data, nowTS())
+	text := textextract.Text(name, mime, data) // für die Volltextsuche (Trigger aktualisiert den Index)
+	_, err := s.db.Exec(`INSERT INTO receipt_files(receipt_id, name, mime, size, sha256, data, created_at, text) VALUES(?,?,?,?,?,?,?,?)`,
+		receiptID, name, mime, len(data), hex.EncodeToString(sum[:]), data, nowTS(), text)
 	return err
 }
 

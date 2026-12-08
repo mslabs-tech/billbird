@@ -119,7 +119,7 @@ Stand: 8. Dezember 2026
 | Automatische Inhaltserkennung (Text aus PDF/Foto) | 🟡 | mittel | L | E-Rechnungen werden ausgelesen; für PDFs mit Textebene machbar, OCR für Fotos nur lokal (kein externer Dienst) |
 | Belege an Kunden/Projekte weiterberechnen | ✅ | niedrig | M | Ausgabenbeleg als Position „Auslage …“ mit Aufschlag, am Beleg oder in der Projektabrechnung; gesperrt bis Entwurf gelöscht oder Rechnung storniert ([Handbuch](projekte.md#belege-weiterberechnen)) |
 | Belege automatisch aus Online-Portalen abrufen (Lieferanten-Kundenkonten) | ➖ | niedrig | XL | je Portal eigene Anbindung; über Posteingang per E-Mail meist ausreichend |
-| Volltextsuche im Belegarchiv (auch im Dateiinhalt) | 🟡 | niedrig | M | Suche über Lieferant, Nummer, Beschreibung; nicht im PDF-Text |
+| Volltextsuche im Belegarchiv (auch im Dateiinhalt) | ✅ | niedrig | M | FTS5-Index über Belegangaben und Text der PDF-/XML-Dateien, Wortanfänge, Fundstelle ([Handbuch](suche.md#volltextsuche-in-belegen)); fehlt: OCR für Fotos/Scans |
 | Überweisung für offenen Beleg vorbereiten (QR-Code aus Beleg-IBAN oder SEPA-Datei) | ✅ | niedrig | – | GiroCode am offenen Beleg (IBAN aus E-Rechnung oder Lieferant, Zahlbetrag, Verwendungszweck); keine SEPA-Datei; Zahlungsauslösung über die Bank-Schnittstelle bewusst nicht (nur Lesezugriff) ([Handbuch](lieferanten.md#überweisen-per-qr-code)) |
 
 ## 6. Kasse

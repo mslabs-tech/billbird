@@ -612,6 +612,8 @@ func (s *Server) parseTemplates() error {
 			return list
 		},
 		"docProject": func(kind string, id int64) int64 { return s.st.DocProject(kind, id) },
+		// receiptSnippet: Fundstelle der Volltextsuche im Beleg (Treffer in »…«)
+		"receiptSnippet": func(id int64, q string) string { return s.st.ReceiptSnippet(id, q) },
 		// copyEmails: Cc-Vorbelegung aus den Ansprechpartnern des Kunden; personsWithEmail für die Schnellauswahl
 		"copyEmails": func(customerID int64) string { return strings.Join(s.st.CopyEmails(customerID), ", ") },
 		"personsWithEmail": func(customerID int64) []store.Person {

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -204,6 +205,7 @@ func (s *Server) backupRestore(w http.ResponseWriter, r *http.Request, rs *reqSt
 	}
 	s.st.Audit(user, "backup eingespielt", "", 0, fmt.Sprintf("%d Rechnungen, %d Belege; vorheriger Stand in %s", info.Invoices, info.Receipts, filepath.Base(safety)))
 	slog.Info("backup eingespielt", "user", user, "safety", safety)
+	go s.indexFiles(context.Background()) // Dateitext älterer Sicherungen für die Volltextsuche nachholen
 
 	// Sitzungen stammen jetzt aus dem Backup: neu anmelden.
 	http.SetCookie(w, &http.Cookie{Name: s.cookieName(), Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteStrictMode})
