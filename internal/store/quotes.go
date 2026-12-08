@@ -386,6 +386,25 @@ func (s *Store) QuoteToInvoice(id int64) (*Invoice, error) {
 			it.ID = 0
 			inv.Items = append(inv.Items, it)
 		}
+		// Gibt es Abschlagsrechnungen zum Angebot, wird daraus die Schlussrechnung, die sie abzieht.
+		deps, err := quoteDepositIDs(tx, q.ID)
+		if err != nil {
+			return err
+		}
+		if len(deps) > 0 {
+			inv.DocType, inv.DepositIDs = "final", deps
+			inv.Subject = strings.TrimSpace("Schlussrechnung " + q.Subject)
+			if inv.DiscountBP != 0 {
+				// Ein Rabatt auf die Gesamtsumme würde auch die Abzüge mindern: als Positionsrabatt übernehmen.
+				for k := range inv.Items {
+					if inv.Items[k].DiscountBP != 0 {
+						return invalidf("Das Angebot hat Positionsrabatte und einen Rabatt auf die Gesamtsumme. Für die Schlussrechnung mit Abschlägen bitte eine Rechnung von Hand anlegen und den Rabatt je Position eintragen.")
+					}
+					inv.Items[k].DiscountBP = inv.DiscountBP
+				}
+				inv.DiscountBP = 0
+			}
+		}
 		if err := insertInvoice(tx, inv); err != nil {
 			return err
 		}

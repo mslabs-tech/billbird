@@ -266,8 +266,34 @@ func (s *Server) quoteInvoice(w http.ResponseWriter, r *http.Request, rs *reqSta
 		return err
 	}
 	s.st.Audit(rs.user.Username, "rechnung aus angebot", "quote", id, fmt.Sprintf("Rechnungsentwurf #%d", inv.ID))
+	msg := "Rechnungsentwurf aus dem Angebot angelegt. Bitte Leistungsdatum und Positionen prüfen und dann festschreiben."
+	if inv.IsFinal() {
+		msg = fmt.Sprintf("Schlussrechnung als Entwurf angelegt, %d Abschlagsrechnung(en) abgezogen. Bitte Leistungsdatum und Positionen prüfen und dann festschreiben.", len(inv.DepositIDs))
+	}
+	return s.redirect(w, r, rs, fmt.Sprintf("/invoices/%d", inv.ID), msg)
+}
+
+// quoteDeposit legt eine Abschlagsrechnung über einen Prozentsatz des Angebots als Entwurf an.
+func (s *Server) quoteDeposit(w http.ResponseWriter, r *http.Request, rs *reqState) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	back := fmt.Sprintf("/quotes/%d", id)
+	pct, err := parsePercent(r.FormValue("percent"))
+	if err != nil {
+		return s.redirect(w, r, rs, back, "Abschlag: "+err.Error())
+	}
+	inv, err := s.st.DepositFromQuote(id, pct)
+	if err != nil {
+		if ve := (store.ValidationError{}); errors.As(err, &ve) {
+			return s.redirect(w, r, rs, back, ve.Msg)
+		}
+		return err
+	}
+	s.st.Audit(rs.user.Username, "abschlagsrechnung aus angebot", "quote", id, fmt.Sprintf("Rechnungsentwurf #%d (%s)", inv.ID, money.Rate(pct)))
 	return s.redirect(w, r, rs, fmt.Sprintf("/invoices/%d", inv.ID),
-		"Rechnungsentwurf aus dem Angebot angelegt. Bitte Leistungsdatum und Positionen prüfen und dann festschreiben.")
+		"Abschlagsrechnung als Entwurf angelegt. Bitte prüfen und festschreiben.")
 }
 
 func (s *Server) quotePDF(w http.ResponseWriter, r *http.Request, rs *reqState) error {

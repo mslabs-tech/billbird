@@ -1096,6 +1096,33 @@ CREATE TRIGGER receipt_files_fts_upd AFTER UPDATE OF text, name ON receipt_files
 CREATE TRIGGER receipt_files_fts_del AFTER DELETE ON receipt_files BEGIN DELETE FROM receipt_fts WHERE rowid = OLD.receipt_id; INSERT INTO receipt_fts(rowid, content) SELECT OLD.receipt_id, (SELECT r.number || ' ' || r.supplier || ' ' || r.description || ' ' || r.external_no || ' ' || r.notes || ' ' ||
 		COALESCE((SELECT group_concat(f.name || ' ' || COALESCE(f.text, ''), ' ') FROM receipt_files f WHERE f.receipt_id = r.id), '')
 		FROM receipts r WHERE r.id = OLD.receipt_id) WHERE EXISTS (SELECT 1 FROM receipts WHERE id = OLD.receipt_id); END;
+`, `
+-- Abschlags- und Schlussrechnungen: doc_type '' = normale Rechnung, 'deposit' = Abschlagsrechnung (E-Rechnung 326),
+-- 'final' = Schlussrechnung (380). Die Schlussrechnung zieht die Abschläge als feste Positionen mit
+-- invoice_items.deposit_id ab (je Steuersatz eine). quote_id: Angebot, aus dem eine Abschlagsrechnung entstand.
+-- Beide Spalten gehören zum Beleg und stehen deshalb im Trigger invoices_immutable (neu angelegt).
+ALTER TABLE invoices ADD COLUMN doc_type TEXT NOT NULL DEFAULT '' CHECK (doc_type IN ('', 'deposit', 'final'));
+ALTER TABLE invoices ADD COLUMN quote_id INTEGER REFERENCES quotes(id);
+ALTER TABLE invoice_items ADD COLUMN deposit_id INTEGER REFERENCES invoices(id);
+CREATE INDEX invoice_items_deposit ON invoice_items(deposit_id) WHERE deposit_id IS NOT NULL;
+CREATE INDEX invoices_quote ON invoices(quote_id) WHERE quote_id IS NOT NULL;
+DROP TRIGGER invoices_immutable;
+CREATE TRIGGER invoices_immutable BEFORE UPDATE ON invoices
+WHEN OLD.finalized_at IS NOT NULL AND (
+	NEW.number IS NOT OLD.number OR NEW.kind IS NOT OLD.kind OR NEW.customer_id IS NOT OLD.customer_id OR
+	NEW.cust_number IS NOT OLD.cust_number OR NEW.cust_name IS NOT OLD.cust_name OR NEW.cust_contact IS NOT OLD.cust_contact OR
+	NEW.cust_street IS NOT OLD.cust_street OR NEW.cust_zip IS NOT OLD.cust_zip OR NEW.cust_city IS NOT OLD.cust_city OR
+	NEW.cust_country IS NOT OLD.cust_country OR NEW.cust_email IS NOT OLD.cust_email OR NEW.cust_vat_id IS NOT OLD.cust_vat_id OR
+	NEW.cust_buyer_ref IS NOT OLD.cust_buyer_ref OR NEW.cust_fields IS NOT OLD.cust_fields OR NEW.issue_date IS NOT OLD.issue_date OR
+	NEW.service_from IS NOT OLD.service_from OR NEW.service_to IS NOT OLD.service_to OR NEW.due_date IS NOT OLD.due_date OR
+	NEW.subject IS NOT OLD.subject OR NEW.intro IS NOT OLD.intro OR NEW.closing IS NOT OLD.closing OR
+	NEW.small_business IS NOT OLD.small_business OR NEW.prices_gross IS NOT OLD.prices_gross OR NEW.discount_bp IS NOT OLD.discount_bp OR NEW.skonto_bp IS NOT OLD.skonto_bp OR NEW.skonto_days IS NOT OLD.skonto_days OR
+	NEW.tax_exempt_code IS NOT OLD.tax_exempt_code OR NEW.tax_exempt_note IS NOT OLD.tax_exempt_note OR NEW.net_cents IS NOT OLD.net_cents OR NEW.tax_cents IS NOT OLD.tax_cents OR
+	NEW.gross_cents IS NOT OLD.gross_cents OR NEW.currency IS NOT OLD.currency OR NEW.cancels_id IS NOT OLD.cancels_id OR
+	NEW.seller_snapshot IS NOT OLD.seller_snapshot OR NEW.pdf IS NOT OLD.pdf OR NEW.xml IS NOT OLD.xml OR
+	NEW.finalized_at IS NOT OLD.finalized_at OR NEW.created_at IS NOT OLD.created_at OR
+	NEW.doc_type IS NOT OLD.doc_type OR NEW.quote_id IS NOT OLD.quote_id)
+BEGIN SELECT RAISE(ABORT, 'festgeschriebene Rechnungen sind unveränderlich'); END;
 `}
 
 // ValidationError ist ein Eingabefehler, den der Nutzer beheben kann (HTTP 400).

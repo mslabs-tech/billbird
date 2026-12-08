@@ -26,6 +26,12 @@
     {{if not $i.SmallBusiness}}{{template "taxExemptFields" $i}}{{end}}
     <label>Leistung von / am<input type="date" name="service_from" value="{{$i.ServiceFrom}}"></label>
     <label>Leistung bis<input type="date" name="service_to" value="{{$i.ServiceTo}}"><small>nur bei Zeitraum</small></label>
+    <label>Belegart
+      <select name="doc_type" data-doc-type>
+        <option value="">Rechnung</option>
+        <option value="deposit" {{if eq $i.DocType "deposit"}}selected{{end}}>Abschlagsrechnung</option>
+        <option value="final" {{if eq $i.DocType "final"}}selected{{end}}>Schlussrechnung</option>
+      </select><small>Schlussrechnung zieht Abschläge ab</small></label>
     {{template "docTemplateSelect" .Data.Templates}}
     <label class="span2">Betreff<input name="subject" value="{{$i.Subject}}" placeholder="leer = „Rechnung Nr. …“"></label>
     <label class="span2">Kategorie
@@ -39,7 +45,7 @@
   <table class="items" id="items" data-small-business="{{$s.SmallBusiness}}">
     <thead><tr><th>Beschreibung</th><th class="num">Menge</th><th>Einheit</th><th class="num" data-price-label>Einzelpreis {{if $i.PricesGross}}brutto{{else}}netto{{end}}</th>{{if not $s.SmallBusiness}}<th class="num">USt. %</th>{{end}}<th class="num">Rabatt %</th><th class="num">Gesamt</th><th></th></tr></thead>
     <tbody>
-    {{range $i.Items}}{{template "itemRow" dict2 . $s}}{{end}}
+    {{range $i.Items}}{{if not .DepositID}}{{template "itemRow" dict2 . $s}}{{end}}{{end}}
     {{template "itemRow" dict2 nil $s}}
     </tbody>
   </table>
@@ -59,6 +65,18 @@
       <div><span>Gesamtbetrag</span><strong data-total="gross">{{eur $i.GrossCents}}</strong></div>
     {{end}}
   </div>
+
+  <fieldset class="deposits" data-deposits {{if ne $i.DocType "final"}}hidden{{end}}>
+    <legend>Abzuziehende Abschlagsrechnungen</legend>
+    {{if .Data.Deposits}}
+    {{range .Data.Deposits}}<label class="inline"><input type="checkbox" name="deposit" value="{{.ID}}" {{if hasID $i.DepositIDs .ID}}checked{{end}}>
+      {{.Number}} vom {{date .IssueDate}} – {{eur .GrossCents}}{{if not $s.SmallBusiness}} (netto {{eur .NetCents}}, USt. {{eur .TaxCents}}){{end}}
+      {{if ne .PaidCents .GrossCents}}<span class="badge open">bezahlt {{eur .PaidCents}}</span>{{end}}</label>{{end}}
+    <small>Die Positionen oben sind die <strong>gesamte Leistung</strong>. Die gewählten Abschläge werden beim Speichern je Steuersatz als
+      Abzugspositionen angehängt; die Summen oben zeigen die gesamte Leistung, der Zahlbetrag steht nach dem Speichern in der Vorschau.</small>
+    {{else}}<p class="muted">{{if $i.CustomerID}}Für diesen Kunden gibt es keine festgeschriebenen, noch nicht abgezogenen Abschlagsrechnungen.{{else}}Bitte zuerst den Kunden wählen und speichern.{{end}}</p>{{end}}
+  </fieldset>
+  {{with $i.Deposits}}<p class="muted">Abgezogen: {{range $k, $d := .}}{{if $k}}, {{end}}{{$d.Number}} ({{eur $d.GrossCents}}){{end}} – Zahlbetrag dieser Schlussrechnung: <strong>{{eur $i.GrossCents}}</strong></p>{{end}}
 
   <label>Schlusstext<textarea name="closing" rows="4">{{$i.Closing}}</textarea>
     <small>Platzhalter: {nummer}, {betrag}, {faellig}, {bezahlt}, {datum}</small></label>

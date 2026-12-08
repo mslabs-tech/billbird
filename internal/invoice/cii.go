@@ -94,8 +94,11 @@ func category(inv *store.Invoice, rate int64) string {
 func BuildCII(inv *store.Invoice, s store.Settings) ([]byte, error) {
 	sign := int64(1)
 	typeCode := "380"
-	if inv.Kind == "cancellation" {
+	switch {
+	case inv.Kind == "cancellation":
 		sign, typeCode = -1, "381"
+	case inv.IsDeposit():
+		typeCode = "326" // Teilrechnung (UNTDID 1001), in EN 16931 und XRechnung zulässig
 	}
 	w := &xw{}
 	w.b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
@@ -247,7 +250,7 @@ func BuildCII(inv *store.Invoice, s store.Settings) ([]byte, error) {
 	w.close("ram:ApplicableHeaderTradeAgreement")
 
 	w.open("ram:ApplicableHeaderTradeDelivery")
-	if inv.ServiceTo == "" || inv.ServiceTo == inv.ServiceFrom {
+	if inv.ServiceFrom != "" && (inv.ServiceTo == "" || inv.ServiceTo == inv.ServiceFrom) {
 		w.open("ram:ActualDeliverySupplyChainEvent")
 		w.date("ram:OccurrenceDateTime", inv.ServiceFrom)
 		w.close("ram:ActualDeliverySupplyChainEvent")

@@ -120,6 +120,7 @@ type apiInvoiceResp struct {
 	Number      string `json:"number"`
 	Status      string `json:"status"`
 	Kind        string `json:"kind"`
+	DocType     string `json:"doc_type"` // "" Rechnung, deposit Abschlagsrechnung, final Schlussrechnung
 	IssueDate   string `json:"issue_date"`
 	DueDate     string `json:"due_date"`
 	PaidAt      string `json:"paid_at"`
@@ -137,7 +138,7 @@ type apiInvoiceResp struct {
 }
 
 func toResp(inv *store.Invoice) apiInvoiceResp {
-	r := apiInvoiceResp{ID: inv.ID, Number: inv.Number, Status: inv.Status, Kind: inv.Kind, IssueDate: inv.IssueDate, DueDate: inv.DueDate,
+	r := apiInvoiceResp{ID: inv.ID, Number: inv.Number, Status: inv.Status, Kind: inv.Kind, DocType: inv.DocType, IssueDate: inv.IssueDate, DueDate: inv.DueDate,
 		PaidAt: inv.PaidAt, CustomerID: inv.CustomerID, NetCents: inv.NetCents, TaxCents: inv.TaxCents, GrossCents: inv.GrossCents, ExternalRef: inv.ExternalRef,
 		PaidCents: inv.PaidCents, OpenCents: inv.OpenCents(), SkontoCents: inv.SkontoTakenCents, WrittenOff: inv.WrittenOffCents}
 	if !inv.IsDraft() {

@@ -28,7 +28,7 @@ rechnet dagegen nach Zahlungsdatum.
 ## CSV-Export
 
 *CSV-Export* liefert die Rechnungen des aktuellen Reiters und Filters (ohne Entwürfe und ohne die Begrenzung auf 500)
-mit Nummer, Art, Status, Datum, Fälligkeit, Bezahlt am, Kundennummer, Kunde, Netto, USt, Brutto und der stornierten
+mit Nummer, Art (Rechnung, Abschlagsrechnung, Schlussrechnung, Storno), Status, Datum, Fälligkeit, Bezahlt am, Kundennummer, Kunde, Netto, USt, Brutto und der stornierten
 Rechnungsnummer. Trennzeichen Semikolon, Dezimalkomma, UTF-8 – passend für eine deutsche Tabellenkalkulation.
 Kundennummern und -namen, die mit `=`, `+`, `-` oder `@` beginnen, erhalten ein vorangestelltes `'`, damit die
 Tabellenkalkulation sie nicht als Formel ausführt.

@@ -32,6 +32,10 @@ den Auswertungen. Erst die daraus erstellte und festgeschriebene Rechnung zählt
    Rechnung verweist auf das Angebot und umgekehrt. Wird der Rechnungsentwurf gelöscht, ist das Angebot wieder
    „angenommen“ und kann erneut umgewandelt werden.
 
+Vor der Rechnung lassen sich **Abschlagsrechnungen** über einen Prozentsatz des Angebots erstellen; die Rechnung aus
+dem Angebot wird dann zur **Schlussrechnung**, die die Abschläge abzieht – siehe
+[Abschlags- und Schlussrechnungen](abschlagsrechnungen.md).
+
 Hat sich die Kleinunternehmer-Einstellung seit dem Anlegen eines Entwurfs geändert, muss er vor dem Ausstellen
 einmal geöffnet und gespeichert werden (wie bei Rechnungen), damit der Steuerausweis stimmt.
 

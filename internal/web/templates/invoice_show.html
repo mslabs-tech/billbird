@@ -1,7 +1,7 @@
 {{define "content"}}
 {{$i := .Data.Inv}}
 <div class="row-head">
-  <h1>{{if eq $i.Kind "cancellation"}}Stornorechnung{{else}}Rechnung{{end}} {{$i.Number}}
+  <h1>{{if eq $i.Kind "cancellation"}}Stornorechnung{{else}}{{docTypeLabel $i.DocType}}{{end}} {{$i.Number}}
     {{if $i.RefundPending}}<span class="badge overdue">Erstattung offen</span>{{else if $i.Overdue}}<span class="badge overdue">überfällig</span>{{end}}{{if $i.PartlyPaid}} <span class="badge open">teilweise bezahlt</span>{{else if or $i.RefundPending $i.Overdue}}{{else if $i.WrittenOff}}<span class="badge writtenoff">ausgebucht</span>{{else}}<span class="badge {{$i.Status}}">{{statusLabel $i.Status}}</span>{{end}}</h1>
   <div>
     <a class="btn" href="/invoices/{{$i.ID}}/pdf" target="_blank" rel="noopener">PDF ansehen</a>
@@ -38,6 +38,9 @@
         <small class="muted">10-Tage-Regel (§ 11 EStG): nur für regelmäßig wiederkehrende Einnahmen.</small></dd>
       {{end}}{{end}}
       {{with .Data.Quote}}<dt>Angebot</dt><dd><a href="/quotes/{{.ID}}">{{.Number}}</a></dd>{{end}}
+      {{if $i.IsDeposit}}{{with $i.QuoteID}}<dt>Abschlag auf</dt><dd><a href="/quotes/{{.}}">Angebot</a></dd>{{end}}
+        <dt>Schlussrechnung</dt><dd>{{$f := finalOf $i.ID}}{{if $f.ID}}<a href="/invoices/{{$f.ID}}">{{if $f.Number}}{{$f.Number}}{{else}}Entwurf{{end}}</a>{{else}}noch nicht abgezogen{{end}}</dd>{{end}}
+      {{range $i.Deposits}}<dt>Abschlag abgezogen</dt><dd><a href="/invoices/{{.ID}}">{{.Number}}</a> vom {{date .IssueDate}}: {{eur .GrossCents}}{{if ne .PaidCents .GrossCents}} <span class="badge open">bezahlt {{eur .PaidCents}}</span>{{end}}</dd>{{end}}
       {{if $i.CancelsID}}<dt>Storniert</dt><dd><a href="/invoices/{{$i.CancelsID}}">{{$i.CancelsNumber}}</a></dd>{{end}}
       {{if $i.CancelledByID}}<dt>Storniert durch</dt><dd><a href="/invoices/{{$i.CancelledByID}}">Stornorechnung</a></dd>{{end}}
       <dt>Festgeschrieben</dt><dd>{{datetime $i.FinalizedAt}}</dd>

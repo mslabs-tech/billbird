@@ -477,3 +477,11 @@
     });
   });
 })();
+
+// Rechnungsformular: Auswahl der Abschläge nur bei der Schlussrechnung zeigen
+(function () {
+  var sel = document.querySelector("select[data-doc-type]");
+  var box = document.querySelector("[data-deposits]");
+  if (!sel || !box) return;
+  sel.addEventListener("change", function () { box.hidden = sel.value !== "final"; });
+})();

@@ -48,9 +48,15 @@
 </div>
 
 <div class="card actions-card">
+  {{$deps := quoteDeposits $q.ID}}
   {{if or (eq $q.Status "open") (eq $q.Status "accepted")}}
   <form method="post" action="/quotes/{{$q.ID}}/invoice" class="inline-form">
-    <input type="hidden" name="csrf" value="{{.CSRF}}"><button class="primary">In Rechnung umwandeln</button>
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><button class="primary">{{if $deps}}Schlussrechnung erstellen{{else}}In Rechnung umwandeln{{end}}</button>
+  </form>
+  <form method="post" action="/quotes/{{$q.ID}}/deposit" class="inline-form deposit-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="inline">Abschlag <input name="percent" inputmode="decimal" size="5" required placeholder="30"> %</label>
+    <button>Abschlagsrechnung erstellen</button>
   </form>
   {{end}}
   {{if eq $q.Status "open"}}
@@ -68,8 +74,22 @@
   <form method="post" action="/quotes/{{$q.ID}}/copy" class="inline-form">
     <input type="hidden" name="csrf" value="{{.CSRF}}"><button>Als neuen Entwurf kopieren</button>
   </form>
-  <small class="muted">Die Rechnung entsteht als Entwurf: Leistungsdatum und Mengen vor dem Festschreiben prüfen.</small>
+  <small class="muted">Die Rechnung entsteht als Entwurf: Leistungsdatum und Mengen vor dem Festschreiben prüfen.
+    Gibt es festgeschriebene Abschlagsrechnungen zum Angebot, wird daraus die Schlussrechnung, die sie abzieht.</small>
 </div>
+{{with $deps}}
+<div class="card">
+  <h3>Abschlagsrechnungen</h3>
+  <div class="table-scroll"><table class="list">
+    <thead><tr><th>Nummer</th><th>Datum</th><th class="num">Brutto</th><th>Status</th><th>Schlussrechnung</th></tr></thead>
+    <tbody>{{range .}}<tr>
+      <td><a href="/invoices/{{.ID}}">{{if .Number}}{{.Number}}{{else}}Entwurf #{{.ID}}{{end}}</a></td><td>{{date .IssueDate}}</td>
+      <td class="num">{{eur .GrossCents}}</td><td>{{if .IsDraft}}Entwurf{{else}}{{statusLabel .Status}}{{end}}</td>
+      <td>{{$f := finalOf .ID}}{{with $f.Number}}<a href="/invoices/{{$f.ID}}">{{.}}</a>{{else}}{{if $f.ID}}<a href="/invoices/{{$f.ID}}">Entwurf</a>{{else}}–{{end}}{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+</div>
+{{end}}
 
 {{if ne $q.Status "invoiced"}}
 <details class="card" {{if not $q.SentAt}}open{{end}}>

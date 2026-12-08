@@ -83,14 +83,16 @@ Nachkommastellen werden abgelehnt statt gerundet.
 Antwort `201`:
 
 ```json
-{"id": 12, "number": "RE-2026-0012", "status": "paid", "kind": "invoice",
+{"id": 12, "number": "RE-2026-0012", "status": "paid", "kind": "invoice", "doc_type": "",
  "issue_date": "2026-12-01", "due_date": "2026-12-15", "paid_at": "2026-12-01",
  "customer_id": 3, "net_cents": 4990, "tax_cents": 948, "gross_cents": 5938,
  "paid_cents": 5938, "open_cents": 0, "skonto_cents": 0, "written_off_cents": 0,
  "external_ref": "order-4711", "pdf_url": "/api/v1/invoices/12/pdf"}
 ```
 
-`paid_cents` ist die Summe aller Zahlungen, `open_cents` der noch offene Betrag. `paid_at` ist der Tag, an dem die
+`kind` ist `invoice` oder `cancellation` (Storno), `doc_type` die Belegart: leer = Rechnung, `deposit` =
+[Abschlagsrechnung, `final` = Schlussrechnung](abschlagsrechnungen.md) (nur lesend; über die API angelegte Rechnungen
+sind normale Rechnungen). `paid_cents` ist die Summe aller Zahlungen, `open_cents` der noch offene Betrag. `paid_at` ist der Tag, an dem die
 Rechnung vollständig bezahlt war; bei Teilzahlung bleibt `status` `open`. Eine Rechnung ist auch dann erledigt
 (`status` `paid`, `open_cents` 0), wenn der Rest als Skonto abgezogen (`skonto_cents`) oder als
 [Forderungsausfall](forderungsausfall.md) ausgebucht wurde (`written_off_cents`, `paid_at` = Tag der Ausbuchung).

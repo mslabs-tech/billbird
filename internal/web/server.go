@@ -13,6 +13,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -181,6 +182,7 @@ func (s *Server) routes() http.Handler {
 	page("POST /quotes/{id}/issue", s.quoteIssue)
 	page("POST /quotes/{id}/status", s.quoteStatus)
 	page("POST /quotes/{id}/invoice", s.quoteInvoice)
+	page("POST /quotes/{id}/deposit", s.quoteDeposit)
 	page("GET /quotes/{id}/pdf", s.quotePDF)
 	page("POST /quotes/{id}/send", s.quoteSend)
 	page("POST /quotes/{id}/copy", s.quoteCopy)
@@ -561,7 +563,21 @@ func (s *Server) parseTemplates() error {
 			}
 			return t.In(store.Loc).Format("02.01.2006 15:04")
 		},
-		"statusLabel":   statusLabel,
+		"statusLabel":  statusLabel,
+		"docTypeLabel": store.DocTypeLabel,
+		"hasID":        func(ids []int64, id int64) bool { return slices.Contains(ids, id) },
+		// Abschlags-/Schlussrechnungen: Schlussrechnung, die einen Abschlag abzieht; Abschläge eines Angebots
+		"finalOf": func(id int64) struct {
+			ID     int64
+			Number string
+		} {
+			fid, num := s.st.FinalOf(id)
+			return struct {
+				ID     int64
+				Number string
+			}{fid, num}
+		},
+		"quoteDeposits": func(id int64) []store.Invoice { l, _ := s.st.QuoteDeposits(id); return l },
 		"docKind":       docKindLabel,
 		"paymentSource": store.PaymentSourceLabel,
 		"dunningLevel":  store.DunningLevelName,

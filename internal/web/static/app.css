@@ -540,3 +540,8 @@ details.row-edit { text-align: left; }
 details.row-edit[open] { min-width: min(36rem, 80vw); }
 details.row-edit > summary { list-style: none; display: inline-block; }
 details.row-edit > summary::-webkit-details-marker { display: none; }
+
+/* Abschlags- und Schlussrechnung */
+fieldset.deposits { border: 1px solid var(--border, #d0d5dd); border-radius: 6px; padding: .6rem .9rem; margin: 1rem 0; display: grid; gap: .35rem; }
+fieldset.deposits[hidden] { display: none; }
+.deposit-form input[name="percent"] { width: 5rem; }

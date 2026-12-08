@@ -25,7 +25,7 @@
 <tbody>
 {{range .Data.List}}
 <tr class="click" data-href="/invoices/{{.ID}}">
-  <td><a href="/invoices/{{.ID}}">{{if .Number}}{{.Number}}{{else}}<em>Entwurf #{{.ID}}</em>{{end}}</a>{{if eq .Kind "cancellation"}} <span class="tag">Storno</span>{{end}}{{if eq .Source "bank"}} <span class="tag">Bank</span>{{end}}{{if eq .Source "api"}} <span class="tag">API</span>{{end}}</td>
+  <td><a href="/invoices/{{.ID}}">{{if .Number}}{{.Number}}{{else}}<em>Entwurf #{{.ID}}</em>{{end}}</a>{{if eq .Kind "cancellation"}} <span class="tag">Storno</span>{{end}}{{if eq .DocType "deposit"}} <span class="tag">Abschlag</span>{{end}}{{if eq .DocType "final"}} <span class="tag">Schluss</span>{{end}}{{if eq .Source "bank"}} <span class="tag">Bank</span>{{end}}{{if eq .Source "api"}} <span class="tag">API</span>{{end}}</td>
   <td>{{date .IssueDate}}</td>
   <td>{{.CustName}}</td>
   <td class="num {{if neg .GrossCents}}negative{{end}}">{{eur .GrossCents}}</td>

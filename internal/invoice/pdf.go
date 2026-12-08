@@ -29,7 +29,7 @@ func Title(inv *store.Invoice) string {
 	case "quote":
 		return "Angebot"
 	}
-	return "Rechnung"
+	return store.DocTypeLabel(inv.DocType)
 }
 
 // Render erzeugt beim Festschreiben PDF und XML. Das PDF ist ein PDF/A-3b mit dem XML als eingebetteter
@@ -100,6 +100,14 @@ func renderPDF(inv *store.Invoice, s store.Settings, draft bool, sink func(strin
 		}
 		if inv.DueDate != "" {
 			info = append(info, kv{"Gültig bis", germanDate(inv.DueDate)})
+		}
+	case inv.IsDeposit():
+		// Anzahlung vor der Leistung: kein Leistungsdatum unterstellen, geplanter Zeitraum nur als Hinweis
+		switch {
+		case inv.ServiceTo != "" && inv.ServiceTo != inv.ServiceFrom:
+			info = append(info, kv{"Leistung voraussichtl.", germanDate(inv.ServiceFrom) + " – " + germanDate(inv.ServiceTo)})
+		case inv.ServiceFrom != "":
+			info = append(info, kv{"Leistung voraussichtl.", germanDate(inv.ServiceFrom)})
 		}
 	case inv.ServiceTo != "" && inv.ServiceTo != inv.ServiceFrom:
 		info = append(info, kv{"Leistungszeitraum", germanDate(inv.ServiceFrom) + " – " + germanDate(inv.ServiceTo)})
@@ -267,6 +275,15 @@ func renderPDF(inv *store.Invoice, s store.Settings, draft bool, sink func(strin
 	}
 	p.SetY(sumBottom + 4)
 
+	if len(inv.Deposits) > 0 {
+		depositTable(l, inv)
+	}
+	if inv.IsDeposit() {
+		p.SetFont("Sans", "", 9)
+		p.MultiCell(width, 4.5, tr("Abschlagsrechnung über eine Anzahlung vor bzw. während der Leistung. Der Betrag wird in der Schlussrechnung abgezogen."), "", "L", false)
+		p.Ln(2)
+	}
+
 	p.SetFont("Sans", "", 9)
 	if inv.SmallBusiness {
 		p.MultiCell(width, 4.5, tr("Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."), "", "L", false)
@@ -348,4 +365,57 @@ func SkontoText(inv *store.Invoice) string {
 	}
 	return fmt.Sprintf("Bei Zahlung bis zum %s können Sie %s Skonto (%s) abziehen und %s überweisen.",
 		germanDate(inv.SkontoDate()), money.Rate(inv.SkontoBP), money.EUR(inv.SkontoCents()), money.EUR(inv.SkontoPayCents()))
+}
+
+// depositTable ist die Aufstellung der Schlussrechnung (§ 14 Abs. 5 Satz 2 UStG): gesamte Leistung, die abgezogenen
+// Abschläge mit ihrer Umsatzsteuer und der verbleibende Betrag dieser Rechnung. Die Gesamtleistung ist die Summe aus
+// Rest und Abschlägen (siehe Invoice.OverallTotals), so geht die Aufstellung centgenau auf.
+func depositTable(l *letter, inv *store.Invoice) {
+	p, tr := l.p, l.tr
+	_, pageH := p.GetPageSize()
+	if p.GetY()+float64(len(inv.Deposits)+4)*5.5 > pageH-38 {
+		p.AddPage()
+	}
+	p.SetFont("Sans", "B", 10)
+	p.CellFormat(width, 6, tr("Aufstellung der Abschläge"), "", 1, "L", false, 0, "")
+	cols := []float64{width - 81, 27, 27, 27}
+	heads := []string{"", "netto", "USt.", "brutto"}
+	if inv.SmallBusiness {
+		cols, heads = []float64{width - 30, 30}, []string{"", "Betrag"}
+	}
+	row := func(style, label string, net, tax, gross int64) {
+		p.SetFont("Sans", style, 9.5)
+		vals := []string{label, money.EUR(net), money.EUR(tax), money.EUR(gross)}
+		if inv.SmallBusiness {
+			vals = []string{label, money.EUR(gross)}
+		}
+		for i, w := range cols {
+			align := "R"
+			if i == 0 {
+				align = "L"
+			}
+			p.CellFormat(w, 5.5, tr(vals[i]), "", 0, align, false, 0, "")
+		}
+		p.Ln(-1)
+	}
+	p.SetFont("Sans", "B", 9)
+	p.SetFillColor(240, 242, 245)
+	for i, w := range cols {
+		align := "R"
+		if i == 0 {
+			align = "L"
+		}
+		p.CellFormat(w, 6, tr(heads[i]), "", 0, align, true, 0, "")
+	}
+	p.Ln(-1)
+	n, t, g := inv.OverallTotals()
+	row("", "Gesamte Leistung", n, t, g)
+	for _, d := range inv.Deposits {
+		row("", "abzgl. Abschlagsrechnung "+d.Number+" vom "+germanDate(d.IssueDate), -d.NetCents, -d.TaxCents, -d.GrossCents)
+	}
+	p.SetDrawColor(120, 120, 120)
+	p.Line(left, p.GetY()+0.5, left+width, p.GetY()+0.5)
+	p.Ln(1)
+	row("B", "Verbleibender Betrag dieser Rechnung", inv.NetCents, inv.TaxCents, inv.GrossCents)
+	p.Ln(3)
 }

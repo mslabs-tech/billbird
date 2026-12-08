@@ -337,7 +337,7 @@ func (s *Server) invoiceExport(w http.ResponseWriter, r *http.Request, rs *reqSt
 		if i.IsDraft() {
 			continue
 		}
-		kind := "Rechnung"
+		kind := store.DocTypeLabel(i.DocType)
 		if i.Kind == "cancellation" {
 			kind = "Storno"
 		}
@@ -357,6 +357,7 @@ type invoiceForm struct {
 	Terms     map[int64]store.Terms // geltende Zahlungsbedingungen je Kunde (für die Übernahme beim Kundenwechsel)
 	Templates []store.DocTemplate   // Textvorlagen für Rechnungen
 	Project   int64                 // ausgewähltes Projekt
+	Deposits  []store.DepositRef    // abziehbare Abschlagsrechnungen des Kunden (Schlussrechnung)
 }
 
 func (s *Server) renderInvoiceForm(w http.ResponseWriter, rs *reqState, inv *store.Invoice, tx *store.BankTx, errMsg string) error {
@@ -387,9 +388,15 @@ func (s *Server) renderInvoiceForm(w http.ResponseWriter, rs *reqState, inv *sto
 	if err != nil {
 		return err
 	}
+	var deps []store.DepositRef
+	if inv.CustomerID > 0 {
+		if deps, err = s.st.AvailableDeposits(inv.CustomerID, inv.ID); err != nil {
+			return err
+		}
+	}
 	return s.render(w, rs, "invoice_edit", Page{Title: title, Nav: "invoices", Error: errMsg, Data: invoiceForm{
 		Inv: inv, Customers: custs, Settings: settings, Tx: tx, Rows: len(inv.Items) + 1, Terms: terms, Templates: tpls,
-		Project: s.formProject(rs, "invoice", inv.ID),
+		Project: s.formProject(rs, "invoice", inv.ID), Deposits: deps,
 	}})
 }
 
@@ -466,6 +473,15 @@ func (s *Server) invoiceFromForm(r *http.Request, inv *store.Invoice) error {
 
 	items, errs := parseItems(r, settings)
 	inv.Items = items
+	// Belegart; Abzüge nur bei der Schlussrechnung (die Positionen dazu erzeugt der Store)
+	inv.DocType, inv.DepositIDs = r.FormValue("doc_type"), nil
+	if inv.DocType == "final" {
+		for _, v := range r.Form["deposit"] {
+			if id, err := strconv.ParseInt(v, 10, 64); err == nil && id > 0 {
+				inv.DepositIDs = append(inv.DepositIDs, id)
+			}
+		}
+	}
 	if inv.DiscountBP, err = parsePercent(r.FormValue("discount")); err != nil {
 		errs = append(errs, "Rabatt auf die Gesamtsumme: "+err.Error())
 	}
@@ -745,6 +761,9 @@ func (s *Server) invoiceCopy(w http.ResponseWriter, r *http.Request, rs *reqStat
 	cp.Subject, cp.Intro, cp.Closing, cp.Category = orig.Subject, orig.Intro, orig.Closing, orig.Category
 	cp.PricesGross = orig.PricesGross && !settings.SmallBusiness
 	cp.DiscountBP = orig.DiscountBP
+	if orig.IsDeposit() { // weiterer Abschlag; Abzüge einer Schlussrechnung werden nicht mitkopiert
+		cp.DocType, cp.QuoteID = "deposit", orig.QuoteID
+	}
 	if orig.Kind == "invoice" && orig.HasSkonto() {
 		cp.SkontoBP, cp.SkontoDays = orig.SkontoBP, orig.SkontoDays
 	}

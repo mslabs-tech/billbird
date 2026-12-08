@@ -52,7 +52,7 @@ Stand: 8. Dezember 2026
 | Prüfung der E-Rechnung gegen EN 16931 (Validierung, Prüfbericht) | 🟡 | mittel | M | eigene Regeln (z. B. Summenregeln) und Gegenlesen mit dem eigenen Parser; kein vollständiger Regelsatz-Prüfer |
 | Rabatte je Position und auf die Gesamtsumme (prozentual/absolut) | ✅ | mittel | – | in Prozent, je Steuersatz gerundet, auch bei Bruttopreisen; PDF mit Zwischensumme, E-Rechnung mit Nachlässen (EN 16931); fester Betrag als negative Position; auch in Angeboten, Vorlagen und API |
 | Positionen gruppieren (Zwischensummen) | ❌ | niedrig | M | |
-| Abschlagsrechnungen und Schlussrechnung | ❌ | niedrig–mittel | L | Verrechnung der Abschläge inkl. Steuer, eigener Rechnungstyp in E-Rechnung |
+| Abschlagsrechnungen und Schlussrechnung | ✅ | niedrig–mittel | L | Belegart je Rechnung, Abzug je Abschlag und Steuersatz, Aufstellung nach § 14 Abs. 5 UStG, E-Rechnung 326/380 ([Handbuch](abschlagsrechnungen.md)) |
 | Rechnungen ins EU-Ausland und in Drittländer (Reverse Charge § 13b, innergemeinschaftliche Leistung, steuerfreie Ausfuhr) | ❌ | hoch, sobald solche Kunden da sind | M | Pflichthinweise, Steuerkategorien im XML, USt-IdNr. des Kunden prüfen |
 | Rechnungen auf Englisch | ❌ | mittel | M | Texte der Vorlage übersetzen, Sprache je Kunde |
 | Lieferschein aus Rechnung erzeugen | ❌ | niedrig | S | |
@@ -72,7 +72,7 @@ Stand: 8. Dezember 2026
 | Angebot in Rechnung umwandeln | ✅ | mittel | – | als Rechnungsentwurf, gegenseitige Verweise |
 | Angebotsübersicht mit Status (offen/angenommen/abgelehnt) und CSV-Export | ✅ | niedrig | – | Reiter je Status, CSV mit Schutz vor Formel-Injection |
 | Angebote in Auswertungen (Angebotsvolumen, Annahmequote) | ❌ | niedrig | S | |
-| Abschlagsrechnungen aus einem Angebot | ❌ | niedrig | M | Anzahlung und Schlussrechnung mit Abzug der Abschläge |
+| Abschlagsrechnungen aus einem Angebot | ✅ | niedrig | M | Abschlag in % des Angebots, Schlussrechnung aus dem Angebot zieht alle Abschläge ab |
 | Angebot online annehmen bzw. elektronisch unterschreiben lassen | ➖ | niedrig | L | bräuchte eine öffentlich erreichbare Seite; widerspricht der abgeschotteten Installation |
 
 ## 3. Dokumentgestaltung

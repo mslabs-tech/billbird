@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ type Item struct {
 	RateBP      int64
 	DiscountBP  int64 // Positionsrabatt in Basispunkten (10 % = 1000)
 	NetCents    int64
+	DepositID   int64 // Schlussrechnung: Abzug dieser Abschlagsrechnung (Position wird automatisch erzeugt)
 }
 
 type Invoice struct {
@@ -69,6 +71,11 @@ type Invoice struct {
 	RecurringPeriod string
 
 	Category string // eigene Kategorie (Position Umsatzerlöse), auch nach Festschreiben änderbar
+
+	DocType    string  // "" = Rechnung, deposit = Abschlagsrechnung, final = Schlussrechnung (deposits.go)
+	QuoteID    int64   // Abschlagsrechnung: Angebot, auf das sie sich bezieht
+	DepositIDs []int64 // Schlussrechnung: abgezogene Abschlagsrechnungen (beim Speichern → Abzugspositionen)
+	Deposits   []DepositRef
 
 	Items []Item
 }
@@ -211,6 +218,9 @@ func (i *Invoice) Validate() error {
 	if d := i.SkontoDate(); d != "" && i.DueDate != "" && d > i.DueDate {
 		return invalidf("die Skontofrist (%s) endet nach der Fälligkeit (%s)", germanDate(d), germanDate(i.DueDate))
 	}
+	if i.DocType == "final" && sum < 0 {
+		return invalidf("die abgezogenen Abschläge sind höher als der Betrag der Schlussrechnung – bitte Positionen oder Abschläge prüfen")
+	}
 	if i.Kind != "cancellation" && sum < 0 {
 		return invalidf("der Rechnungsbetrag darf nicht negativ sein – für Korrekturen bitte stornieren")
 	}
@@ -272,7 +282,7 @@ const invoiceCols = `i.id, COALESCE(i.number,''), i.kind, i.status, COALESCE(i.c
 	COALESCE(i.sent_at,''), COALESCE(i.recurring_id,0), COALESCE(i.recurring_period,''), i.category, i.eur_year, i.prices_gross, i.discount_bp, i.skonto_bp, i.skonto_days, i.tax_exempt_code, i.tax_exempt_note,
 	COALESCE((SELECT d.amount_cents FROM invoice_deductions d WHERE d.invoice_id = i.id AND d.kind = 'skonto'), 0),
 	COALESCE((SELECT d.amount_cents FROM invoice_deductions d WHERE d.invoice_id = i.id AND d.kind = 'bad_debt'), 0),
-	` + paidSQL + `, ` + cancelsPaidSQL + `, i.cust_fields`
+	` + paidSQL + `, ` + cancelsPaidSQL + `, i.cust_fields, i.doc_type, COALESCE(i.quote_id, 0)`
 
 const invoiceFrom = ` FROM invoices i LEFT JOIN invoices c ON c.id = i.cancels_id `
 
@@ -285,7 +295,7 @@ func scanInvoice(r scanner) (*Invoice, error) {
 		&i.CancelsID, &i.CancelsNumber, &i.CancelsDate, &i.CancelledByID,
 		&i.Source, &i.ExternalRef, &i.PaidAt, &i.SellerSnapshot, &i.CreatedAt, &i.FinalizedAt,
 		&i.SentAt, &i.RecurringID, &i.RecurringPeriod, &i.Category, &i.EURYear, &i.PricesGross, &i.DiscountBP, &i.SkontoBP, &i.SkontoDays, &i.TaxExemptCode, &i.TaxExemptNote, &i.SkontoTakenCents, &i.WrittenOffCents,
-		&i.PaidCents, &i.CancelsPaidCents, &i.CustFields)
+		&i.PaidCents, &i.CancelsPaidCents, &i.CustFields, &i.DocType, &i.QuoteID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -302,7 +312,7 @@ func getInvoice(q querier, id int64) (*Invoice, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.Query(`SELECT id, pos, description, quantity_milli, unit, unit_price_cents, tax_rate_bp, discount_bp, net_cents
+	rows, err := q.Query(`SELECT id, pos, description, quantity_milli, unit, unit_price_cents, tax_rate_bp, discount_bp, net_cents, COALESCE(deposit_id, 0)
 		FROM invoice_items WHERE invoice_id = ? ORDER BY pos`, id)
 	if err != nil {
 		return nil, err
@@ -310,12 +320,24 @@ func getInvoice(q querier, id int64) (*Invoice, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var it Item
-		if err := rows.Scan(&it.ID, &it.Pos, &it.Description, &it.QtyMilli, &it.Unit, &it.PriceCents, &it.RateBP, &it.DiscountBP, &it.NetCents); err != nil {
+		if err := rows.Scan(&it.ID, &it.Pos, &it.Description, &it.QtyMilli, &it.Unit, &it.PriceCents, &it.RateBP, &it.DiscountBP, &it.NetCents, &it.DepositID); err != nil {
 			return nil, err
 		}
 		inv.Items = append(inv.Items, it)
+		if it.DepositID != 0 && !slices.Contains(inv.DepositIDs, it.DepositID) {
+			inv.DepositIDs = append(inv.DepositIDs, it.DepositID)
+		}
 	}
-	return inv, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	if inv.DocType == "final" && len(inv.DepositIDs) > 0 {
+		if inv.Deposits, err = depositRefs(q, inv.DepositIDs); err != nil {
+			return nil, err
+		}
+	}
+	return inv, nil
 }
 
 func (s *Store) Invoice(id int64) (*Invoice, error) { return getInvoice(s.db, id) }
@@ -437,8 +459,8 @@ func (s *Store) Stats() (Stats, error) {
 
 func insertItems(tx *sql.Tx, inv *Invoice) error {
 	for _, it := range inv.Items {
-		if _, err := tx.Exec(`INSERT INTO invoice_items(invoice_id, pos, description, quantity_milli, unit, unit_price_cents, tax_rate_bp, discount_bp, net_cents)
-			VALUES(?,?,?,?,?,?,?,?,?)`, inv.ID, it.Pos, it.Description, it.QtyMilli, it.Unit, it.PriceCents, it.RateBP, it.DiscountBP, it.NetCents); err != nil {
+		if _, err := tx.Exec(`INSERT INTO invoice_items(invoice_id, pos, description, quantity_milli, unit, unit_price_cents, tax_rate_bp, discount_bp, net_cents, deposit_id)
+			VALUES(?,?,?,?,?,?,?,?,?,?)`, inv.ID, it.Pos, it.Description, it.QtyMilli, it.Unit, it.PriceCents, it.RateBP, it.DiscountBP, it.NetCents, nullID(it.DepositID)); err != nil {
 			return err
 		}
 	}
@@ -446,6 +468,9 @@ func insertItems(tx *sql.Tx, inv *Invoice) error {
 }
 
 func insertInvoice(tx *sql.Tx, inv *Invoice) error {
+	if err := applyDeposits(tx, inv); err != nil {
+		return err
+	}
 	if err := inv.Validate(); err != nil {
 		return err
 	}
@@ -465,13 +490,13 @@ func insertInvoice(tx *sql.Tx, inv *Invoice) error {
 	res, err := tx.Exec(`INSERT INTO invoices(kind, status, customer_id, cust_number, cust_name, cust_contact, cust_street, cust_zip, cust_city,
 		cust_country, cust_email, cust_vat_id, cust_buyer_ref, issue_date, service_from, service_to, due_date, subject, intro, closing,
 		small_business, net_cents, tax_cents, gross_cents, currency, cancels_id, source, external_ref, paid_at, created_at,
-		recurring_id, recurring_period, category, prices_gross, discount_bp, skonto_bp, skonto_days, tax_exempt_code, tax_exempt_note, cust_fields)
-		VALUES(?, 'draft', ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		recurring_id, recurring_period, category, prices_gross, discount_bp, skonto_bp, skonto_days, tax_exempt_code, tax_exempt_note, cust_fields, doc_type, quote_id)
+		VALUES(?, 'draft', ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		inv.Kind, nullID(inv.CustomerID), inv.CustNumber, inv.CustName, inv.CustContact, inv.CustStreet, inv.CustZip, inv.CustCity,
 		inv.CustCountry, inv.CustEmail, inv.CustVatID, inv.CustBuyerRef, inv.IssueDate, inv.ServiceFrom, inv.ServiceTo, inv.DueDate,
 		inv.Subject, inv.Intro, inv.Closing, inv.SmallBusiness, inv.NetCents, inv.TaxCents, inv.GrossCents, inv.Currency,
 		nullID(inv.CancelsID), inv.Source, nullStr(inv.ExternalRef), nullStr(inv.PaidAt), nowTS(),
-		nullID(inv.RecurringID), nullStr(inv.RecurringPeriod), inv.Category, inv.PricesGross, inv.DiscountBP, inv.SkontoBP, inv.SkontoDays, inv.TaxExemptCode, inv.TaxExemptNote, inv.CustFields)
+		nullID(inv.RecurringID), nullStr(inv.RecurringPeriod), inv.Category, inv.PricesGross, inv.DiscountBP, inv.SkontoBP, inv.SkontoDays, inv.TaxExemptCode, inv.TaxExemptNote, inv.CustFields, inv.DocType, nullID(inv.QuoteID))
 	if err != nil {
 		return err
 	}
@@ -497,6 +522,9 @@ func (s *Store) UpdateDraft(inv *Invoice) error {
 		if fin.Valid {
 			return ErrNotDraft
 		}
+		if err := applyDeposits(tx, inv); err != nil {
+			return err
+		}
 		if err := inv.Validate(); err != nil {
 			return err
 		}
@@ -506,10 +534,10 @@ func (s *Store) UpdateDraft(inv *Invoice) error {
 		}
 		if _, err := tx.Exec(`UPDATE invoices SET category=?, customer_id=?, cust_number=?, cust_name=?, cust_contact=?, cust_street=?, cust_zip=?, cust_city=?,
 			cust_country=?, cust_email=?, cust_vat_id=?, cust_buyer_ref=?, cust_fields=?, issue_date=?, service_from=?, service_to=?, due_date=?, subject=?,
-			intro=?, closing=?, small_business=?, prices_gross=?, discount_bp=?, skonto_bp=?, skonto_days=?, tax_exempt_code=?, tax_exempt_note=?, net_cents=?, tax_cents=?, gross_cents=? WHERE id=?`,
+			intro=?, closing=?, small_business=?, prices_gross=?, discount_bp=?, skonto_bp=?, skonto_days=?, tax_exempt_code=?, tax_exempt_note=?, net_cents=?, tax_cents=?, gross_cents=?, doc_type=? WHERE id=?`,
 			inv.Category, nullID(inv.CustomerID), inv.CustNumber, inv.CustName, inv.CustContact, inv.CustStreet, inv.CustZip, inv.CustCity,
 			inv.CustCountry, inv.CustEmail, inv.CustVatID, inv.CustBuyerRef, inv.CustFields, inv.IssueDate, inv.ServiceFrom, inv.ServiceTo, inv.DueDate,
-			inv.Subject, inv.Intro, inv.Closing, inv.SmallBusiness, inv.PricesGross, inv.DiscountBP, inv.SkontoBP, inv.SkontoDays, inv.TaxExemptCode, inv.TaxExemptNote, inv.NetCents, inv.TaxCents, inv.GrossCents, inv.ID); err != nil {
+			inv.Subject, inv.Intro, inv.Closing, inv.SmallBusiness, inv.PricesGross, inv.DiscountBP, inv.SkontoBP, inv.SkontoDays, inv.TaxExemptCode, inv.TaxExemptNote, inv.NetCents, inv.TaxCents, inv.GrossCents, inv.DocType, inv.ID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec("DELETE FROM invoice_items WHERE invoice_id = ?", inv.ID); err != nil {
@@ -605,8 +633,12 @@ func finalizeTx(tx *sql.Tx, inv *Invoice, render Renderer, out **Invoice) error 
 	if err != nil {
 		return errors.New("ungültiges Rechnungsdatum")
 	}
-	if inv.ServiceFrom == "" {
+	// Abschlagsrechnung: Die Leistung ist noch nicht erbracht, ein Leistungsdatum wird nicht unterstellt.
+	if inv.ServiceFrom == "" && inv.DocType != "deposit" {
 		inv.ServiceFrom = inv.IssueDate
+	}
+	if err := checkDepositsAtFinalize(tx, inv); err != nil {
+		return err
 	}
 	if inv.DueDate == "" && inv.Kind == "invoice" {
 		var cust *Customer
@@ -704,6 +736,9 @@ func (s *Store) Cancel(id int64, render Renderer) (*Invoice, error) {
 		if orig.WrittenOffCents != 0 {
 			return invalidf("die Rechnung ist als Forderungsausfall ausgebucht – bitte zuerst die Ausbuchung zurücknehmen")
 		}
+		if fin := finalUsing(tx, orig.ID, 0); fin != "" {
+			return invalidf("die Abschlagsrechnung ist in der Schlussrechnung %s abgezogen – bitte zuerst die Schlussrechnung stornieren", fin)
+		}
 		st := *orig
 		st.ID, st.Number, st.Kind, st.CancelsID = 0, "", "cancellation", orig.ID
 		st.CancelsNumber, st.CancelsDate = orig.Number, orig.IssueDate
@@ -713,9 +748,12 @@ func (s *Store) Cancel(id int64, render Renderer) (*Invoice, error) {
 		st.Subject = "Stornorechnung zu Rechnung " + orig.Number
 		st.Intro = "Hiermit stornieren wir die Rechnung " + orig.Number + " vom " + germanDate(orig.IssueDate) + " vollständig."
 		st.Closing = ""
+		// Das Storno ist eine eigene Belegart; die Abzugspositionen einer Schlussrechnung werden mit umgekehrt,
+		// verweisen aber nicht mehr auf die Abschläge (die damit wieder frei sind).
+		st.DocType, st.QuoteID, st.DepositIDs, st.Deposits = "", 0, nil, nil
 		st.Items = make([]Item, len(orig.Items))
 		for k, it := range orig.Items {
-			it.ID = 0
+			it.ID, it.DepositID = 0, 0
 			it.QtyMilli = -it.QtyMilli
 			st.Items[k] = it
 		}
