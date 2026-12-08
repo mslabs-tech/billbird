@@ -7,3 +7,10 @@
 .env
 .idea/
 /files/
+.env.*
+*.pem
+*.key
+*.sqlite
+*.sqlite3
+*.gz
+!.env.example

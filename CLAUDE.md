@@ -41,7 +41,7 @@ Es geht um Geld und Steuern – Fehler sind nicht erlaubt. Für jede Änderung g
 ## Allgemein nutzbar, nicht maßgeschneidert
 
 Billbird entsteht im Alltag eines konkreten Unternehmens (eigene Bank, eigene Website mit Stripe-Zahlungen), soll aber
-für **jede** kleine Firma funktionieren und ggf. Open Source werden. Deshalb:
+für **jede** kleine Firma funktionieren. **Das Repo ist öffentlich.** Deshalb:
 
 - **Keine persönlichen oder firmenspezifischen Angaben im Repo**: keine eigenen Namen, Firmen, Projekte, Domains, Konten,
   Hoster oder Zugangsdaten – weder in Code, Standardwerten, Platzhaltern, Doku noch in Commits. Testdaten sind erfunden.
@@ -51,6 +51,22 @@ für **jede** kleine Firma funktionieren und ggf. Open Source werden. Deshalb:
   für jedes andere Programm. Kein Sonderfall für ein bestimmtes eigenes Projekt.
 - Konkrete Banken oder Dienste dürfen als **unterstützte bzw. getestete Formate** genannt werden (z. B. „getestet mit
   einem echten FYRST-CSV-Export“), aber nicht als Voreinstellung oder einzig vorgesehener Weg.
+
+## Öffentliches Repo: keine Leaks
+
+Jeder Commit gilt als veröffentlicht – Code, Doku, Testdaten, Commit-Messages und die gesamte Git-Historie. Was einmal
+gepusht ist, lässt sich nicht zuverlässig zurückholen (Forks, Caches); ein geleaktes Geheimnis muss sofort ersetzt werden.
+
+- **Vor jedem Commit den Diff prüfen** auf Geheimnisse und persönliche Daten: Tokens, API-Schlüssel, Passwörter,
+  private Schlüssel/Zertifikate, Webhook-Secrets, echte E-Mail-Adressen, IBANs, Steuer- oder USt-IdNr., Kunden- und
+  Lieferantennamen, Adressen, lokale Pfade mit Benutzernamen.
+- **Keine echten Exporte als Testdaten** (Bank-CSV/CAMT, Stripe, Belege, Datenbanken, Backups). Nur erfundene Daten;
+  Formate echter Exporte nachbauen statt Dateien einzuchecken.
+- **Beispielwerte erkennbar erfunden**: `example.com`/`example.org`, Muster-IBANs aus der Doku der Banken bzw.
+  Prüfziffer-gültige Fantasie-IBANs, Platzhalter wie `sk_test_…` ohne echten Inhalt.
+- Lokale Dateien mit Daten oder Geheimnissen (`.env*`, Datenbanken, Backups, Schlüssel `*.pem`/`*.key`) sind in
+  `.gitignore` ausgeschlossen; neue Arten solcher Dateien dort ergänzen, bevor sie entstehen.
+- Fehlermeldungen, Logs und Doku dürfen keine Geheimnisse enthalten oder zeigen, wie man an sie herankommt.
 
 ## Regeln, die nicht verletzt werden dürfen
 
