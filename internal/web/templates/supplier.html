@@ -13,6 +13,7 @@
   <label>Telefon<input name="phone" value="{{$x.Phone}}"></label>
   <label>USt-IdNr.<input name="vat_id" value="{{$x.VatID}}"></label>
   <label class="span2">IBAN<input name="iban" value="{{$x.IBAN}}"><small>wird aus E-Rechnungen und Bankbuchungen ergänzt, solange leer</small></label>
+  {{template "customFieldInputs" .Data.Fields}}
   <label class="span4">Notizen<textarea name="notes" rows="3">{{$x.Notes}}</textarea></label>
   {{if $x.ID}}<label class="inline span4"><input type="checkbox" name="archived" value="1" {{if $x.Archived}}checked{{end}}> archiviert (nicht mehr in Vorschlägen)</label>{{end}}
   <div class="actions span4">

@@ -31,6 +31,7 @@ type Invoice struct {
 
 	CustNumber, CustName, CustContact, CustStreet, CustZip, CustCity string
 	CustCountry, CustEmail, CustVatID, CustBuyerRef                  string
+	CustFields                                                       string // eigene Kundenfelder für das Dokument (JSON, siehe DocFields)
 
 	IssueDate, ServiceFrom, ServiceTo, DueDate string
 	Subject, Intro, Closing                    string
@@ -258,6 +259,7 @@ func (i *Invoice) ApplyCustomer(c *Customer) {
 	i.CustNumber, i.CustName, i.CustContact = c.Number, c.Name, c.Contact
 	i.CustStreet, i.CustZip, i.CustCity, i.CustCountry = c.Street, c.Zip, c.City, c.Country
 	i.CustEmail, i.CustVatID, i.CustBuyerRef = c.Email, c.VatID, c.BuyerRef
+	i.CustFields = c.DocFields
 }
 
 const invoiceCols = `i.id, COALESCE(i.number,''), i.kind, i.status, COALESCE(i.customer_id,0),
@@ -270,7 +272,7 @@ const invoiceCols = `i.id, COALESCE(i.number,''), i.kind, i.status, COALESCE(i.c
 	COALESCE(i.sent_at,''), COALESCE(i.recurring_id,0), COALESCE(i.recurring_period,''), i.category, i.eur_year, i.prices_gross, i.discount_bp, i.skonto_bp, i.skonto_days, i.tax_exempt_code, i.tax_exempt_note,
 	COALESCE((SELECT d.amount_cents FROM invoice_deductions d WHERE d.invoice_id = i.id AND d.kind = 'skonto'), 0),
 	COALESCE((SELECT d.amount_cents FROM invoice_deductions d WHERE d.invoice_id = i.id AND d.kind = 'bad_debt'), 0),
-	` + paidSQL + `, ` + cancelsPaidSQL
+	` + paidSQL + `, ` + cancelsPaidSQL + `, i.cust_fields`
 
 const invoiceFrom = ` FROM invoices i LEFT JOIN invoices c ON c.id = i.cancels_id `
 
@@ -283,7 +285,7 @@ func scanInvoice(r scanner) (*Invoice, error) {
 		&i.CancelsID, &i.CancelsNumber, &i.CancelsDate, &i.CancelledByID,
 		&i.Source, &i.ExternalRef, &i.PaidAt, &i.SellerSnapshot, &i.CreatedAt, &i.FinalizedAt,
 		&i.SentAt, &i.RecurringID, &i.RecurringPeriod, &i.Category, &i.EURYear, &i.PricesGross, &i.DiscountBP, &i.SkontoBP, &i.SkontoDays, &i.TaxExemptCode, &i.TaxExemptNote, &i.SkontoTakenCents, &i.WrittenOffCents,
-		&i.PaidCents, &i.CancelsPaidCents)
+		&i.PaidCents, &i.CancelsPaidCents, &i.CustFields)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -458,13 +460,13 @@ func insertInvoice(tx *sql.Tx, inv *Invoice) error {
 	res, err := tx.Exec(`INSERT INTO invoices(kind, status, customer_id, cust_number, cust_name, cust_contact, cust_street, cust_zip, cust_city,
 		cust_country, cust_email, cust_vat_id, cust_buyer_ref, issue_date, service_from, service_to, due_date, subject, intro, closing,
 		small_business, net_cents, tax_cents, gross_cents, currency, cancels_id, source, external_ref, paid_at, created_at,
-		recurring_id, recurring_period, category, prices_gross, discount_bp, skonto_bp, skonto_days, tax_exempt_code, tax_exempt_note)
-		VALUES(?, 'draft', ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		recurring_id, recurring_period, category, prices_gross, discount_bp, skonto_bp, skonto_days, tax_exempt_code, tax_exempt_note, cust_fields)
+		VALUES(?, 'draft', ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		inv.Kind, nullID(inv.CustomerID), inv.CustNumber, inv.CustName, inv.CustContact, inv.CustStreet, inv.CustZip, inv.CustCity,
 		inv.CustCountry, inv.CustEmail, inv.CustVatID, inv.CustBuyerRef, inv.IssueDate, inv.ServiceFrom, inv.ServiceTo, inv.DueDate,
 		inv.Subject, inv.Intro, inv.Closing, inv.SmallBusiness, inv.NetCents, inv.TaxCents, inv.GrossCents, inv.Currency,
 		nullID(inv.CancelsID), inv.Source, nullStr(inv.ExternalRef), nullStr(inv.PaidAt), nowTS(),
-		nullID(inv.RecurringID), nullStr(inv.RecurringPeriod), inv.Category, inv.PricesGross, inv.DiscountBP, inv.SkontoBP, inv.SkontoDays, inv.TaxExemptCode, inv.TaxExemptNote)
+		nullID(inv.RecurringID), nullStr(inv.RecurringPeriod), inv.Category, inv.PricesGross, inv.DiscountBP, inv.SkontoBP, inv.SkontoDays, inv.TaxExemptCode, inv.TaxExemptNote, inv.CustFields)
 	if err != nil {
 		return err
 	}
@@ -498,10 +500,10 @@ func (s *Store) UpdateDraft(inv *Invoice) error {
 			return err
 		}
 		if _, err := tx.Exec(`UPDATE invoices SET category=?, customer_id=?, cust_number=?, cust_name=?, cust_contact=?, cust_street=?, cust_zip=?, cust_city=?,
-			cust_country=?, cust_email=?, cust_vat_id=?, cust_buyer_ref=?, issue_date=?, service_from=?, service_to=?, due_date=?, subject=?,
+			cust_country=?, cust_email=?, cust_vat_id=?, cust_buyer_ref=?, cust_fields=?, issue_date=?, service_from=?, service_to=?, due_date=?, subject=?,
 			intro=?, closing=?, small_business=?, prices_gross=?, discount_bp=?, skonto_bp=?, skonto_days=?, tax_exempt_code=?, tax_exempt_note=?, net_cents=?, tax_cents=?, gross_cents=? WHERE id=?`,
 			inv.Category, nullID(inv.CustomerID), inv.CustNumber, inv.CustName, inv.CustContact, inv.CustStreet, inv.CustZip, inv.CustCity,
-			inv.CustCountry, inv.CustEmail, inv.CustVatID, inv.CustBuyerRef, inv.IssueDate, inv.ServiceFrom, inv.ServiceTo, inv.DueDate,
+			inv.CustCountry, inv.CustEmail, inv.CustVatID, inv.CustBuyerRef, inv.CustFields, inv.IssueDate, inv.ServiceFrom, inv.ServiceTo, inv.DueDate,
 			inv.Subject, inv.Intro, inv.Closing, inv.SmallBusiness, inv.PricesGross, inv.DiscountBP, inv.SkontoBP, inv.SkontoDays, inv.TaxExemptCode, inv.TaxExemptNote, inv.NetCents, inv.TaxCents, inv.GrossCents, inv.ID); err != nil {
 			return err
 		}

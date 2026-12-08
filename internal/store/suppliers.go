@@ -205,6 +205,9 @@ func (s *Store) UpdateSupplier(x *Supplier) error {
 	})
 }
 
+// supplierValuesDelete entfernt die Werte eigener Felder eines Lieferanten.
+const supplierValuesDelete = `DELETE FROM custom_values WHERE entity_id = ? AND field_id IN (SELECT id FROM custom_fields WHERE entity = 'supplier')`
+
 // DeleteSupplier löscht einen Lieferanten ohne Belege; mit Belegen bitte archivieren.
 func (s *Store) DeleteSupplier(id int64) error {
 	return s.withTx(func(tx *sql.Tx) error {
@@ -222,7 +225,8 @@ func (s *Store) DeleteSupplier(id int64) error {
 		if n, _ := res.RowsAffected(); n == 0 {
 			return ErrNotFound
 		}
-		return nil
+		_, err = tx.Exec(supplierValuesDelete, id)
+		return err
 	})
 }
 
@@ -254,6 +258,11 @@ func (s *Store) MergeSupplier(from, into int64) error {
 				notes = CASE WHEN notes = '' THEN ? WHEN ? = '' THEN notes ELSE notes || char(10) || ? END
 				WHERE id = ?`, []any{src.Contact, src.Street, src.Zip, src.City, src.Email, src.Phone, src.VatID, src.IBAN,
 				src.Notes, src.Notes, src.Notes, into}},
+			// eigene Felder: Werte von from ergänzen, wo into keinen hat
+			{`INSERT OR IGNORE INTO custom_values(field_id, entity_id, value)
+				SELECT v.field_id, ?, v.value FROM custom_values v JOIN custom_fields f ON f.id = v.field_id AND f.entity = 'supplier'
+				WHERE v.entity_id = ?`, []any{into, from}},
+			{supplierValuesDelete, []any{from}},
 			{"DELETE FROM suppliers WHERE id = ?", []any{from}},
 			{"INSERT OR REPLACE INTO supplier_aliases(name, supplier_id) VALUES(?, ?)", []any{src.Name, into}},
 			// ein Alias mit dem Namen des Ziels selbst ist überflüssig

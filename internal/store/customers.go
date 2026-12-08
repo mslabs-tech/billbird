@@ -29,9 +29,12 @@ type Customer struct {
 	SkontoMode     string // "" = wie Einstellungen, "none" = kein Skonto, "own" = SkontoBP/SkontoDays
 	SkontoBP       int64
 	SkontoDays     int
+
+	// DocFields sind die eigenen Felder für Dokumente als JSON (siehe customfields.go)
+	DocFields string
 }
 
-const customerCols = "id, number, name, contact, street, zip, city, country, email, vat_id, buyer_ref, notes, COALESCE(external_ref,''), archived, payment_days, skonto_bp, skonto_days"
+const customerCols = "id, number, name, contact, street, zip, city, country, email, vat_id, buyer_ref, notes, COALESCE(external_ref,''), archived, payment_days, skonto_bp, skonto_days, " + docFieldsSQL
 
 type scanner interface{ Scan(...any) error }
 
@@ -39,7 +42,8 @@ func scanCustomer(r scanner) (*Customer, error) {
 	c := &Customer{}
 	var pd, sbp, sd sql.NullInt64
 	err := r.Scan(&c.ID, &c.Number, &c.Name, &c.Contact, &c.Street, &c.Zip, &c.City, &c.Country, &c.Email, &c.VatID, &c.BuyerRef, &c.Notes, &c.ExternalRef, &c.Archived,
-		&pd, &sbp, &sd)
+		&pd, &sbp, &sd, &c.DocFields)
+	c.DocFields = normFields(c.DocFields)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

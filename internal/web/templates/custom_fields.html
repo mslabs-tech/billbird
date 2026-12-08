@@ -1,0 +1,54 @@
+{{define "fieldTable"}}
+<table class="list">
+<thead><tr><th>Bezeichnung</th><th>Auf Rechnung/Angebot</th><th class="num">Reihenfolge</th><th class="num">Mit Wert</th><th></th></tr></thead>
+<tbody>
+{{$csrf := .B}}
+{{range .A}}
+<tr>
+  <td><strong>{{.Label}}</strong></td>
+  <td>{{if .OnDocuments}}ja{{else}}<span class="muted">nein</span>{{end}}</td>
+  <td class="num">{{.Position}}</td>
+  <td class="num">{{.Uses}}</td>
+  <td class="num">
+    <a class="btn small" href="/settings/felder?edit={{.ID}}">Bearbeiten</a>
+    <form method="post" action="/settings/felder/{{.ID}}/delete" class="inline-form"><input type="hidden" name="csrf" value="{{$csrf}}"><button class="small danger" data-confirm="Feld „{{.Label}}“ mit allen {{.Uses}} Werten löschen? Rechnungen und Angebote behalten die übernommenen Angaben.">Löschen</button></form>
+  </td>
+</tr>
+{{else}}
+<tr><td colspan="5" class="muted">Noch keine Felder.</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+
+{{define "content"}}
+{{$d := .Data}}{{$f := $d.Form}}
+<div class="row-head"><h1>Eigene Felder</h1><a class="btn" href="/settings">Zurück zu den Einstellungen</a></div>
+<p class="muted">Zusätzliche Angaben an Kunden und Lieferanten, z. B. Bestellnummer, Projekt-Kürzel, Ansprechpartner im Einkauf oder
+  Lieferantennummer beim Kunden. Die Felder erscheinen im Formular jedes Kontakts. Kundenfelder mit <em>Auf Rechnung/Angebot</em> stehen
+  im Infoblock rechts oben (höchstens {{$d.MaxDoc}} Felder, Werte bis {{$d.MaxDocValue}} Zeichen).</p>
+
+<form method="post" action="/settings/felder" class="card grid">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <h3 class="span4">{{if $f.ID}}„{{$f.Label}}“ bearbeiten{{else}}Neues Feld{{end}}</h3>
+  {{with $f.ID}}<input type="hidden" name="id" value="{{.}}">{{end}}
+  <label class="span2">Bezeichnung<input name="label" value="{{$f.Label}}" maxlength="{{$d.MaxLabel}}" required placeholder="z. B. Bestellnummer"><small>höchstens {{$d.MaxLabel}} Zeichen</small></label>
+  <label>Für<select name="entity" {{if $f.ID}}disabled{{end}}>
+    <option value="customer" {{if eq $f.Entity "customer"}}selected{{end}}>Kunden</option>
+    <option value="supplier" {{if eq $f.Entity "supplier"}}selected{{end}}>Lieferanten</option>
+  </select></label>
+  <label>Reihenfolge<input name="position" type="number" min="0" max="999" value="{{$f.Position}}"></label>
+  <label class="inline span4"><input type="checkbox" name="on_documents" value="1" {{if $f.OnDocuments}}checked{{end}}> Auf Rechnung, Angebot und Mahnung im Infoblock zeigen (nur Kundenfelder)</label>
+  <div class="actions span4">
+    <button class="primary">{{if $f.ID}}Speichern{{else}}{{template "icon" "plus"}}Anlegen{{end}}</button>
+    {{if $f.ID}}<a class="btn" href="/settings/felder">Abbrechen</a>{{end}}
+  </div>
+  <p class="span4 muted"><small>Rechnungen und Angebote übernehmen die Werte beim Speichern des Entwurfs wie die Anschrift; festgeschriebene
+    Dokumente behalten sie, auch wenn sich der Wert oder das Feld später ändert.</small></p>
+</form>
+
+<h2>Kunden</h2>
+{{template "fieldTable" dict2 $d.Customer $.CSRF}}
+<h2>Lieferanten</h2>
+{{template "fieldTable" dict2 $d.Supplier $.CSRF}}
+{{end}}

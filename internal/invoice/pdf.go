@@ -117,6 +117,9 @@ func renderPDF(inv *store.Invoice, s store.Settings, draft bool, sink func(strin
 	if inv.CustBuyerRef != "" {
 		info = append(info, kv{"Ihre Referenz", inv.CustBuyerRef})
 	}
+	for _, f := range inv.DocFields() {
+		info = append(info, kv{f.Label, f.Value})
+	}
 	l := newLetter(s, title, number, recipient(inv), info, draft, sink)
 	p, tr, gray, black := l.p, l.tr, l.gray, l.black
 	if inv.FinalizedAt != "" {

@@ -32,6 +32,9 @@ func renderDunning(d *store.Dunning, inv *store.Invoice, s store.Settings, sink 
 	if inv.CustNumber != "" {
 		info = append(info, kv{"Kundennummer", inv.CustNumber})
 	}
+	for _, f := range inv.DocFields() {
+		info = append(info, kv{f.Label, f.Value})
+	}
 	info = append(info, kv{"Zahlbar bis", germanDate(d.DueDate)})
 	l := newLetter(s, title, "zu "+inv.Number, recipient(inv), info, false, sink)
 	p, tr := l.p, l.tr

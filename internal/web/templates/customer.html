@@ -26,6 +26,7 @@
   <label>Skontofrist (Tage)<input name="skonto_days" type="number" min="0" max="365" value="{{if eq $c.SkontoMode "own"}}{{$c.SkontoDays}}{{end}}"></label>
   {{with .Data.T}}<p class="span4 muted"><small>Neue Rechnungen an diesen Kunden: zahlbar in {{.PaymentDays}} Tagen{{if .SkontoBP}}, {{rate .SkontoBP}} Skonto bei Zahlung in {{.SkontoDays}} Tagen{{else}}, ohne Skonto{{end}}.
     Bestehende Rechnungen behalten ihre Bedingungen.</small></p>{{end}}
+  {{template "customFieldInputs" .Data.Fields}}
   <label class="span4">Notizen<textarea name="notes" rows="3">{{$c.Notes}}</textarea></label>
   {{if $c.ID}}<label class="inline span4"><input type="checkbox" name="archived" value="1" {{if $c.Archived}}checked{{end}}> archiviert (nicht mehr in Auswahllisten)</label>{{end}}
   <div class="actions span4">

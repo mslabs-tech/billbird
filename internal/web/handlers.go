@@ -100,16 +100,20 @@ func (s *Server) customerForm(w http.ResponseWriter, r *http.Request, rs *reqSta
 	if c.ID > 0 {
 		title = c.Name
 	}
-	return s.renderCustomer(w, rs, title, c, invoices, "")
+	return s.renderCustomer(w, rs, title, c, invoices, nil, "")
 }
 
-func (s *Server) renderCustomer(w http.ResponseWriter, rs *reqState, title string, c *store.Customer, invoices []store.Invoice, errMsg string) error {
+func (s *Server) renderCustomer(w http.ResponseWriter, rs *reqState, title string, c *store.Customer, invoices []store.Invoice, posted map[int64]string, errMsg string) error {
 	settings, err := s.st.Settings()
 	if err != nil {
 		return err
 	}
+	fields, err := s.contactFields("customer", c.ID, posted)
+	if err != nil {
+		return err
+	}
 	return s.render(w, rs, "customer", Page{Title: title, Nav: "customers", Error: errMsg, Data: map[string]any{
-		"C": c, "Invoices": invoices, "S": settings, "T": store.TermsFor(c, settings)}})
+		"C": c, "Invoices": invoices, "S": settings, "T": store.TermsFor(c, settings), "Fields": fields}})
 }
 
 func termsMap(custs []store.Customer, settings store.Settings) map[int64]store.Terms {
@@ -165,8 +169,16 @@ func (s *Server) customerSave(w http.ResponseWriter, r *http.Request, rs *reqSta
 		}
 	}
 	customerFromForm(r, c)
+	values := fieldValuesFromForm(r)
 	if msg := customerTermsFromForm(r, c); msg != "" {
-		return s.renderCustomer(w, rs, "Kunde", c, nil, msg)
+		return s.renderCustomer(w, rs, "Kunde", c, nil, values, msg)
+	}
+	if err := s.st.CheckFieldValues("customer", values); err != nil {
+		var ve store.ValidationError
+		if errors.As(err, &ve) {
+			return s.renderCustomer(w, rs, "Kunde", c, nil, values, ve.Msg)
+		}
+		return err
 	}
 	var err error
 	if c.ID == 0 {
@@ -175,7 +187,10 @@ func (s *Server) customerSave(w http.ResponseWriter, r *http.Request, rs *reqSta
 		err = s.st.UpdateCustomer(c)
 	}
 	if err != nil {
-		return s.renderCustomer(w, rs, "Kunde", c, nil, err.Error())
+		return s.renderCustomer(w, rs, "Kunde", c, nil, values, err.Error())
+	}
+	if err := s.st.SaveFieldValues("customer", c.ID, values); err != nil {
+		return err
 	}
 	s.st.Audit(rs.user.Username, "kunde gespeichert", "customer", c.ID, c.Name)
 	if back := r.FormValue("back"); back == "invoice" {

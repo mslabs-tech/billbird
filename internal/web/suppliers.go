@@ -32,12 +32,16 @@ func (s *Server) supplierForm(w http.ResponseWriter, r *http.Request, rs *reqSta
 			return err
 		}
 	}
-	return s.renderSupplier(w, rs, x, "")
+	return s.renderSupplier(w, rs, x, nil, "")
 }
 
-func (s *Server) renderSupplier(w http.ResponseWriter, rs *reqState, x *store.Supplier, errMsg string) error {
+func (s *Server) renderSupplier(w http.ResponseWriter, rs *reqState, x *store.Supplier, posted map[int64]string, errMsg string) error {
 	title := "Neuer Lieferant"
-	data := map[string]any{"X": x}
+	fields, err := s.contactFields("supplier", x.ID, posted)
+	if err != nil {
+		return err
+	}
+	data := map[string]any{"X": x, "Fields": fields}
 	if x.ID > 0 {
 		title = x.Name
 		receipts, err := s.st.Receipts(store.ReceiptFilter{SupplierID: x.ID, Limit: 100})
@@ -91,6 +95,13 @@ func (s *Server) supplierSave(w http.ResponseWriter, r *http.Request, rs *reqSta
 		}
 	}
 	supplierFromForm(r, x)
+	values := fieldValuesFromForm(r)
+	if err := s.st.CheckFieldValues("supplier", values); err != nil {
+		if errors.As(err, new(store.ValidationError)) {
+			return s.renderSupplier(w, rs, x, values, err.Error())
+		}
+		return err
+	}
 	var err error
 	if x.ID == 0 {
 		err = s.st.CreateSupplier(x)
@@ -99,8 +110,11 @@ func (s *Server) supplierSave(w http.ResponseWriter, r *http.Request, rs *reqSta
 	}
 	if err != nil {
 		if errors.As(err, new(store.ValidationError)) {
-			return s.renderSupplier(w, rs, x, err.Error())
+			return s.renderSupplier(w, rs, x, values, err.Error())
 		}
+		return err
+	}
+	if err := s.st.SaveFieldValues("supplier", x.ID, values); err != nil {
 		return err
 	}
 	s.st.Audit(rs.user.Username, "lieferant gespeichert", "supplier", x.ID, x.Name)

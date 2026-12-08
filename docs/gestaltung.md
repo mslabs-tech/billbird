@@ -1,7 +1,7 @@
 # Gestaltung der Dokumente
 
 Rechnungen, Stornorechnungen, Angebote und Mahnungen haben dasselbe Briefformat nach DIN 5008 (Form B, passend für
-Fensterumschläge). Unter **Einstellungen → Gestaltung** lassen sich Inhaltsblöcke, Briefpapier und Schrift anpassen, dazu kommen [Textvorlagen](#textvorlagen); das Logo steht unter
+Fensterumschläge). Unter **Einstellungen → Gestaltung** lassen sich Inhaltsblöcke, Briefpapier und Schrift anpassen, dazu kommen [Textvorlagen](#textvorlagen) und [eigene Felder](#eigene-felder); das Logo steht unter
 [Einstellungen → Firma](installation.md#logo).
 
 Alle Änderungen wirken nur auf **künftige** Dokumente: Festgeschriebene Rechnungen, ausgestellte Angebote und erstellte
@@ -91,6 +91,30 @@ benannte Sätze aus Betreff, Einleitung und Schlusstext, z. B. „Wartungsvertra
   festgeschriebene Dokumente. Anlegen, Ändern und Löschen stehen im Änderungsprotokoll.
 - Briefpapier, Schrift und Inhaltsblöcke gelten für alle Dokumente gemeinsam, nicht je Vorlage. Mahnschreiben haben
   ihre Texte je Mahnstufe unter *Einstellungen → Mahnwesen*.
+
+## Eigene Felder
+
+Unter **Einstellungen → Gestaltung → Eigene Felder** (Adresse `/settings/felder`) legst du zusätzliche Angaben für
+**Kunden** oder **Lieferanten** an, z. B. Bestellnummer, Projekt-Kürzel, Kostenstelle oder deine Kundennummer beim
+Lieferanten. Jedes Feld erscheint im Formular aller Kontakte dieser Art.
+
+| Einstellung | Bedeutung |
+|---|---|
+| Bezeichnung | höchstens 20 Zeichen, je Kontaktart eindeutig (Groß-/Kleinschreibung egal) |
+| Für | Kunden oder Lieferanten; lässt sich nachträglich nicht ändern |
+| Reihenfolge | 0–999, kleinere Zahlen zuerst (im Formular und im Infoblock) |
+| Auf Rechnung/Angebot | nur Kundenfelder: Bezeichnung und Wert stehen im Infoblock rechts oben auf Rechnung, Angebot und Mahnung |
+
+- Werte: höchstens 200 Zeichen ohne Zeilenumbruch, bei Feldern auf Dokumenten höchstens 30 Zeichen (Platz im
+  Infoblock). Höchstens 3 Felder auf Dokumenten und 20 Felder je Kontaktart. Leere Werte erscheinen nicht.
+- Rechnungen und Angebote **übernehmen** die Werte beim Speichern des Entwurfs, wie die Anschrift des Kunden. Eine
+  festgeschriebene Rechnung bzw. ein ausgestelltes Angebot behält sie unveränderlich (GoBD), auch wenn sich der Wert
+  ändert oder das Feld gelöscht wird. Eine Rechnung aus einem Angebot übernimmt die aktuellen Werte des Kunden,
+  eine Stornorechnung die der stornierten Rechnung.
+- In der E-Rechnung (XML) stehen die Felder nicht; die Käuferreferenz (Leitweg-ID) bleibt ein eigenes Feld am Kunden.
+- **Löschen** entfernt das Feld mit allen Werten. Beim Zusammenführen von Lieferanten werden Werte ergänzt, wo das Ziel
+  keinen hat.
+- Nicht enthalten in CSV-Export/-Import der Kontakte und in der API.
 
 ## Fehlersuche
 

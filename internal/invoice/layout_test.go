@@ -59,3 +59,21 @@ func TestLayoutBlocks(t *testing.T) {
 		}
 	}
 }
+
+// Eigene Kundenfelder stehen im Infoblock von Rechnung und Mahnung.
+func TestDocFieldsInInfoBlock(t *testing.T) {
+	inv, s := sample()
+	inv.CustFields = `[{"l":"Projekt","v":"Relaunch"},{"l":"Bestellnr.","v":"PO-4711"}]`
+	txt := pdfText(t, inv, s)
+	mustContain(t, "Rechnung", txt, "Projekt\nRelaunch\n", "Bestellnr.\nPO-4711\n")
+	d := &store.Dunning{Level: 1, IssueDate: "2027-01-10", DueDate: "2027-01-17", OpenCents: inv.GrossCents, CreatedAt: "2027-01-10T09:00:00+01:00"}
+	var b strings.Builder
+	if _, err := renderDunning(d, inv, s, func(x string) { b.WriteString(x + "\n") }); err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, "Mahnung", b.String(), "Bestellnr.\nPO-4711\n")
+	inv.CustFields = ""
+	if strings.Contains(pdfText(t, inv, s), "PO-4711") {
+		t.Error("Felder ohne Schnappschuss")
+	}
+}

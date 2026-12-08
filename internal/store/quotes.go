@@ -64,7 +64,7 @@ const quoteCols = `q.id, COALESCE(q.number,''), q.status, COALESCE(q.customer_id
 	q.cust_number, q.cust_name, q.cust_contact, q.cust_street, q.cust_zip, q.cust_city, q.cust_country, q.cust_email, q.cust_vat_id, q.cust_buyer_ref,
 	q.issue_date, q.valid_until, q.service_from, q.service_to, q.subject, q.intro, q.closing,
 	q.small_business, q.prices_gross, q.discount_bp, q.net_cents, q.tax_cents, q.gross_cents, q.category, q.seller_snapshot,
-	COALESCE(q.invoice_id,0), COALESCE(i.number,''), q.created_at, COALESCE(q.issued_at,''), COALESCE(q.decided_at,''), COALESCE(q.sent_at,'')`
+	COALESCE(q.invoice_id,0), COALESCE(i.number,''), q.created_at, COALESCE(q.issued_at,''), COALESCE(q.decided_at,''), COALESCE(q.sent_at,''), q.cust_fields`
 
 const quoteFrom = ` FROM quotes q LEFT JOIN invoices i ON i.id = q.invoice_id `
 
@@ -75,7 +75,7 @@ func scanQuote(r scanner) (*Quote, error) {
 		&q.CustNumber, &q.CustName, &q.CustContact, &q.CustStreet, &q.CustZip, &q.CustCity, &q.CustCountry, &q.CustEmail, &q.CustVatID, &q.CustBuyerRef,
 		&q.IssueDate, &q.ValidUntil, &q.ServiceFrom, &q.ServiceTo, &q.Subject, &q.Intro, &q.Closing,
 		&q.SmallBusiness, &q.PricesGross, &q.DiscountBP, &q.NetCents, &q.TaxCents, &q.GrossCents, &q.Category, &q.SellerSnapshot,
-		&q.InvoiceID, &q.InvoiceNumber, &q.CreatedAt, &q.FinalizedAt, &q.DecidedAt, &q.SentAt)
+		&q.InvoiceID, &q.InvoiceNumber, &q.CreatedAt, &q.FinalizedAt, &q.DecidedAt, &q.SentAt, &q.CustFields)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -209,10 +209,10 @@ func (s *Store) SaveQuoteDraft(q *Quote) error {
 			}
 		}
 		if _, err := tx.Exec(`UPDATE quotes SET customer_id=?, cust_number=?, cust_name=?, cust_contact=?, cust_street=?, cust_zip=?, cust_city=?,
-			cust_country=?, cust_email=?, cust_vat_id=?, cust_buyer_ref=?, issue_date=?, valid_until=?, service_from=?, service_to=?, subject=?,
+			cust_country=?, cust_email=?, cust_vat_id=?, cust_buyer_ref=?, cust_fields=?, issue_date=?, valid_until=?, service_from=?, service_to=?, subject=?,
 			intro=?, closing=?, small_business=?, prices_gross=?, discount_bp=?, net_cents=?, tax_cents=?, gross_cents=?, category=? WHERE id=?`,
 			nullID(q.CustomerID), q.CustNumber, q.CustName, q.CustContact, q.CustStreet, q.CustZip, q.CustCity,
-			q.CustCountry, q.CustEmail, q.CustVatID, q.CustBuyerRef, q.IssueDate, q.ValidUntil, q.ServiceFrom, q.ServiceTo, q.Subject,
+			q.CustCountry, q.CustEmail, q.CustVatID, q.CustBuyerRef, q.CustFields, q.IssueDate, q.ValidUntil, q.ServiceFrom, q.ServiceTo, q.Subject,
 			q.Intro, q.Closing, q.SmallBusiness, q.PricesGross, q.DiscountBP, q.NetCents, q.TaxCents, q.GrossCents, q.Category, q.ID); err != nil {
 			return err
 		}
@@ -364,7 +364,7 @@ func (s *Store) QuoteToInvoice(id int64) (*Invoice, error) {
 		}
 		inv := &Invoice{Kind: "invoice", Source: "manual", Currency: "EUR", CustomerID: q.CustomerID,
 			CustNumber: q.CustNumber, CustName: q.CustName, CustContact: q.CustContact, CustStreet: q.CustStreet, CustZip: q.CustZip,
-			CustCity: q.CustCity, CustCountry: q.CustCountry, CustEmail: q.CustEmail, CustVatID: q.CustVatID, CustBuyerRef: q.CustBuyerRef,
+			CustCity: q.CustCity, CustCountry: q.CustCountry, CustEmail: q.CustEmail, CustVatID: q.CustVatID, CustBuyerRef: q.CustBuyerRef, CustFields: q.CustFields,
 			ServiceFrom: q.ServiceFrom, ServiceTo: q.ServiceTo, Subject: q.Subject, Category: q.Category,
 			Intro: set.IntroText, Closing: set.ClosingText, SmallBusiness: set.SmallBusiness, PricesGross: q.PricesGross && !set.SmallBusiness, DiscountBP: q.DiscountBP}
 		inv.ApplyTerms(TermsFor(nil, set))

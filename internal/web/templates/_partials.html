@@ -118,3 +118,11 @@
   {{range .}}<option value="{{.ID}}" data-subject="{{.Subject}}" data-intro="{{.Intro}}" data-closing="{{.Closing}}">{{.Name}}</option>{{end}}
 </select><small>ersetzt Betreff, Einleitung und Schlusstext durch die der Vorlage; <a href="/settings/vorlagen">Vorlagen verwalten</a></small></label>
 {{end}}{{end}}
+
+{{/* Eigene Felder im Formular eines Kontakts (siehe customfields.go). */}}
+{{define "customFieldInputs"}}{{if .}}
+  <input type="hidden" name="cf_form" value="1">
+  {{range .}}<label class="span2">{{.Label}}<input name="cf_{{.ID}}" value="{{.Value}}" maxlength="{{if .OnDocuments}}30{{else}}200{{end}}">{{if .OnDocuments}}<small>steht auf Rechnung und Angebot</small>{{end}}</label>
+  {{end}}
+  <p class="span4 muted"><small><a href="/settings/felder">Eigene Felder verwalten</a></small></p>
+{{end}}{{end}}

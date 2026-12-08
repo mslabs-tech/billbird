@@ -85,7 +85,7 @@ Stand: 8. Dezember 2026
 | Mehrere Vorlagen je Dokumentart | 🟡 | niedrig | S | Textvorlagen (Betreff, Einleitung, Schlusstext) für Rechnungen und Angebote, im Entwurf wählbar ([Handbuch](gestaltung.md#textvorlagen)); fehlt: eigenes Briefpapier/eigene Schrift je Vorlage |
 | Schriftauswahl / eigene Schriften | ✅ | niedrig | – | Go Sans, Go Mono oder eigene TrueType-Schrift (normal/fett), Prüfung auf Einbettungsrecht und nötige Zeichen ([Handbuch](gestaltung.md#schrift)) |
 | Freies Layout per Stylesheet | ➖ | niedrig | XL | PDF wird direkt erzeugt, nicht aus HTML |
-| Eigene Datenfelder an Kontakten/Projekten | ❌ | niedrig | M | |
+| Eigene Datenfelder an Kontakten/Projekten | 🟡 | niedrig | S | eigene Felder an Kunden und Lieferanten, Kundenfelder optional im Infoblock von Rechnung, Angebot und Mahnung (als Schnappschuss) ([Handbuch](gestaltung.md#eigene-felder)); fehlt: CSV-Import/-Export und API; Projekte gibt es noch nicht |
 
 ## 4. Mahnwesen und Zahlungseingang
 

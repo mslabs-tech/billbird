@@ -930,6 +930,59 @@ CREATE TABLE doc_templates (
 	updated_at TEXT NOT NULL,
 	UNIQUE (kind, name)
 );
+`, `
+-- Eigene Datenfelder an Kunden und Lieferanten (z. B. Bestellnummer, Projekt-Kürzel). on_documents: Wert eines
+-- Kundenfelds steht im Infoblock von Rechnung und Angebot. Dort gehört er zum Beleg: Rechnungen und Angebote speichern
+-- die Werte beim Übernehmen des Kunden in cust_fields (JSON [{"l": Bezeichnung, "v": Wert}]), deshalb in den Triggern.
+CREATE TABLE custom_fields (
+	id INTEGER PRIMARY KEY,
+	entity TEXT NOT NULL CHECK (entity IN ('customer','supplier')),
+	label TEXT NOT NULL CHECK (trim(label) <> ''),
+	on_documents INTEGER NOT NULL DEFAULT 0 CHECK (on_documents IN (0,1)),
+	position INTEGER NOT NULL DEFAULT 0,
+	created_at TEXT NOT NULL,
+	UNIQUE (entity, label),
+	CHECK (entity = 'customer' OR on_documents = 0)
+);
+CREATE TABLE custom_values (
+	field_id INTEGER NOT NULL REFERENCES custom_fields(id),
+	entity_id INTEGER NOT NULL,
+	value TEXT NOT NULL,
+	PRIMARY KEY (field_id, entity_id)
+);
+CREATE INDEX custom_values_entity ON custom_values(entity_id);
+ALTER TABLE invoices ADD COLUMN cust_fields TEXT NOT NULL DEFAULT '';
+ALTER TABLE quotes ADD COLUMN cust_fields TEXT NOT NULL DEFAULT '';
+DROP TRIGGER invoices_immutable;
+CREATE TRIGGER invoices_immutable BEFORE UPDATE ON invoices
+WHEN OLD.finalized_at IS NOT NULL AND (
+	NEW.number IS NOT OLD.number OR NEW.kind IS NOT OLD.kind OR NEW.customer_id IS NOT OLD.customer_id OR
+	NEW.cust_number IS NOT OLD.cust_number OR NEW.cust_name IS NOT OLD.cust_name OR NEW.cust_contact IS NOT OLD.cust_contact OR
+	NEW.cust_street IS NOT OLD.cust_street OR NEW.cust_zip IS NOT OLD.cust_zip OR NEW.cust_city IS NOT OLD.cust_city OR
+	NEW.cust_country IS NOT OLD.cust_country OR NEW.cust_email IS NOT OLD.cust_email OR NEW.cust_vat_id IS NOT OLD.cust_vat_id OR
+	NEW.cust_buyer_ref IS NOT OLD.cust_buyer_ref OR NEW.cust_fields IS NOT OLD.cust_fields OR NEW.issue_date IS NOT OLD.issue_date OR
+	NEW.service_from IS NOT OLD.service_from OR NEW.service_to IS NOT OLD.service_to OR NEW.due_date IS NOT OLD.due_date OR
+	NEW.subject IS NOT OLD.subject OR NEW.intro IS NOT OLD.intro OR NEW.closing IS NOT OLD.closing OR
+	NEW.small_business IS NOT OLD.small_business OR NEW.prices_gross IS NOT OLD.prices_gross OR NEW.discount_bp IS NOT OLD.discount_bp OR NEW.skonto_bp IS NOT OLD.skonto_bp OR NEW.skonto_days IS NOT OLD.skonto_days OR
+	NEW.tax_exempt_code IS NOT OLD.tax_exempt_code OR NEW.tax_exempt_note IS NOT OLD.tax_exempt_note OR NEW.net_cents IS NOT OLD.net_cents OR NEW.tax_cents IS NOT OLD.tax_cents OR
+	NEW.gross_cents IS NOT OLD.gross_cents OR NEW.currency IS NOT OLD.currency OR NEW.cancels_id IS NOT OLD.cancels_id OR
+	NEW.seller_snapshot IS NOT OLD.seller_snapshot OR NEW.pdf IS NOT OLD.pdf OR NEW.xml IS NOT OLD.xml OR
+	NEW.finalized_at IS NOT OLD.finalized_at OR NEW.created_at IS NOT OLD.created_at)
+BEGIN SELECT RAISE(ABORT, 'festgeschriebene Rechnungen sind unveränderlich'); END;
+DROP TRIGGER quotes_immutable;
+CREATE TRIGGER quotes_immutable BEFORE UPDATE ON quotes
+WHEN OLD.issued_at IS NOT NULL AND (
+	NEW.number IS NOT OLD.number OR NEW.customer_id IS NOT OLD.customer_id OR NEW.cust_number IS NOT OLD.cust_number OR
+	NEW.cust_name IS NOT OLD.cust_name OR NEW.cust_contact IS NOT OLD.cust_contact OR NEW.cust_street IS NOT OLD.cust_street OR
+	NEW.cust_zip IS NOT OLD.cust_zip OR NEW.cust_city IS NOT OLD.cust_city OR NEW.cust_country IS NOT OLD.cust_country OR
+	NEW.cust_email IS NOT OLD.cust_email OR NEW.cust_vat_id IS NOT OLD.cust_vat_id OR NEW.cust_buyer_ref IS NOT OLD.cust_buyer_ref OR NEW.cust_fields IS NOT OLD.cust_fields OR
+	NEW.issue_date IS NOT OLD.issue_date OR NEW.valid_until IS NOT OLD.valid_until OR NEW.service_from IS NOT OLD.service_from OR
+	NEW.service_to IS NOT OLD.service_to OR NEW.subject IS NOT OLD.subject OR NEW.intro IS NOT OLD.intro OR
+	NEW.closing IS NOT OLD.closing OR NEW.small_business IS NOT OLD.small_business OR NEW.prices_gross IS NOT OLD.prices_gross OR NEW.discount_bp IS NOT OLD.discount_bp OR
+	NEW.net_cents IS NOT OLD.net_cents OR NEW.tax_cents IS NOT OLD.tax_cents OR NEW.gross_cents IS NOT OLD.gross_cents OR
+	NEW.category IS NOT OLD.category OR NEW.seller_snapshot IS NOT OLD.seller_snapshot OR NEW.pdf IS NOT OLD.pdf OR
+	NEW.created_at IS NOT OLD.created_at OR NEW.issued_at IS NOT OLD.issued_at)
+BEGIN SELECT RAISE(ABORT, 'ausgestellte Angebote sind unveränderlich'); END;
 `}
 
 // ValidationError ist ein Eingabefehler, den der Nutzer beheben kann (HTTP 400).
