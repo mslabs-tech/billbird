@@ -238,13 +238,19 @@ Gewichtet nach Nutzen und rechtlicher Notwendigkeit im Verhältnis zum Aufwand:
 
 | # | Paket | Aufwand | Warum |
 |---|---|---|---|
-| 1 | **Einkommensteuertarif 2027** in der Steuerschätzung nachtragen, sobald verkündet | XS | sonst schätzt Billbird 2027 mit dem Tarif 2026 |
-| 2 | **UStVA-Kennzahlen** und USt-Jahresübersicht | M | Pflicht, sobald keine Kleinunternehmerregelung gilt; ergänzt die Steuerrücklage um die USt-Zahllast |
-| 3 | **Auslandsrechnungen** (Reverse Charge, EU, Drittland) und ggf. ZM | M | rechtlich falsche Rechnungen sonst möglich |
-| 4 | **Export für die Steuerberatung** (Buchungsstapel mit SKR03/04) | L | lohnt sich, sobald eine Steuerberatung beteiligt ist |
-| 5 | **Englische Rechnungen** | M | bei ausländischen Kunden |
-| 6 | **Beleg-Posteingang per E-Mail**, Texterkennung aus PDFs | L | spart Arbeit, aber nicht dringend |
-| 7 | **Projekte und Zeiterfassung** | L | nur bei Abrechnung nach Aufwand |
-| 8 | **Kassenbuch** | M | nur bei Bargeschäft |
+| 1 | **Export für die Steuerberatung** (Buchungsstapel mit SKR03/04) | L | lohnt sich, sobald eine Steuerberatung beteiligt ist |
+| 2 | **Englische Rechnungen** | M | bei ausländischen Kunden |
+| 3 | **Beleg-Posteingang per E-Mail**, Texterkennung aus PDFs | L | spart Arbeit, aber nicht dringend |
+| 4 | **Projekte und Zeiterfassung** | L | nur bei Abrechnung nach Aufwand |
+| 5 | **Kassenbuch** | M | nur bei Bargeschäft |
+
+**Zurückgestellt** – der Schwerpunkt liegt vorerst auf Kleinunternehmern (§ 19 UStG) mit Kunden im Inland; wieder
+aufnehmen, sobald der jeweilige Anlass eintritt:
+
+| Paket | Aufwand | Wieder aufnehmen, wenn … |
+|---|---|---|
+| **Einkommensteuertarif 2027** in der Steuerschätzung nachtragen | XS | der Tarif 2027 verkündet ist (bis dahin schätzt Billbird 2027 mit dem Tarif 2026) |
+| **UStVA-Kennzahlen** und USt-Jahresübersicht | M | Billbird für Firmen ohne Kleinunternehmerregelung ausgebaut wird |
+| **Auslandsrechnungen** (Reverse Charge, EU, Drittland) und ggf. ZM | M | Kunden im Ausland hinzukommen (sonst rechtlich falsche Rechnungen möglich) |
 
 Die steuerlichen Einschätzungen in dieser Übersicht sind eine Planungshilfe, keine Steuerberatung.
