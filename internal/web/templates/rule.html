@@ -1,0 +1,56 @@
+{{define "content"}}
+{{$r := .Data.R}}
+<h1>{{if $r.ID}}Regel bearbeiten{{else}}Neue Regel{{end}}</h1>
+<form method="post" action="{{if $r.ID}}/rules/{{$r.ID}}{{else}}/rules{{end}}" class="card grid">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label class="span2">Name *<input name="name" value="{{$r.Name}}" required></label>
+  <label class="inline span2"><input type="checkbox" name="active" value="1" {{if $r.Active}}checked{{end}}> aktiv</label>
+  <h3 class="span4">Wenn ein Zahlungseingang …</h3>
+  <label class="span2">Auftraggeber enthält<input name="match_counterparty" value="{{$r.MatchCounterparty}}"></label>
+  <label class="span2">IBAN des Auftraggebers ist<input name="match_iban" value="{{$r.MatchIBAN}}"></label>
+  <label class="span2">Verwendungszweck enthält<input name="match_purpose" value="{{$r.MatchPurpose}}"></label>
+  <label>Betrag ab (€)<input name="min" inputmode="decimal" value="{{if $r.MinCents}}{{inCents $r.MinCents}}{{end}}"></label>
+  <label>Betrag bis (€)<input name="max" inputmode="decimal" value="{{if $r.MaxCents}}{{inCents $r.MaxCents}}{{end}}"></label>
+  <h3 class="span4">… dann Rechnung erstellen</h3>
+  <label class="span2">an Kunde *
+    <select name="customer_id" required>
+      <option value="">– bitte wählen –</option>
+      {{range .Data.Customers}}<option value="{{.ID}}" {{if eq .ID $r.CustomerID}}selected{{end}}>{{.Name}} ({{.Number}})</option>{{end}}
+    </select></label>
+  <label class="span2">Kategorie
+      <select name="category"><option value="">automatisch (wie bisher bei diesem Kunden)</option>{{range categories "revenue"}}<option value="{{.Key}}" {{if eq .Key $r.Category}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <small>für Auswertungen; <a href="/settings/categories">Kategorien verwalten</a></small></label>
+  <label>Einheit<input name="unit" value="{{$r.Unit}}" list="units"></label>
+  {{if not .Data.Settings.SmallBusiness}}<label>USt. %<input name="rate" inputmode="decimal" value="{{inRate $r.RateBP}}"></label>{{end}}
+  <label class="span4">Positionstext *<input name="description" value="{{$r.Description}}" required>
+    <small>Platzhalter: {zweck} = Verwendungszweck, {auftraggeber}, {monat} = z. B. „Dezember 2026“, {datum} = Buchungsdatum. Der eingegangene Betrag ist der Bruttobetrag.</small></label>
+  <label class="span2">Leistungszeitraum
+    <select name="service_period">
+      <option value="" {{if eq $r.ServicePeriod ""}}selected{{end}}>Buchungstag</option>
+      <option value="month" {{if eq $r.ServicePeriod "month"}}selected{{end}}>Kalendermonat der Buchung</option>
+    </select>
+    <small>Für Monatsbeiträge: Eingang am 03.12. → Leistung 01.12.–31.12.</small></label>
+  <label class="inline span4"><input type="checkbox" name="auto_finalize" value="1" {{if $r.AutoFinalize}}checked{{end}}> Rechnung sofort festschreiben (sonst nur Entwurf zum Prüfen)</label>
+  <label class="inline span4"><input type="checkbox" name="auto_send" value="1" {{if $r.AutoSend}}checked{{end}}> festgeschriebene Rechnung automatisch per E-Mail an den Kunden senden{{if not .Data.MailOK}} <small class="muted">(Mailversand nicht eingerichtet – die Rechnung wird dann nur angelegt)</small>{{end}}
+    <small>Beim Speichern der Regel werden auch ältere, noch offene Buchungen geprüft – passende Rechnungen gehen dann ebenfalls hinaus.</small></label>
+  <h3 class="span4">Ausbleibende Zahlung melden</h3>
+  <label class="span2">Zahlung erwartet
+    <select name="expect_months">
+      <option value="0">nicht überwachen</option>
+      <option value="1" {{if eq $r.ExpectMonths 1}}selected{{end}}>monatlich</option>
+      <option value="2" {{if eq $r.ExpectMonths 2}}selected{{end}}>alle 2 Monate</option>
+      <option value="3" {{if eq $r.ExpectMonths 3}}selected{{end}}>vierteljährlich</option>
+      <option value="6" {{if eq $r.ExpectMonths 6}}selected{{end}}>halbjährlich</option>
+      <option value="12" {{if eq $r.ExpectMonths 12}}selected{{end}}>jährlich</option>
+    </select>
+    <small>Bleibt die nächste Zahlung aus (z. B. Dauerauftrag gekündigt), erscheint ein Hinweis in der Übersicht. Gezählt wird jeder Eingang, der die Bedingungen oben erfüllt – auch mit anderem Betrag.</small></label>
+  <label>Toleranz (Tage)<input name="grace_days" type="number" min="0" max="60" value="{{$r.GraceDays}}"></label>
+  <datalist id="units"><option value="Stück"><option value="Std."><option value="Monat"><option value="pauschal"></datalist>
+  <div class="actions span4"><button class="primary">Speichern</button></div>
+</form>
+{{if $r.ID}}
+<form method="post" action="/rules/{{$r.ID}}/delete" class="danger-zone">
+  <input type="hidden" name="csrf" value="{{.CSRF}}"><button class="danger" data-confirm="Regel löschen?">Regel löschen</button>
+</form>
+{{end}}
+{{end}}

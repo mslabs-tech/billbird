@@ -1,0 +1,178 @@
+{{define "content"}}
+{{$r := .Data.R}}
+<div class="row-head">
+  <h1>{{if $r.ID}}{{if eq $r.Kind "income"}}Einnahme{{else}}Beleg{{end}} {{$r.Number}}{{else if eq $r.Kind "income"}}Sonstige Einnahme erfassen{{else}}Ausgabe erfassen{{end}}</h1>
+  {{if $r.ID}}<div>{{if $r.PaidAt}}<span class="badge paid">bezahlt {{date $r.PaidAt}}</span>{{else}}<span class="badge open">unbezahlt</span>{{end}}</div>{{end}}
+</div>
+{{if eq $r.Source "learned"}}<div class="flash">{{template "icon" "sparkles"}} Automatisch zugeordnet nach früheren Buchungen. Stimmt die Kategorie nicht, einfach ändern – das Programm lernt daraus.</div>{{end}}
+{{with .Data.Tx}}
+<div class="flash">Aus Buchung vom {{date .BookingDate}}: <strong>{{eur .AmountCents}}</strong> {{if neg .AmountCents}}an{{else}}von{{end}} {{.Counterparty}} – „{{.Purpose}}“. Der Beleg wird als bezahlt angelegt und der Buchung zugeordnet.</div>
+{{end}}
+<form method="post" action="{{if $r.ID}}/receipts/{{$r.ID}}{{else}}/receipts{{end}}" enctype="multipart/form-data" class="card" id="receipt-form">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  {{if not $r.ID}}<input type="hidden" name="kind" value="{{$r.Kind}}">{{end}}
+  {{with .Data.Tx}}<input type="hidden" name="tx" value="{{.ID}}">{{end}}
+  <div class="grid">
+    <label class="span2">{{if eq $r.Kind "income"}}Zahler{{else}}Lieferant{{end}} *<input name="supplier" value="{{$r.Supplier}}" required{{if .Data.SupplierNames}} list="supplier-names" autocomplete="off"{{end}}>
+      {{with .Data.SupplierNames}}<datalist id="supplier-names">{{range .}}<option value="{{.}}">{{end}}</datalist>{{end}}
+      {{if $r.SupplierID}}<small><a href="/suppliers/{{$r.SupplierID}}">Lieferant öffnen</a></small>{{else if eq $r.Kind "expense"}}<small>neuer Name = neuer Lieferant</small>{{end}}</label>
+    <label>Belegdatum *<input type="date" name="date" value="{{$r.Date}}" required></label>
+    <label>Rechnungsnr. des Belegs<input name="external_no" value="{{$r.ExternalNo}}"></label>
+    <label class="span2">Beschreibung<input name="description" value="{{$r.Description}}"></label>
+    <label class="span2">Kategorie
+      <select name="category" id="r-category">
+        {{range categories $r.Kind}}<option value="{{.Key}}" data-notax="{{.NoInputTax}}" data-asset="{{.Asset}}" {{if eq .Key $r.Category}}selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+      {{range categories $r.Kind}}{{if and (eq .Key $r.Category) .Hint}}<small>{{.Hint}}</small>{{end}}{{end}}
+    </label>
+    <label>Bruttobetrag *<input name="gross" id="r-gross" inputmode="decimal" value="{{if $r.GrossCents}}{{inCents $r.GrossCents}}{{end}}" required></label>
+    {{if .Data.Settings.SmallBusiness}}
+    <label>Steuer (Vorsteuer)<input name="tax" id="r-tax" inputmode="decimal" value="{{inCents $r.TaxCents}}"><small>Als Kleinunternehmer ohne Vorsteuerabzug: 0 lassen – der Bruttobetrag ist die Ausgabe.</small></label>
+    {{else}}
+    <label>USt.-Satz %<input name="rate" id="r-rate" inputmode="decimal" list="rates" value="{{with .Data.Rate}}{{.}}{{else}}{{inRate .Data.Settings.DefaultTaxRateBP}}{{end}}"></label>
+    <label>Steuerbetrag<input name="tax" id="r-tax" inputmode="decimal" value="{{if $r.ID}}{{inCents $r.TaxCents}}{{end}}" placeholder="aus Satz berechnet"><small>nur bei gemischten Sätzen eintragen</small></label>
+    <label>Netto<input id="r-net" readonly tabindex="-1" value="{{if $r.ID}}{{inCents $r.NetCents}}{{end}}"></label>
+    {{end}}
+    <datalist id="rates"><option value="19"><option value="7"><option value="0"></datalist>
+    <label>Fällig am<input type="date" name="due_date" value="{{$r.DueDate}}"></label>
+    <label>Bezahlt am<input type="date" name="paid_at" value="{{$r.PaidAt}}"><small>leer = noch offen; zählt in der EÜR ab diesem Datum</small></label>
+    {{with tenDayYear $r.PaidAt}}
+    <label>EÜR-Jahr (10-Tage-Regel)
+      <select name="eur_year">
+        <option value="">{{slice $r.PaidAt 0 4}} – Jahr der Zahlung</option>
+        <option value="{{.}}" {{if eq $r.EURYear .}}selected{{end}}>{{.}} – wirtschaftlich zugehöriges Jahr</option>
+      </select>
+      <small>Nur für regelmäßig wiederkehrende Zahlungen (z. B. Miete, Abo, USt-Vorauszahlung), die innerhalb von 10 Tagen um den Jahreswechsel fällig und bezahlt wurden (§ 11 EStG). Im Zweifel Steuerberater fragen.</small>
+    </label>
+    {{end}}
+    <label>Zahlart
+      <select name="payment_method">
+        <option value="">–</option>
+        <option value="bank" {{if eq $r.PaymentMethod "bank"}}selected{{end}}>Bank</option>
+        <option value="cash" {{if eq $r.PaymentMethod "cash"}}selected{{end}}>bar</option>
+        <option value="private" {{if eq $r.PaymentMethod "private"}}selected{{end}}>privat bezahlt</option>
+      </select>
+    </label>
+    <label>USt-IdNr. Lieferant<input name="supplier_vat_id" value="{{$r.SupplierVatID}}"></label>
+    <fieldset class="span4 asset-fields" id="r-asset" {{if not .Data.IsAsset}}hidden{{end}}>
+      <legend>Anlagegut: Abschreibung</legend>
+      <div class="grid">
+        <label>Abschreibung
+          <select name="asset_method">
+            <option value="linear" {{if ne $r.AssetMethod "pool"}}selected{{end}}>linear über die Nutzungsdauer</option>
+            <option value="pool" {{if eq $r.AssetMethod "pool"}}selected{{end}}>Sammelposten (über 250 € bis 1.000 €, 5 Jahre)</option>
+          </select>
+        </label>
+        <label>Nutzungsdauer (Jahre)<input name="asset_life_years" inputmode="numeric" list="lifes" value="{{if $r.AssetLifeYears}}{{$r.AssetLifeYears}}{{end}}">
+          <small>laut amtlicher AfA-Tabelle, z. B. Büromöbel 13, Pkw 6; Computer und Software: 1 Jahr möglich</small></label>
+        <label>Angeschafft am<input type="date" name="acquired_on" value="{{$r.AcquiredOn}}"><small>Lieferung; leer = Belegdatum</small></label>
+        <label>Abgang am<input type="date" name="disposed_on" value="{{$r.DisposedOn}}"><small>bei Verkauf oder Entnahme; Erlös als Einnahme erfassen</small></label>
+      </div>
+      <datalist id="lifes"><option value="1"><option value="3"><option value="5"><option value="6"><option value="8"><option value="13"></datalist>
+      <small>Anlagegüter zählen nicht beim Kauf als Ausgabe, sondern über die Abschreibung ab dem Monat der Anschaffung – siehe <a href="/reports/anlagen">Anlageverzeichnis</a>. Hilfe, keine Steuerberatung.</small>
+    </fieldset>
+    <label class="span4">Notizen<textarea name="notes" rows="2">{{$r.Notes}}</textarea></label>
+    {{if not $r.ID}}<label class="span4">Datei(en)<input type="file" name="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.xml"></label>{{end}}
+  </div>
+  <div class="actions"><button class="primary">Speichern</button></div>
+</form>
+
+{{if $r.ID}}
+<div class="card">
+  <h3>Dateien</h3>
+  {{range $r.Files}}
+  <p class="inline-form">
+    <a href="/receipts/files/{{.ID}}" target="_blank" rel="noopener">{{.Name}}</a> <small class="muted">{{.Mime}}, {{.Size}} Bytes</small>
+    <a class="btn small" href="/receipts/files/{{.ID}}?download=1">laden</a>
+    <form method="post" action="/receipts/files/{{.ID}}/delete" class="inline-form"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="link" data-confirm="Datei {{.Name}} löschen?">löschen</button></form>
+  </p>
+  {{else}}
+  <p class="muted">Noch keine Datei – fürs Finanzamt bitte den Beleg anhängen.</p>
+  {{end}}
+  <form method="post" action="/receipts/{{$r.ID}}/files" enctype="multipart/form-data" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="file" name="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.xml" required>
+    <button>Hinzufügen</button>
+  </form>
+</div>
+
+{{with .Data.Asset}}
+<div class="card">
+  <h3>Abschreibungsplan</h3>
+  {{if .Problem}}<p class="negative">{{.Problem}} – bitte oben ergänzen, sonst ist keine AfA in der EÜR enthalten.</p>
+  {{else}}
+  <p class="muted">Anschaffungskosten {{eur .Basis}}, angeschafft {{date .Acquired}}, {{if eq .AssetMethod "pool"}}Sammelposten (je ein Fünftel){{else}}linear über {{.AssetLifeYears}} Jahr(e), monatsgenau{{end}}.</p>
+  <table class="list">
+  <thead><tr><th>Jahr</th><th class="num">Buchwert 1.1.</th><th class="num">AfA</th><th class="num">Restbuchwert Abgang</th><th class="num">Buchwert 31.12.</th></tr></thead>
+  <tbody>{{range .Schedule}}<tr><td>{{.Year}}</td><td class="num">{{if .Addition}}<small class="muted">Zugang</small> {{eur .Addition}}{{else}}{{eur .Opening}}{{end}}</td><td class="num">{{eur .AfA}}</td><td class="num">{{if .Disposal}}{{eur .Disposal}}{{end}}</td><td class="num">{{eur .Closing}}</td></tr>{{end}}</tbody>
+  </table>
+  {{end}}
+</div>
+{{end}}
+
+{{with .Data.Transfer}}
+<div class="card transfer">
+  <h3>Überweisen</h3>
+  <div class="transfer-body">
+    <img src="/receipts/girocode/{{$r.ID}}" width="164" height="164" alt="GiroCode für die Überweisung von {{eur .Cents}} an {{.Name}}">
+    <dl>
+      <dt>Empfänger</dt><dd>{{.Name}}</dd>
+      <dt>IBAN</dt><dd><code>{{iban .IBAN}}</code></dd>
+      <dt>Betrag</dt><dd>{{eur .Cents}}</dd>
+      <dt>Verwendungszweck</dt><dd>{{.Reference}}</dd>
+    </dl>
+  </div>
+  <p class="muted"><small>Mit der Banking-App scannen (GiroCode) und die Angaben dort prüfen. Billbird löst selbst keine Zahlung aus;
+    sobald die Abbuchung im Bankabgleich auftaucht, wird der Beleg als bezahlt markiert.</small></p>
+</div>
+{{else}}{{with .Data.TransferHint}}
+<p class="muted">{{if eq . "noiban"}}Für einen Überweisungs-QR-Code fehlt die IBAN des Lieferanten{{if $r.SupplierID}} – <a href="/suppliers/{{$r.SupplierID}}">beim Lieferanten eintragen</a>{{end}}.{{else if eq . "badiban"}}Die IBAN des Lieferanten ist ungültig (Prüfziffer){{if $r.SupplierID}} – <a href="/suppliers/{{$r.SupplierID}}">beim Lieferanten korrigieren</a>{{end}}.{{else}}Für diesen Beleg lässt sich kein Überweisungs-QR-Code erzeugen.{{end}}</p>
+{{end}}{{end}}
+
+{{with .Data.EInvoice}}
+<div class="card">
+  <h3>E-Rechnung ({{.Format}}) aus {{$.Data.EInvoiceFile}}</h3>
+  <div class="cols">
+    <dl>
+      <dt>Verkäufer</dt><dd>{{.SellerName}}{{with .SellerAddress}}<br><small>{{.}}</small>{{end}}</dd>
+      {{with .SellerVatID}}<dt>USt-IdNr.</dt><dd>{{.}}</dd>{{end}}
+      {{with .SellerTaxNo}}<dt>Steuernummer</dt><dd>{{.}}</dd>{{end}}
+      <dt>Käufer</dt><dd>{{.BuyerName}}{{with .BuyerRef}} ({{.}}){{end}}</dd>
+    </dl>
+    <dl>
+      <dt>{{if .CreditNote}}Gutschrift{{else}}Rechnung{{end}} Nr.</dt><dd>{{.Number}}</dd>
+      <dt>Datum</dt><dd>{{date .IssueDate}}</dd>
+      {{with .DueDate}}<dt>Fällig</dt><dd>{{date .}}</dd>{{end}}
+      {{if .ServiceFrom}}<dt>Leistung</dt><dd>{{date .ServiceFrom}}{{with .ServiceTo}} – {{date .}}{{end}}</dd>{{end}}
+      {{with .IBAN}}<dt>IBAN</dt><dd>{{.}}</dd>{{end}}
+      {{with .PaymentRef}}<dt>Verwendungszweck</dt><dd>{{.}}</dd>{{end}}
+      {{with .PaymentTerms}}<dt>Bedingungen</dt><dd>{{.}}</dd>{{end}}
+    </dl>
+  </div>
+  <table class="list">
+  <thead><tr><th>Position</th><th class="num">Menge</th><th>Einheit</th><th class="num">USt.</th><th class="num">Netto</th></tr></thead>
+  <tbody>{{range .Lines}}<tr><td>{{.Name}}</td><td class="num">{{.Quantity}}</td><td>{{.Unit}}</td><td class="num">{{.RatePct}} %</td><td class="num">{{eur .NetCents}}</td></tr>{{end}}</tbody>
+  </table>
+  <div class="totals">
+    <div><span>Netto</span><span>{{eur .NetCents}}</span></div>
+    {{range .Taxes}}<div><span>USt. {{.RatePct}} % auf {{eur .BaseCents}}</span><span>{{eur .TaxCents}}</span></div>{{end}}
+    <div><span>Gesamt</span><strong>{{eur .GrossCents}}</strong></div>
+    {{if ne .PayableCents .GrossCents}}<div><span>Zahlbetrag</span><strong>{{eur .PayableCents}}</strong></div>{{end}}
+  </div>
+  {{range .Notes}}<p class="pre muted">{{.}}</p>{{end}}
+</div>
+{{end}}
+
+{{with .Data.Txs}}
+<h2>Zugeordnete Buchungen</h2>
+<table class="list"><tbody>
+{{range .}}<tr><td>{{date .BookingDate}}</td><td>{{.Counterparty}}</td><td>{{.Purpose}}</td><td class="num {{if neg .AmountCents}}negative{{end}}">{{eur .AmountCents}}</td></tr>{{end}}
+</tbody></table>
+{{end}}
+
+<form method="post" action="/receipts/{{$r.ID}}/delete" class="danger-zone">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <button class="danger" data-confirm="Beleg {{$r.Number}} mit allen Dateien löschen?">Beleg löschen</button>
+</form>
+{{end}}
+{{end}}

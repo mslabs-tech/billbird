@@ -1,0 +1,29 @@
+{{define "content"}}
+{{$a := .Data.A}}{{$s := .Data.S}}
+<h1>{{if $a.ID}}{{$a.Name}}{{with $a.Number}} <small class="muted">{{.}}</small>{{end}}{{else}}Neuer Artikel{{end}}</h1>
+<form method="post" action="{{if $a.ID}}/articles/{{$a.ID}}{{else}}/articles{{end}}" class="card grid">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label class="span2">Bezeichnung *<input name="name" value="{{$a.Name}}" required maxlength="200"><small>für Auswahl und Liste</small></label>
+  <label>Artikelnummer<input name="number" value="{{$a.Number}}" maxlength="50"><small>optional, eindeutig</small></label>
+  <label>Einheit<input name="unit" value="{{$a.Unit}}" list="units" maxlength="30"></label>
+  <label class="span4">Positionstext<textarea name="description" rows="3">{{$a.Description}}</textarea><small>so erscheint die Position auf Rechnung und Angebot; leer = Bezeichnung</small></label>
+  <label>Einzelpreis<input name="price" inputmode="decimal" value="{{inCents $a.PriceCents}}" required></label>
+  {{if $s.SmallBusiness}}
+  <p class="span3 muted">Als Kleinunternehmer ohne Umsatzsteuer: Der Preis ist der Endpreis.</p>
+  {{else}}
+  <label>Steuersatz %<input name="rate" inputmode="decimal" list="rates" value="{{inRate $a.RateBP}}"></label>
+  <label class="inline span2"><input type="checkbox" name="price_gross" value="1" {{if $a.PriceGross}}checked{{end}}> Preis ist ein Bruttopreis (inkl. USt.)
+    <small>wird beim Einfügen in ein Dokument mit der anderen Preisart umgerechnet</small></label>
+  {{end}}
+  {{if $a.ID}}<label class="inline span4"><input type="checkbox" name="archived" value="1" {{if $a.Archived}}checked{{end}}> archiviert (nicht mehr in der Auswahl)</label>{{end}}
+  <datalist id="units"><option value="Stück"><option value="Std."><option value="Tag"><option value="Monat"><option value="pauschal"><option value="km"></datalist>
+  <datalist id="rates"><option value="19"><option value="7"><option value="0"></datalist>
+  <div class="actions span4"><button class="primary">Speichern</button> <a class="btn" href="/articles">Zurück</a></div>
+</form>
+{{if $a.ID}}
+<form method="post" action="/articles/{{$a.ID}}/delete" class="danger-zone">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <button class="danger" data-confirm="Artikel „{{$a.Name}}“ löschen? Bestehende Rechnungen und Angebote bleiben unverändert.">Artikel löschen</button>
+</form>
+{{end}}
+{{end}}

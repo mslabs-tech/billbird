@@ -1,0 +1,20 @@
+{{define "content"}}
+{{$d := .Data}}
+<div class="row-head">
+  <h1>{{$d.Cat.Label}} <small class="muted">{{$d.Label}}</small></h1>
+  <div><a class="btn" href="/reports">Zurück zu den Auswertungen</a><a class="btn" href="/settings/categories?edit={{$d.Cat.Key}}">Kategorie bearbeiten</a></div>
+</div>
+{{template "periodFilter" dict2 "/reports/kategorie" (dict2x "Presets" $d.Presets "Key" $d.Key "From" $d.From "To" $d.To "CatKey" $d.Cat.Key)}}
+<div class="kpis stats">
+  <div class="kpi"><span>Summe</span><strong>{{eur $d.Total}}</strong><small>{{len $d.Flows}} Buchung(en)</small></div>
+  <div class="kpi"><span>EÜR-Position</span><strong class="small">{{$d.Cat.Position.Label}}</strong><small>{{if eq $d.Cat.Kind "income"}}Einnahmen{{else}}Ausgaben{{end}}</small></div>
+</div>
+<div class="card chart-card"><div class="chart-head"><h3>Verlauf</h3><small class="muted">nach Zahlungsdatum, in €</small></div>{{$d.Chart}}</div>
+<table class="list">
+<thead><tr><th>Bezahlt</th><th>{{if eq $d.Cat.Kind "income"}}Kunde / Zahler{{else}}Lieferant{{end}}</th><th>Beleg</th><th class="num">Betrag</th></tr></thead>
+<tbody>
+{{range $d.Flows}}<tr class="click" data-href="{{if eq .Source "invoice"}}/invoices/{{.ID}}{{else}}/receipts/{{.ID}}{{end}}"><td>{{date .Date}}</td><td>{{.Party}}</td><td><a href="{{if eq .Source "invoice"}}/invoices/{{.ID}}{{else}}/receipts/{{.ID}}{{end}}">{{if eq .Source "invoice"}}Rechnung{{else}}Beleg{{end}} öffnen</a></td><td class="num {{if neg .Cents}}negative{{end}}">{{eur .Cents}}</td></tr>
+{{else}}<tr><td colspan="4" class="muted">Keine Buchungen im Zeitraum.</td></tr>{{end}}
+</tbody>
+</table>
+{{end}}

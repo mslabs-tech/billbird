@@ -1,0 +1,57 @@
+{{define "catTable"}}
+<table class="list">
+<thead><tr><th>Kategorie</th><th>EÜR-Position (Finanzamt)</th><th class="num">Verwendet</th><th></th></tr></thead>
+<tbody>
+{{$csrf := .B}}
+{{range .A}}
+<tr>
+  <td><strong>{{.Label}}</strong></td>
+  <td><small class="muted">{{.Position.Label}}</small></td>
+  <td class="num">{{.Uses}}</td>
+  <td class="num">
+    <a class="btn small" href="/settings/categories?edit={{.Key}}">Bearbeiten</a>
+    {{if .Archived}}
+    <form method="post" action="/settings/categories" class="inline-form"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="archived" value="0"><button class="small">Reaktivieren</button></form>
+    {{else}}
+    <form method="post" action="/settings/categories/{{.Key}}/delete" class="inline-form"><input type="hidden" name="csrf" value="{{$csrf}}"><button class="small danger" data-confirm="{{if .Uses}}Kategorie archivieren? Bestehende Buchungen behalten sie.{{else}}Kategorie löschen?{{end}}">{{if .Uses}}Archivieren{{else}}Löschen{{end}}</button></form>
+    {{end}}
+  </td>
+</tr>
+{{else}}
+<tr><td colspan="4" class="muted">Keine.</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+
+{{define "content"}}
+{{$d := .Data}}
+<div class="row-head"><h1>Kategorien</h1><a class="btn" href="/settings">Zurück zu den Einstellungen</a></div>
+<p class="muted">Eigene Kategorien für Auswertungen und die ausführliche EÜR. Jede gehört zu einer festen EÜR-Position – die zählt
+  für das Finanzamt. Beispiel: „Webhosting“ und „Domains“ landen beide in „Software, IT, Hosting, Cloud“.</p>
+
+<form method="post" action="/settings/categories" class="card grid">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <h3 class="span4">{{if $d.Form.Key}}„{{$d.Form.Label}}“ bearbeiten{{else}}Neue Kategorie{{end}}</h3>
+  {{with $d.Form.Key}}<input type="hidden" name="key" value="{{.}}">{{end}}
+  <label class="span2">Name<input name="label" value="{{$d.Form.Label}}" maxlength="60" required placeholder="z. B. Webhosting" {{if not $d.Form.Key}}autofocus{{end}}></label>
+  <label class="span2">EÜR-Position
+    <select name="position">
+      {{if or (not $d.Form.Key) (eq $d.Form.Kind "income")}}<optgroup label="Einnahmen">{{range positions "income"}}<option value="{{.Key}}" {{if eq .Key $d.Form.PosKey}}selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}
+      {{if or (not $d.Form.Key) (eq $d.Form.Kind "expense")}}<optgroup label="Ausgaben">{{range positions "expense"}}<option value="{{.Key}}" {{if eq .Key $d.Form.PosKey}}selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}
+    </select>
+    <small>Bestimmt auch Einnahme oder Ausgabe. Rechnungen lassen sich Kategorien der Position „Umsatzerlöse“ zuordnen.</small>
+  </label>
+  <div class="actions span4">
+    <button class="primary">{{if $d.Form.Key}}Speichern{{else}}{{template "icon" "plus"}}Anlegen{{end}}</button>
+    {{if $d.Form.Key}}<a class="btn" href="/settings/categories">Abbrechen</a>{{end}}
+  </div>
+  {{if $d.Form.Key}}<p class="span4 muted"><small>Eine geänderte EÜR-Position gilt auch für bereits verbuchte Belege dieser Kategorie.</small></p>{{end}}
+</form>
+
+<h2>Einnahmen</h2>
+{{template "catTable" dict2 $d.Income $.CSRF}}
+<h2>Ausgaben</h2>
+{{template "catTable" dict2 $d.Expense $.CSRF}}
+{{with $d.Archived}}<h2>Archiviert</h2>{{template "catTable" dict2 . $.CSRF}}{{end}}
+{{end}}

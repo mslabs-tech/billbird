@@ -1,0 +1,57 @@
+{{define "content"}}
+{{$d := .Data}}
+{{if $d.Gone}}
+<div class="card portal">
+  <h1>Link ungültig</h1>
+  <p>Dieser Link ist nicht (mehr) gültig – vielleicht wurde er widerrufen oder ist abgelaufen.
+    Bitte wenden Sie sich an das Unternehmen, von dem Sie ihn erhalten haben.</p>
+</div>
+{{else}}
+<div class="portal">
+  <header class="portal-head">
+    <h1>{{with $d.S.CompanyName}}{{.}}{{else}}Ihre Dokumente{{end}}</h1>
+    <p class="muted">Dokumente für {{$d.L.CustName}}</p>
+  </header>
+  {{with $d.Docs.Invoices}}
+  <h2>Rechnungen</h2>
+  <table class="list">
+  <thead><tr><th>Nummer</th><th>Datum</th><th class="num">Betrag</th><th>Status</th><th>Dateien</th></tr></thead>
+  <tbody>
+  {{range .}}
+  <tr><td>{{if eq .Kind "cancellation"}}Storno {{end}}{{.Number}}</td><td>{{date .IssueDate}}</td><td class="num">{{eur .GrossCents}}</td>
+    <td>{{if eq .Kind "cancellation"}}–{{else if eq .Status "paid"}}bezahlt{{else if eq .Status "cancelled"}}storniert{{else}}offen{{if .DueDate}}, fällig {{date .DueDate}}{{end}}{{end}}</td>
+    <td><a href="/p/{{$d.Token}}/rechnung/{{.ID}}/pdf">PDF</a> · <a href="/p/{{$d.Token}}/rechnung/{{.ID}}/xml" title="E-Rechnung (XML)">E-Rechnung</a></td></tr>
+  {{end}}
+  </tbody>
+  </table>
+  {{end}}
+  {{with $d.Docs.Quotes}}
+  <h2>Angebote</h2>
+  <table class="list">
+  <thead><tr><th>Nummer</th><th>Datum</th><th>Gültig bis</th><th class="num">Betrag</th><th>Datei</th></tr></thead>
+  <tbody>
+  {{range .}}
+  <tr><td>{{.Number}}</td><td>{{date .IssueDate}}</td><td>{{date .ValidUntil}}</td><td class="num">{{eur .GrossCents}}</td>
+    <td><a href="/p/{{$d.Token}}/angebot/{{.ID}}/pdf">PDF</a></td></tr>
+  {{end}}
+  </tbody>
+  </table>
+  {{end}}
+  {{with $d.Docs.Dunnings}}
+  <h2>Zahlungserinnerungen und Mahnungen</h2>
+  <table class="list">
+  <thead><tr><th>Schreiben</th><th>Rechnung</th><th>Datum</th><th>Zahlungsfrist</th><th>Datei</th></tr></thead>
+  <tbody>
+  {{range .}}
+  <tr><td>{{.Name}}</td><td>{{.InvoiceNumber}}</td><td>{{date .IssueDate}}</td><td>{{date .DueDate}}</td>
+    <td><a href="/p/{{$d.Token}}/mahnung/{{.ID}}/pdf">PDF</a></td></tr>
+  {{end}}
+  </tbody>
+  </table>
+  {{end}}
+  {{if not (or $d.Docs.Invoices $d.Docs.Quotes $d.Docs.Dunnings)}}<p class="muted">Zurzeit liegen keine Dokumente vor.</p>{{end}}
+  <footer class="portal-foot muted"><small>{{$d.S.CompanyName}}{{with $d.S.Street}} · {{.}}{{end}}{{with $d.S.City}} · {{$d.S.Zip}} {{.}}{{end}}{{with $d.S.Email}} · {{.}}{{end}}<br>
+    Diese Seite ist nur über Ihren persönlichen Link erreichbar. Bitte geben Sie ihn nicht weiter. Es werden keine Cookies gesetzt.</small></footer>
+</div>
+{{end}}
+{{end}}

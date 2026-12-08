@@ -1,0 +1,41 @@
+{{define "content"}}
+{{$c := .Data.C}}
+<h1>{{if $c.ID}}{{$c.Name}} <small class="muted">{{$c.Number}}</small>{{else}}Neuer Kunde{{end}}</h1>
+<form method="post" action="{{if $c.ID}}/customers/{{$c.ID}}{{else}}/customers{{end}}" class="card grid">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label class="span2">Firma / Name *<input name="name" value="{{$c.Name}}" required></label>
+  <label class="span2">Ansprechpartner<input name="contact" value="{{$c.Contact}}"></label>
+  <label class="span2">Straße und Hausnummer<input name="street" value="{{$c.Street}}"></label>
+  <label>PLZ<input name="zip" value="{{$c.Zip}}"></label>
+  <label>Ort<input name="city" value="{{$c.City}}"></label>
+  <label>Land (ISO, z. B. DE)<input name="country" value="{{$c.Country}}" maxlength="2"></label>
+  <label>E-Mail<input name="email" type="email" value="{{$c.Email}}"></label>
+  <label>USt-IdNr.<input name="vat_id" value="{{$c.VatID}}"></label>
+  <label>Leitweg-ID / Käuferreferenz<input name="buyer_ref" value="{{$c.BuyerRef}}"></label>
+  <label>Externe ID (z. B. Stripe)<input name="external_ref" value="{{$c.ExternalRef}}"></label>
+  <h3 class="span4">Zahlungsbedingungen</h3>
+  {{$s := .Data.S}}
+  <label>Zahlungsziel (Tage)<input name="payment_days" type="number" min="0" max="365" placeholder="{{$s.PaymentDays}}" value="{{if $c.OwnPaymentDays}}{{$c.PaymentDays}}{{end}}"><small>leer = Vorgabe ({{$s.PaymentDays}} Tage)</small></label>
+  <label>Skonto
+    <select name="skonto_mode">
+      <option value="" {{if eq $c.SkontoMode ""}}selected{{end}}>wie Vorgabe ({{if $s.SkontoBP}}{{rate $s.SkontoBP}} in {{$s.SkontoDays}} Tagen{{else}}keins{{end}})</option>
+      <option value="none" {{if eq $c.SkontoMode "none"}}selected{{end}}>kein Skonto</option>
+      <option value="own" {{if eq $c.SkontoMode "own"}}selected{{end}}>eigenes:</option>
+    </select></label>
+  <label>Skonto %<input name="skonto" inputmode="decimal" placeholder="–" value="{{if eq $c.SkontoMode "own"}}{{inRate $c.SkontoBP}}{{end}}"><small>nur bei „eigenes“</small></label>
+  <label>Skontofrist (Tage)<input name="skonto_days" type="number" min="0" max="365" value="{{if eq $c.SkontoMode "own"}}{{$c.SkontoDays}}{{end}}"></label>
+  {{with .Data.T}}<p class="span4 muted"><small>Neue Rechnungen an diesen Kunden: zahlbar in {{.PaymentDays}} Tagen{{if .SkontoBP}}, {{rate .SkontoBP}} Skonto bei Zahlung in {{.SkontoDays}} Tagen{{else}}, ohne Skonto{{end}}.
+    Bestehende Rechnungen behalten ihre Bedingungen.</small></p>{{end}}
+  <label class="span4">Notizen<textarea name="notes" rows="3">{{$c.Notes}}</textarea></label>
+  {{if $c.ID}}<label class="inline span4"><input type="checkbox" name="archived" value="1" {{if $c.Archived}}checked{{end}}> archiviert (nicht mehr in Auswahllisten)</label>{{end}}
+  <div class="actions span4">
+    <button class="primary">Speichern</button>
+    {{if $c.ID}}<a class="btn" href="/quotes/new?customer={{$c.ID}}">Angebot schreiben</a> <a class="btn" href="/invoices/new?customer={{$c.ID}}">Rechnung schreiben</a> <a class="btn" href="/recurring/new?customer={{$c.ID}}">Wiederkehrende Rechnung</a>{{end}}
+  </div>
+</form>
+{{if $c.ID}}
+{{template "portalCard" (dict2x "Kind" "customer" "ID" $c.ID "CSRF" $.CSRF "Back" (printf "/customers/%d" $c.ID))}}
+<h2>Rechnungen</h2>
+{{template "invoiceTable" .Data.Invoices}}
+{{end}}
+{{end}}

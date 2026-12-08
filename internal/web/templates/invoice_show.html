@@ -1,0 +1,259 @@
+{{define "content"}}
+{{$i := .Data.Inv}}
+<div class="row-head">
+  <h1>{{if eq $i.Kind "cancellation"}}Stornorechnung{{else}}Rechnung{{end}} {{$i.Number}}
+    {{if $i.RefundPending}}<span class="badge overdue">Erstattung offen</span>{{else if $i.Overdue}}<span class="badge overdue">überfällig</span>{{end}}{{if $i.PartlyPaid}} <span class="badge open">teilweise bezahlt</span>{{else if or $i.RefundPending $i.Overdue}}{{else if $i.WrittenOff}}<span class="badge writtenoff">ausgebucht</span>{{else}}<span class="badge {{$i.Status}}">{{statusLabel $i.Status}}</span>{{end}}</h1>
+  <div>
+    <a class="btn" href="/invoices/{{$i.ID}}/pdf" target="_blank" rel="noopener">PDF ansehen</a>
+    <a class="btn" href="/invoices/{{$i.ID}}/pdf?download=1">PDF laden</a>
+    <a class="btn" href="/invoices/{{$i.ID}}/xml">E-Rechnung (XML)</a>
+  </div>
+</div>
+<div class="cols">
+  <div class="card">
+    <h3>Empfänger</h3>
+    <p>{{$i.CustName}}<br>{{with $i.CustContact}}{{.}}<br>{{end}}{{$i.CustStreet}}<br>{{$i.CustZip}} {{$i.CustCity}} {{if ne $i.CustCountry "DE"}}({{$i.CustCountry}}){{end}}</p>
+    {{if $i.CustomerID}}<p><a href="/customers/{{$i.CustomerID}}">Kunde {{$i.CustNumber}} öffnen</a></p>{{end}}
+  </div>
+  <div class="card">
+    <h3>Daten</h3>
+    <dl>
+      <dt>Rechnungsdatum</dt><dd>{{date $i.IssueDate}}</dd>
+      <dt>Leistung</dt><dd>{{date $i.ServiceFrom}}{{if and $i.ServiceTo (ne $i.ServiceTo $i.ServiceFrom)}} – {{date $i.ServiceTo}}{{end}}</dd>
+      {{with $i.DueDate}}<dt>Fällig</dt><dd>{{date .}}</dd>{{end}}
+      {{with $i.TaxExemptNote}}<dt>Steuerbefreiung</dt><dd>{{.}}</dd>{{end}}
+      {{if $i.HasSkonto}}<dt>Skonto</dt><dd>{{rate $i.SkontoBP}} bis {{date $i.SkontoDate}}: {{eur $i.SkontoCents}} – zu zahlen {{eur $i.SkontoPayCents}}</dd>{{end}}
+      {{with $i.PaidAt}}<dt>{{if eq $i.Kind "cancellation"}}Erstattet am{{else}}Bezahlt am{{end}}</dt><dd>{{date .}}</dd>{{end}}
+      {{if and $i.PaidAt (not $i.IsDraft) (eq $i.Kind "invoice")}}{{with tenDayYear $i.PaidAt}}
+      <dt>EÜR-Jahr</dt><dd>
+        <form method="post" action="/invoices/{{$i.ID}}/eur-year" class="inline-form">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <select name="eur_year">
+            <option value="">{{slice $i.PaidAt 0 4}} – Jahr der Zahlung</option>
+            <option value="{{.}}" {{if eq $i.EURYear .}}selected{{end}}>{{.}} – wirtschaftlich zugehöriges Jahr</option>
+          </select>
+          <button class="small">ändern</button>
+        </form>
+        <small class="muted">10-Tage-Regel (§ 11 EStG): nur für regelmäßig wiederkehrende Einnahmen.</small></dd>
+      {{end}}{{end}}
+      {{with .Data.Quote}}<dt>Angebot</dt><dd><a href="/quotes/{{.ID}}">{{.Number}}</a></dd>{{end}}
+      {{if $i.CancelsID}}<dt>Storniert</dt><dd><a href="/invoices/{{$i.CancelsID}}">{{$i.CancelsNumber}}</a></dd>{{end}}
+      {{if $i.CancelledByID}}<dt>Storniert durch</dt><dd><a href="/invoices/{{$i.CancelledByID}}">Stornorechnung</a></dd>{{end}}
+      <dt>Festgeschrieben</dt><dd>{{datetime $i.FinalizedAt}}</dd>
+      <dt>Kategorie</dt><dd>
+        <form method="post" action="/invoices/{{$i.ID}}/category" class="inline-form">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <select name="category">{{range categories "revenue"}}<option value="{{.Key}}" {{if eq .Key $i.Category}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+          <button class="small">ändern</button>
+        </form></dd>
+      <dt>Quelle</dt><dd>{{$i.Source}}{{with $i.ExternalRef}} ({{.}}){{end}}{{if $i.RecurringID}} · <a href="/recurring/{{$i.RecurringID}}">Vorlage</a>{{end}}</dd>
+    </dl>
+  </div>
+</div>
+<table class="list">
+<thead><tr><th>Pos.</th><th>Beschreibung</th><th class="num">Menge</th><th>Einheit</th><th class="num">Einzelpreis{{if $i.PricesGross}} brutto{{end}}</th>{{if not $i.SmallBusiness}}<th class="num">USt.</th>{{end}}{{if $i.HasLineDiscount}}<th class="num">Rabatt</th>{{end}}<th class="num">Gesamt{{if $i.PricesGross}} brutto{{end}}</th></tr></thead>
+<tbody>
+{{range $i.Items}}<tr><td>{{.Pos}}</td><td class="pre">{{.Description}}</td><td class="num">{{qty .QtyMilli}}</td><td>{{.Unit}}</td><td class="num">{{eur .PriceCents}}</td>{{if not $i.SmallBusiness}}<td class="num">{{rate .RateBP}}</td>{{end}}{{if $i.HasLineDiscount}}<td class="num">{{if .DiscountBP}}{{rate .DiscountBP}}{{end}}</td>{{end}}<td class="num">{{eur .LineAmount}}</td></tr>{{end}}
+</tbody>
+</table>
+<div class="totals">
+  {{if $i.DiscountBP}}
+  <div><span>Zwischensumme{{if and $i.PricesGross (not $i.SmallBusiness)}} brutto{{end}}</span><span>{{eur $i.Subtotal}}</span></div>
+  <div><span>abzgl. {{rate $i.DiscountBP}} Rabatt</span><span>{{eur $i.TotalDiscount}}</span></div>
+  {{end}}
+  {{if not $i.SmallBusiness}}
+  <div><span>Netto</span><span>{{eur $i.NetCents}}</span></div>
+  {{range $i.TaxGroups}}<div><span>USt. {{rate .RateBP}} auf {{eur .Base}}</span><span>{{eur .Tax}}</span></div>{{end}}
+  {{end}}
+  <div><span>Gesamtbetrag</span><strong>{{eur $i.GrossCents}}</strong></div>
+  {{if $i.PaidCents}}<div><span>{{if eq $i.Kind "cancellation"}}erstattet{{else}}bezahlt{{end}}</span><span>{{eur $i.PaidCents}}</span></div>{{end}}
+  {{if $i.SkontoTakenCents}}<div><span>Skonto abgezogen</span><span>{{eur $i.SkontoTakenCents}}</span></div>{{end}}
+  {{if $i.WrittenOffCents}}<div><span>als Forderungsausfall ausgebucht</span><span>{{eur $i.WrittenOffCents}}</span></div>{{end}}
+  {{if $i.OpenCents}}<div><span>{{if eq $i.Kind "cancellation"}}noch zu erstatten{{else}}offen{{end}}</span><strong>{{eur $i.OpenCents}}</strong></div>{{end}}
+</div>
+
+{{with .Data.Payments}}
+<h2>{{if eq $i.Kind "cancellation"}}Erstattungen{{else}}Zahlungen{{end}}</h2>
+<table class="list">
+<thead><tr><th>Datum</th><th class="num">Betrag</th><th class="num">davon netto</th><th class="num">davon USt.</th><th>Quelle</th><th>Notiz</th><th></th></tr></thead>
+<tbody>
+{{range .}}<tr><td>{{date .PaidOn}}</td><td class="num">{{eur .AmountCents}}</td><td class="num">{{eur .NetCents}}</td><td class="num">{{eur .TaxCents}}</td>
+  <td>{{paymentSource .Source}}{{if .BankTxID}} <a href="/bank?status=matched">(Buchung)</a>{{end}}</td><td>{{.Note}}</td>
+  <td>{{if ne $i.Status "cancelled"}}<form method="post" action="/payments/{{.ID}}/delete" class="inline-form"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="link" data-confirm="Zahlung über {{eur .AmountCents}} vom {{date .PaidOn}} zurücknehmen?">zurücknehmen</button></form>{{end}}</td></tr>{{end}}
+</tbody>
+</table>
+<p class="muted">Jede Zahlung zählt in der EÜR an ihrem Tag; Netto und Umsatzsteuer werden anteilig aufgeteilt.</p>
+{{end}}
+{{with .Data.Deduction}}
+<div class="card">
+  {{if eq .Kind "bad_debt"}}
+  <p>Als Forderungsausfall ausgebucht: <strong>{{eur .AmountCents}}</strong>{{if not $i.SmallBusiness}} (davon netto {{eur .NetCents}}, USt. {{eur .TaxCents}}){{end}} am {{date .OnDate}}{{with .Note}} · {{.}}{{end}}.
+    Der Betrag ist nie geflossen und zählt deshalb weder als Einnahme noch als Ausgabe in der EÜR.{{if not $i.SmallBusiness}} Entgelt und Umsatzsteuer
+    sind entsprechend berichtigt (§ 17 Abs. 2 Nr. 1 UStG).{{end}} Zahlt der Kunde doch noch, die Ausbuchung zurücknehmen und die Zahlung erfassen.</p>
+  {{if eq $i.Status "paid"}}<form method="post" action="/invoices/{{$i.ID}}/writeoff/delete" class="inline-form">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <button class="link" data-confirm="Ausbuchung zurücknehmen? Die Rechnung ist danach wieder offen.">Ausbuchung zurücknehmen</button>
+  </form>{{end}}
+  {{else}}
+  <p>Skonto abgezogen: <strong>{{eur .AmountCents}}</strong> (davon netto {{eur .NetCents}}, USt. {{eur .TaxCents}}) zum {{date .OnDate}}{{with .Note}} · {{.}}{{end}}.
+    Der Abzug ist keine Einnahme; Entgelt und Umsatzsteuer mindern sich entsprechend (§ 17 UStG).</p>
+  {{if eq $i.Status "paid"}}<form method="post" action="/invoices/{{$i.ID}}/skonto/delete" class="inline-form">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <button class="link" data-confirm="Skontoabzug zurücknehmen? Die Rechnung ist danach wieder offen.">Skonto zurücknehmen</button>
+  </form>{{end}}
+  {{end}}
+</div>
+{{end}}
+{{if $i.SkontoFits}}
+<div class="card actions-card">
+  <p>Der offene Rest von <strong>{{eur $i.OpenCents}}</strong> passt zum vereinbarten Skonto ({{rate $i.SkontoBP}} = {{eur $i.SkontoCents}}).
+    {{if not ($i.SkontoInTime .Data.LastPayment)}}<strong>Achtung:</strong> Die Zahlung kam nach Ablauf der Skontofrist ({{date $i.SkontoDate}}). Ob du den Abzug akzeptierst, entscheidest du.{{end}}</p>
+  <form method="post" action="/invoices/{{$i.ID}}/skonto" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button class="primary">Rest als Skonto ausbuchen</button>
+  </form>
+</div>
+{{end}}
+
+{{if and (eq $i.Kind "cancellation") (or $i.RefundPending $i.PaidAt)}}
+<div class="card actions-card">
+  {{if $i.RefundPending}}
+  <p>Die stornierte Rechnung war bereits bezahlt. Der Betrag zählt in der EÜR erst, wenn er tatsächlich erstattet ist
+    (Abflussprinzip, § 11 EStG). Am einfachsten die Rückzahlung in der Bankliste zuordnen – oder hier das Datum eintragen.</p>
+  <form method="post" action="/invoices/{{$i.ID}}/paid" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="paid" value="1">
+    <input type="date" name="paid_at" value="{{.Data.Today}}" aria-label="Erstattet am">
+    <button class="primary">Als erstattet markieren</button>
+  </form>
+  {{else}}
+  <form method="post" action="/invoices/{{$i.ID}}/paid" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="paid" value="0">
+    <button>Erstattung zurücknehmen</button>
+  </form>
+  {{end}}
+</div>
+{{end}}
+{{if eq $i.Kind "invoice"}}
+<div class="card actions-card">
+  {{if eq $i.Status "open"}}
+  <form method="post" action="/invoices/{{$i.ID}}/paid" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="paid" value="1">
+    <input type="date" name="paid_at" value="{{.Data.Today}}" aria-label="Zahlungsdatum">
+    <input name="amount" inputmode="decimal" value="{{inCents $i.OpenCents}}" aria-label="Betrag" class="amount">
+    <button class="primary">Zahlung erfassen</button>
+  </form>
+  <small class="muted">Voller offener Betrag = bezahlt; weniger = Teilzahlung.</small>
+  {{else if and (eq $i.Status "paid") (or $i.PaidCents (not $i.WrittenOff))}}
+  <form method="post" action="/invoices/{{$i.ID}}/paid" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="paid" value="0">
+    <button>Zahlung zurücknehmen</button>
+  </form>
+  {{end}}
+  <form method="post" action="/invoices/{{$i.ID}}/copy" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><button>Als neuen Entwurf kopieren</button>
+  </form>
+  {{if ne $i.Status "cancelled"}}
+  <form method="post" action="/invoices/{{$i.ID}}/cancel" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button class="danger" data-confirm="Rechnung {{$i.Number}} stornieren? Es wird eine Stornorechnung mit eigener Nummer erzeugt.">Stornieren</button>
+  </form>
+  {{end}}
+</div>
+{{if $i.CanWriteOff}}
+<details class="card" id="ausfall">
+  <summary>Forderungsausfall ausbuchen</summary>
+  <p class="muted">Wenn der Kunde endgültig nicht zahlt (z. B. Insolvenz, erfolglose Vollstreckung, Verjährung), den offenen Rest von
+    <strong>{{eur $i.OpenCents}}</strong> ausbuchen. Die Rechnung bleibt unverändert, gilt aber als erledigt und wird nicht mehr gemahnt.
+    Der Betrag ist nie geflossen und zählt deshalb nicht in der EÜR.{{if not $i.SmallBusiness}} Die Umsatzsteuer darauf wird berichtigt
+    (§ 17 Abs. 2 Nr. 1 UStG).{{end}} Für Rechnungen, die von Anfang an falsch waren, stattdessen stornieren.
+    <small>Hilfe, keine Steuerberatung: Ob eine Forderung uneinbringlich ist, im Zweifel mit der Steuerberatung klären.</small></p>
+  <form method="post" action="/invoices/{{$i.ID}}/writeoff" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="date" name="date" value="{{.Data.Today}}" max="{{.Data.Today}}" aria-label="Datum der Ausbuchung" required>
+    <input name="note" maxlength="500" placeholder="Grund, z. B. Insolvenz" aria-label="Grund">
+    <button class="danger" data-confirm="Offenen Rest von {{eur $i.OpenCents}} als Forderungsausfall ausbuchen?">Ausbuchen</button>
+  </form>
+</details>
+{{end}}
+{{end}}
+
+{{with .Data.Dunning}}{{if or .List .Levels}}
+<h2 id="mahnungen">Mahnungen</h2>
+{{with .List}}
+<table class="list">
+<thead><tr><th>Schreiben</th><th>Datum</th><th>Frist</th><th class="num">Offen</th><th class="num">Gebühren</th><th class="num">Gesamt</th><th>Versand</th><th></th></tr></thead>
+<tbody>
+{{range .}}<tr><td>{{.Name}}</td><td>{{date .IssueDate}}</td><td>{{date .DueDate}}</td><td class="num">{{eur .OpenCents}}</td>
+  <td class="num">{{eur .FeesCents}}</td><td class="num">{{eur .TotalCents}}</td>
+  <td>{{if .SentAt}}<span class="badge paid">versendet {{datetime .SentAt}}</span>{{else}}<span class="muted">nicht versendet</span>{{end}}</td>
+  <td><a href="/dunnings/{{.ID}}/pdf" target="_blank">PDF</a> · <a href="/dunnings/{{.ID}}/pdf?download=1">{{template "icon" "download"}}</a></td></tr>{{end}}
+</tbody>
+</table>
+{{end}}
+{{with .Levels}}
+<div class="card actions-card">
+  <form method="post" action="/invoices/{{$i.ID}}/dunnings" class="inline-form">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <select name="level" aria-label="Mahnstufe">{{range .}}<option value="{{.Level}}">{{.Name}}{{if .Fee}} (Gebühr {{eur .Fee}}){{end}}</option>{{end}}</select>
+    <input type="date" name="issue_date" value="{{$.Data.Today}}" aria-label="Datum des Schreibens">
+    <button class="primary">Mahnschreiben erstellen</button>
+  </form>
+  <small class="muted">Das Schreiben wird als PDF gespeichert und lässt sich danach nicht mehr ändern.</small>
+</div>
+{{end}}
+{{with .Last}}
+<details class="card" {{if not .SentAt}}open{{end}}>
+  <summary><strong>{{.Name}} per E-Mail versenden</strong>{{with .SentAt}} <span class="badge paid">versendet {{datetime .}}</span>{{end}}</summary>
+  {{if $.Data.MailOK}}
+  <form method="post" action="/dunnings/{{.ID}}/send" class="mail-form">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <label>An<input name="to" value="{{$i.CustEmail}}" required placeholder="kunde@example.de"><small>mehrere Adressen mit Komma trennen</small></label>
+    {{template "mailCopies" $.Data.BCC}}
+    <label>Betreff<input name="subject" value="{{$.Data.Dunning.MailSubject}}" required></label>
+    <label>Text<textarea name="body" rows="8">{{$.Data.Dunning.MailBody}}</textarea></label>
+    <p class="muted">Anhänge: {{.Name}} und Rechnung {{$i.Number}} als PDF</p>
+    <div class="actions"><button class="primary" {{if .SentAt}}data-confirm="Dieses Schreiben wurde schon versendet. Erneut senden?"{{end}}>Senden</button></div>
+  </form>
+  {{else}}
+  <p class="muted">Der Mailversand ist noch nicht eingerichtet (siehe <a href="/settings">Einstellungen</a>). Das PDF lässt sich auch ausdrucken und per Post schicken.</p>
+  {{end}}
+</details>
+{{end}}
+{{end}}{{end}}
+
+{{with .Data.Pending}}
+<div class="flash error">Automatischer Versand nicht möglich: {{.Problem}}. Bitte unten von Hand senden oder auf anderem Weg zustellen.
+  <form method="post" action="/invoices/{{$i.ID}}/pending/dismiss" class="inline-form">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="small">Anders zugestellt – Hinweis erledigt</button>
+  </form>
+</div>
+{{end}}
+{{if ne $i.Status "cancelled"}}
+<details class="card" {{if not $i.SentAt}}open{{end}}>
+  <summary><strong>Per E-Mail versenden</strong>{{with $i.SentAt}} <span class="badge paid">versendet {{datetime .}}</span>{{end}}</summary>
+  {{if .Data.MailOK}}
+  <form method="post" action="/invoices/{{$i.ID}}/send" class="mail-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label>An<input name="to" value="{{$i.CustEmail}}" required placeholder="kunde@example.de"><small>mehrere Adressen mit Komma trennen</small></label>
+    {{template "mailCopies" .Data.BCC}}
+    <label>Betreff<input name="subject" value="{{.Data.MailSubject}}" required></label>
+    <label>Text<textarea name="body" rows="8">{{.Data.MailBody}}</textarea></label>
+    <p class="muted">Anhänge: {{$i.Number}}.pdf (mit eingebetteter E-Rechnung) und {{$i.Number}}.xml</p>
+    <div class="actions"><button class="primary" {{if $i.SentAt}}data-confirm="Diese Rechnung wurde schon versendet. Erneut senden?"{{end}}>Senden</button></div>
+  </form>
+  {{else}}
+  <p class="muted">Der Mailversand ist noch nicht eingerichtet (siehe <a href="/settings">Einstellungen</a>).</p>
+  {{end}}
+</details>
+{{end}}
+{{if not $i.IsDraft}}{{template "portalCard" (dict2x "Kind" "invoice" "ID" $i.ID "CSRF" $.CSRF "Back" (printf "/invoices/%d" $i.ID))}}{{end}}
+{{template "mailLog" .Data.MailLog}}
+
+{{with .Data.Txs}}
+<h2>Zugeordnete Zahlungen</h2>
+<table class="list"><tbody>
+{{range .}}<tr><td>{{date .BookingDate}}</td><td>{{.Counterparty}}</td><td>{{.Purpose}}</td><td class="num">{{eur .AmountCents}}</td></tr>{{end}}
+</tbody></table>
+{{end}}
+<p class="muted">Festgeschriebene Rechnungen sind unveränderlich (GoBD). Korrekturen erfolgen per Storno und neuer Rechnung.</p>
+{{end}}

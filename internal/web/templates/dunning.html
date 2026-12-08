@@ -1,0 +1,33 @@
+{{define "content"}}
+<div class="row-head">
+  <h1>Mahnwesen</h1>
+</div>
+<p class="muted">Überfällige offene Rechnungen, älteste Fälligkeit zuerst. Der nächste Schritt ist fällig, wenn noch nicht
+  gemahnt wurde oder die Frist des letzten Schreibens abgelaufen ist. Erstellte Schreiben werden unveränderlich
+  gespeichert; ansehen und versenden auf der Rechnungsseite. Gebühren und Texte unter
+  <a href="/settings#mahnwesen">Einstellungen</a>.</p>
+<table class="list">
+<thead><tr><th>Rechnung</th><th>Kunde</th><th>Fällig</th><th class="num">Tage</th><th class="num">Offen</th><th>Letztes Schreiben</th><th>Nächster Schritt</th></tr></thead>
+<tbody>
+{{range .Data.List}}
+<tr>
+  <td><a href="/invoices/{{.ID}}">{{.Number}}</a></td>
+  <td>{{.CustName}}</td>
+  <td>{{date .DueDate}}</td>
+  <td class="num">{{.DaysOverdue}}</td>
+  <td class="num">{{eur .OpenCents}}</td>
+  <td>{{with .Last}}{{.Name}} vom {{date .IssueDate}}, Frist {{date .DueDate}}{{if not .SentAt}} <span class="badge overdue">nicht versendet</span>{{end}}{{else}}<span class="muted">–</span>{{end}}</td>
+  <td>{{if lt .NextLevel 0}}<span class="muted">alle Stufen ausgeschöpft – gerichtliches Mahnverfahren oder Inkasso prüfen</span>
+    {{else if .Due}}<form method="post" action="/invoices/{{.ID}}/dunnings" class="inline-form">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="back" value="dunning">
+      <input type="hidden" name="level" value="{{.NextLevel}}"><input type="hidden" name="issue_date" value="{{$.Data.Today}}">
+      <button class="primary">{{.NextName}} erstellen</button>{{if .Suggest}} <span class="badge overdue">vorgeschlagen</span>{{else}} <small class="muted">Vorschlag ab {{date .SuggestFrom}}</small>{{end}}</form>
+    {{else}}<span class="muted">{{.NextName}} ab {{with .Last}}{{date .DueDate}}{{end}} (Frist läuft)</span>{{end}}</td>
+</tr>
+{{else}}
+<tr><td colspan="7" class="muted">Keine überfälligen Rechnungen.</td></tr>
+{{end}}
+</tbody>
+{{if .Data.List}}<tfoot><tr><td colspan="4">Summe offen ({{.Data.DueCount}} mit fälligem nächstem Schritt)</td><td class="num">{{eur .Data.Sum}}</td><td colspan="2"></td></tr></tfoot>{{end}}
+</table>
+{{end}}

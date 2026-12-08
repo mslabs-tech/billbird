@@ -1,0 +1,13 @@
+{{define "content"}}
+<h1>Änderungsprotokoll</h1>
+<table class="list">
+<thead><tr><th>Zeit</th><th>Wer</th><th>Aktion</th><th>Objekt</th><th>Details</th></tr></thead>
+<tbody>
+{{range .Data}}
+<tr><td>{{datetime .TS}}</td><td>{{.Actor}}</td><td>{{.Action}}</td>
+<td>{{if eq .Entity "invoice"}}<a href="/invoices/{{.EntityID}}">Rechnung #{{.EntityID}}</a>{{else if eq .Entity "customer"}}<a href="/customers/{{.EntityID}}">Kunde #{{.EntityID}}</a>{{else if .EntityID}}{{.Entity}} #{{.EntityID}}{{end}}</td>
+<td>{{.Detail}}</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}

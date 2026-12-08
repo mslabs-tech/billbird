@@ -1,0 +1,91 @@
+{{define "content"}}
+{{$d := .Data}}{{$s := $d.S}}
+<div class="row-head"><h1>Stripe</h1>
+  {{if $d.Configured}}<form method="post" action="/stripe/sync"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="primary">{{template "icon" "refresh-cw"}} Jetzt abrufen</button></form>{{end}}
+</div>
+
+{{if not $d.Configured}}
+<div class="card">
+  <p>Mit der Stripe-Anbindung übernimmt Billbird Zahlungen, Gebühren, Erstattungen und Auszahlungen aus deinem Stripe-Konto:</p>
+  <ul>
+    <li>zu jeder Zahlung eine bezahlte Rechnung (oder Verknüpfung mit einer Rechnung, die dein Shop schon über die API angelegt hat),</li>
+    <li>die Stripe-Gebühren als ein Ausgabe-Beleg je Monat,</li>
+    <li>volle Erstattungen als Stornorechnung mit Erstattungsdatum,</li>
+    <li>Auszahlungen auf dein Bankkonto werden der Bankbuchung zugeordnet – als Geldtransit, nicht als Einnahme.</li>
+  </ul>
+  <p>Einrichten: in Stripe unter <em>Entwickler → API-Schlüssel</em> einen <strong>eingeschränkten Schlüssel</strong> mit Leserechten
+    für „Balance“, „Charges“, „Refunds“ und „Payouts“ anlegen und als <code>ERP_STRIPE_KEY</code> (oder als Datei über
+    <code>ERP_STRIPE_KEY_FILE</code>) setzen, dann den Container neu starten. Siehe Handbuch, <code>docs/stripe.md</code>.</p>
+</div>
+{{else}}
+<div class="card">
+  <p>{{if $d.Live}}<span class="badge paid">Live-Modus</span>{{else}}<span class="badge open">Testmodus</span>{{end}}
+    {{if not $d.Restricted}}<span class="badge overdue">Voller Geheimschlüssel</span> Empfohlen ist ein eingeschränkter Schlüssel (rk_…) nur mit Leserechten.{{end}}</p>
+  <p>Letzter Abruf: {{with $d.State.LastSyncAt}}{{datetime .}}{{else}}noch nie{{end}} · automatisch etwa alle {{$d.Every}} Stunden.
+    {{with $d.State.LastError}}<br><span class="negative">Fehler: {{.}}</span>{{end}}</p>
+  {{if $d.Webhook}}
+  <p>Benachrichtigungen (Webhook): aktiv – Adresse <code>{{$d.WebhookURL}}</code>.
+    Letzte Benachrichtigung: {{with $d.State.LastWebhookAt}}{{datetime .}} ({{$d.State.LastWebhookType}}){{else}}noch keine{{end}}.</p>
+  {{else}}
+  <p class="muted"><small>Sofort statt alle {{$d.Every}} Stunden: in Stripe unter <em>Entwickler → Webhooks</em> einen Endpunkt
+    <code>{{$d.WebhookURL}}</code> anlegen (Ereignisse z. B. <code>charge.succeeded</code>, <code>charge.refunded</code>,
+    <code>payout.paid</code>) und dessen Signaturgeheimnis als <code>ERP_STRIPE_WEBHOOK_SECRET_FILE</code> setzen. Siehe Handbuch, <code>docs/stripe.md</code>.</small></p>
+  {{end}}
+  <p class="muted"><small>Zahlungsdatum der Rechnungen ist der Tag der Zahlung bei Stripe (Gutschrift im Stripe-Guthaben). Kunden
+    im Ausland, fehlende Namen oder Beschreibungen und Teilerstattungen werden nicht automatisch verbucht, sondern unten zur
+    Prüfung aufgeführt. Stripe-Gebühren werden ohne Vorsteuer erfasst – prüfe die monatliche Gebührenrechnung von Stripe:
+    weist sie „Reverse Charge“ aus, schuldest du die Umsatzsteuer darauf nach § 13b UStG (auch als Kleinunternehmer).
+    Hilfe, keine Steuerberatung.</small></p>
+</div>
+{{end}}
+
+<form method="post" action="/stripe/settings" class="card grid">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <h3 class="span4">Einstellungen</h3>
+  <label>Übernehmen ab<input type="date" name="stripe_from" value="{{$s.StripeFrom}}"><small>leer = letzte 90 Tage</small></label>
+  <label class="span3">Leistungsbeschreibung, wenn die Zahlung keine hat<input name="stripe_item_text" value="{{$s.StripeItemText}}" placeholder="z. B. Abonnement laut Bestellung">
+    <small>Vorrang hat das Metadatum <code>invoice_description</code>, dann die Beschreibung der Zahlung in Stripe.</small></label>
+  <label class="span2">Erlöskategorie<select name="stripe_category"><option value="">Umsatzerlöse</option>{{range categories "revenue"}}<option value="{{.Key}}" {{if eq .Key $s.StripeCategory}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+  <label class="span2">Kategorie für Gebühren<select name="stripe_fee_category"><option value="">Kontoführung, Zahlungsgebühren</option>{{range categories "expense"}}<option value="{{.Key}}" {{if eq .Key $s.StripeFeeCategory}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+  <label class="inline span4"><input type="checkbox" name="stripe_draft_only" value="1" {{if $s.StripeDraftOnly}}checked{{end}}> Rechnungen nur als Entwurf anlegen (vor dem Festschreiben selbst prüfen)</label>
+  <label class="inline span4"><input type="checkbox" name="stripe_send_mail" value="1" {{if $s.StripeSendMail}}checked{{end}}> Neue Rechnungen sofort per E-Mail an den Kunden schicken (PDF und E-Rechnung, Text aus den E-Mail-Einstellungen){{if not $d.MailEnabled}} – <strong>E-Mail-Versand ist noch nicht eingerichtet</strong>{{end}}</label>
+  <div class="actions span4"><button class="primary">Speichern</button></div>
+</form>
+
+{{if $d.Manual}}
+<h2>Zu prüfen</h2>
+<table class="list">
+<thead><tr><th>Datum</th><th>Art</th><th class="num">Betrag</th><th>Hinweis</th><th></th></tr></thead>
+<tbody>
+{{range $d.Manual}}
+<tr><td>{{date .Date}}</td><td>{{.Type}}</td><td class="num">{{eur .AmountCents}}</td>
+  <td>{{.Note}}{{if .InvoiceID}} · <a href="/invoices/{{.InvoiceID}}">{{if .InvoiceNo}}{{.InvoiceNo}}{{else}}Entwurf{{end}}</a>{{end}}{{if .ReceiptID}} · <a href="/receipts/{{.ReceiptID}}">{{.ReceiptNo}}</a>{{end}}<br><small class="muted">{{.ID}}</small></td>
+  <td><form method="post" action="/stripe/tx/{{.ID}}/done" class="inline-form"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <input name="note" placeholder="Notiz (optional)" maxlength="500"><button class="small">erledigt</button></form></td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+
+{{if $d.Open}}
+<h2>Auszahlungen ohne Bankbuchung</h2>
+<table class="list">
+<thead><tr><th>Datum</th><th class="num">Betrag</th><th>Hinweis</th></tr></thead>
+<tbody>{{range $d.Open}}<tr><td>{{date .Date}}</td><td class="num">{{eur (negate .AmountCents)}}</td><td>{{.Note}}</td></tr>{{end}}</tbody>
+</table>
+{{end}}
+
+{{if $d.Recent}}
+<h2>Letzte Bewegungen</h2>
+<table class="list">
+<thead><tr><th>Datum</th><th>Art</th><th class="num">Betrag</th><th class="num">Gebühr</th><th>Status</th><th>Verknüpft</th></tr></thead>
+<tbody>
+{{range $d.Recent}}
+<tr><td>{{date .Date}}</td><td>{{.Type}}</td><td class="num">{{eur .AmountCents}}</td><td class="num">{{if .FeeCents}}{{eur .FeeCents}}{{end}}</td>
+  <td>{{if eq .Status "done"}}<span class="badge paid">erledigt</span>{{else if eq .Status "open"}}<span class="badge open">offen</span>{{else if eq .Status "manual"}}<span class="badge overdue">prüfen</span>{{else}}{{.Status}}{{end}}</td>
+  <td>{{if .InvoiceID}}<a href="/invoices/{{.InvoiceID}}">{{if .InvoiceNo}}{{.InvoiceNo}}{{else}}Entwurf{{end}}</a>{{end}}{{if .ReceiptID}}<a href="/receipts/{{.ReceiptID}}">{{.ReceiptNo}}</a>{{end}}{{if .BankTxID}}<a href="/bank?status=all">Bankbuchung</a>{{end}}</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+{{end}}

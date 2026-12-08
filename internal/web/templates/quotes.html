@@ -1,0 +1,32 @@
+{{define "content"}}
+<div class="row-head">
+  <h1>Angebote</h1>
+  <div>
+    <a class="btn" href="/quotes/export.csv?status={{.Data.Filter.Status}}{{with .Data.Filter.Year}}&amp;jahr={{.}}{{end}}">CSV-Export</a>
+    <a class="btn primary" href="/quotes/new">{{template "icon" "plus"}}Neues Angebot</a>
+  </div>
+</div>
+<nav class="tabs">
+{{range .Data.Tabs}}<a href="/quotes?status={{.Key}}" {{if eq .Key $.Data.Filter.Status}}class="active"{{end}}>{{.Label}}</a>{{end}}
+</nav>
+<table class="list">
+<thead><tr><th>Nr.</th><th>Datum</th><th>Kunde</th><th>Betreff</th><th class="num">Brutto</th><th>Status</th><th>Gültig bis</th></tr></thead>
+<tbody>
+{{range .Data.List}}
+<tr class="click" data-href="/quotes/{{.ID}}">
+  <td><a href="/quotes/{{.ID}}">{{if .Number}}{{.Number}}{{else}}<em>Entwurf #{{.ID}}</em>{{end}}</a></td>
+  <td>{{date .IssueDate}}</td>
+  <td>{{.CustName}}</td>
+  <td>{{.Subject}}</td>
+  <td class="num">{{eur .GrossCents}}</td>
+  <td>{{if .Expired}}<span class="badge overdue">abgelaufen</span>{{else}}<span class="badge quote-{{.Status}}">{{quoteStatus .Status}}</span>{{end}}{{with .InvoiceNumber}} <small class="muted">{{.}}</small>{{end}}</td>
+  <td>{{date .ValidUntil}}</td>
+</tr>
+{{else}}
+<tr><td colspan="7" class="muted">Keine Angebote.</td></tr>
+{{end}}
+</tbody>
+{{if .Data.List}}<tfoot><tr><td colspan="4">Summe</td><td class="num">{{eur .Data.Sum}}</td><td colspan="2"></td></tr></tfoot>{{end}}
+</table>
+<p class="muted">Angebote sind keine Rechnungen: Sie zählen weder in der EÜR noch bei offenen Posten. Erst die daraus erstellte Rechnung zählt.</p>
+{{end}}

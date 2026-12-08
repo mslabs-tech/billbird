@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Billbird</title>
+  <rect width="64" height="64" rx="16" fill="#c5f26a"/>
+  <path d="M49.5 18.5 L58 23 L49.5 26.5 Z" fill="#5a3fd8"/>
+  <path d="M10 47 C17 44 21 37 25 32 C29 27 33 24 33 21 C33 14.5 38 11 43 11 C48.5 11 52 15 52 21 C52 27 50 31 47 36 C42 45 33 51 22 51 C17 51 13 49.5 10 47 Z" fill="#17132b"/>
+  <circle cx="44.5" cy="19.5" r="2.6" fill="#c5f26a"/>
+  <g transform="rotate(-14 31 41)">
+    <path d="M22 34 H36 L40 38 V48 H22 Z" fill="#5a3fd8"/>
+    <path d="M36 34 V38 H40" fill="#9d8aff"/>
+    <path d="M25.5 39.5 H33 M25.5 43.5 H36" stroke="#c5f26a" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

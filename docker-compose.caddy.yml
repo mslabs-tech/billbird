@@ -1,0 +1,40 @@
+# Optional: Caddy als Reverse Proxy mit automatischem HTTPS vor Billbird.
+# Für einen Server, auf dem die Ports 80 und 443 noch frei sind (kein anderer Webserver).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d
+#
+# Voraussetzungen: BILLBIRD_DOMAIN und ERP_BASE_URL in der .env (siehe .env.example), der DNS-Eintrag der
+# Domain zeigt auf diesen Server, Ports 80 und 443 sind in der Firewall offen. Siehe docs/einrichtung.md.
+services:
+  caddy:
+    image: caddy:2
+    container_name: billbird-caddy
+    restart: unless-stopped
+    depends_on:
+      - billbird
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      BILLBIRD_DOMAIN: ${BILLBIRD_DOMAIN:?BILLBIRD_DOMAIN in der .env setzen, z. B. billbird.example.de}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Zertifikate und Schlüssel – bleiben über Neustarts erhalten (sonst neue Anfrage bei Let's Encrypt)
+      - caddy-data:/data
+      - caddy-config:/config
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+volumes:
+  caddy-data:
+  caddy-config:

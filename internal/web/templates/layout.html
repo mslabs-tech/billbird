@@ -1,0 +1,64 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<title>{{.Title}} · Billbird</title>
+<link rel="preload" href="/static/fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg?v={{assetVersion}}">
+<link rel="stylesheet" href="/static/app.css?v={{assetVersion}}">
+<script src="/static/app.js?v={{assetVersion}}" defer></script>
+</head>
+{{if .User}}
+<body class="app{{if .User.ReadOnly}} readonly{{end}}">
+<aside class="sidebar">
+  <a class="brand" href="/"><img class="brand-mark" src="/static/logo.svg?v={{assetVersion}}" alt=""><span>Billbird</span></a>
+  <form class="quicksearch" method="get" action="/search" role="search">
+    {{template "icon" "search"}}<input type="search" name="q" placeholder="Suchen …" aria-label="Schnellsuche (Taste /)" aria-keyshortcuts="/" {{if eq .Nav "search"}}value="{{.Data.Q}}"{{end}}>
+  </form>
+  <nav class="nav" aria-label="Hauptnavigation">
+    <a href="/" {{if eq .Nav "dashboard"}}class="active" aria-current="page"{{end}}>{{template "icon" "layout-dashboard"}}<span>Übersicht</span>{{if .Urgent}}<span class="nav-badge" title="{{.Urgent}} Hinweis(e) zu erledigen" aria-label="{{.Urgent}} Hinweis(e) zu erledigen">{{.Urgent}}</span>{{end}}</a>
+    <span class="nav-label">Verkauf</span>
+    <a href="/quotes" {{if eq .Nav "quotes"}}class="active" aria-current="page"{{end}}>{{template "icon" "pencil"}}<span>Angebote</span></a>
+    <a href="/invoices" {{if eq .Nav "invoices"}}class="active" aria-current="page"{{end}}>{{template "icon" "file-text"}}<span>Rechnungen</span></a>
+    <a href="/dunning" {{if eq .Nav "dunning"}}class="active" aria-current="page"{{end}}>{{template "icon" "circle-alert"}}<span>Mahnwesen</span></a>
+    <a href="/outbox" {{if eq .Nav "outbox"}}class="active" aria-current="page"{{end}}>{{template "icon" "send"}}<span>Postausgang</span></a>
+    <a href="/recurring" {{if eq .Nav "recurring"}}class="active" aria-current="page"{{end}}>{{template "icon" "repeat"}}<span>Wiederkehrend</span></a>
+    <a href="/articles" {{if eq .Nav "articles"}}class="active" aria-current="page"{{end}}>{{template "icon" "tags"}}<span>Artikel</span></a>
+    <a href="/customers" {{if eq .Nav "customers"}}class="active" aria-current="page"{{end}}>{{template "icon" "users"}}<span>Kunden</span></a>
+    <span class="nav-label">Finanzen</span>
+    <a href="/bank" {{if eq .Nav "bank"}}class="active" aria-current="page"{{end}}>{{template "icon" "landmark"}}<span>Bank</span></a>
+    <a href="/stripe" {{if eq .Nav "stripe"}}class="active" aria-current="page"{{end}}>{{template "icon" "wallet"}}<span>Stripe</span></a>
+    <a href="/receipts" {{if eq .Nav "receipts"}}class="active" aria-current="page"{{end}}>{{template "icon" "receipt"}}<span>Belege</span></a>
+    <a href="/suppliers" {{if eq .Nav "suppliers"}}class="active" aria-current="page"{{end}}>{{template "icon" "truck"}}<span>Lieferanten</span></a>
+    <a href="/reports" {{if eq .Nav "reports"}}class="active" aria-current="page"{{end}}>{{template "icon" "trending-up"}}<span>Auswertungen</span></a>
+    <a href="/reports/euer" {{if eq .Nav "euer"}}class="active" aria-current="page"{{end}}>{{template "icon" "chart-column"}}<span>EÜR</span></a>
+    <span class="nav-label">System</span>
+    <a href="/rules" {{if eq .Nav "rules"}}class="active" aria-current="page"{{end}}>{{template "icon" "git-branch"}}<span>Regeln</span></a>
+    <a href="/settings" {{if eq .Nav "settings"}}class="active" aria-current="page"{{end}}>{{template "icon" "settings"}}<span>Einstellungen</span></a>
+    {{if not .User.ReadOnly}}<a href="/backup" {{if eq .Nav "backup"}}class="active" aria-current="page"{{end}}>{{template "icon" "database-backup"}}<span>Datensicherung</span></a>{{end}}
+  </nav>
+  <div class="sidebar-user">
+    <a href="/account" class="who {{if eq .Nav "account"}}active{{end}}" title="Konto"><span class="avatar">{{initial .User.Username}}</span><span>{{.User.Username}}</span></a>
+    <form method="post" action="/logout" class="ro-ok"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="icon-btn" title="Abmelden" aria-label="Abmelden">{{template "icon" "log-out"}}</button></form>
+  </div>
+</aside>
+<main class="content">
+{{if .User.ReadOnly}}<div class="flash readonly-note">{{template "icon" "eye"}} Lesezugang: Du kannst alles ansehen, herunterladen und exportieren, aber nichts ändern.</div>{{end}}
+{{with .Flash}}<div class="flash">{{.}}</div>{{end}}
+{{with .Error}}<div class="flash error">{{.}}</div>{{end}}
+{{template "content" .}}
+</main>
+</body>
+{{else}}
+<body class="public">
+<main class="content">
+{{with .Flash}}<div class="flash">{{.}}</div>{{end}}
+{{with .Error}}<div class="flash error">{{.}}</div>{{end}}
+{{template "content" .}}
+</main>
+</body>
+{{end}}
+</html>{{end}}

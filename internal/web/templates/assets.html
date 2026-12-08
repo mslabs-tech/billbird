@@ -1,0 +1,50 @@
+{{define "content"}}
+{{$d := .Data}}{{$g := .Data.Reg}}
+<div class="row-head">
+  <h1>Anlageverzeichnis {{$g.Year}}</h1>
+  <div>
+    <form method="get" action="/reports/anlagen" class="inline-form">
+      <select name="jahr">{{range $d.Years}}<option {{if eq . $g.Year}}selected{{end}}>{{.}}</option>{{end}}</select>
+      <button>Anzeigen</button>
+    </form>
+    <a class="btn" href="/reports/anlagen.csv?jahr={{$g.Year}}">{{template "icon" "download"}}CSV</a>
+    <a class="btn" href="/reports/euer?jahr={{$g.Year}}">EÜR</a>
+  </div>
+</div>
+<p class="muted">Alle Anlagegüter mit Buchwert, Abschreibung (AfA) und Abgang im Jahr. Die AfA beginnt mit dem Monat der Anschaffung (Lieferung),
+  unabhängig vom Zahlungsdatum; lineare AfA monatsgenau (§ 7 Abs. 1 EStG), Sammelposten mit je einem Fünftel über fünf Jahre (§ 6 Abs. 2a EStG).
+  Anschaffungskosten sind {{if $d.Settings.SmallBusiness}}als Kleinunternehmer brutto{{else}}netto (die Vorsteuer wird bei Zahlung abgezogen){{end}}.
+  Erfasst werden Anlagegüter als Ausgabe in einer Kategorie „Anlagegüter“. Eine Hilfe für das Anlageverzeichnis zur EÜR – keine Steuerberatung.</p>
+
+{{if or $g.Missing $g.Notes}}
+<div class="card">
+  <h3>Bitte prüfen</h3>
+  <ul>
+    {{range $g.Missing}}<li><a href="/receipts/{{.ID}}">{{.Number}} {{.Supplier}} {{.Description}}</a> · {{.Problem}} – ohne diese Angabe ist keine AfA enthalten.</li>{{end}}
+    {{range $g.Notes}}<li>{{.}}</li>{{end}}
+  </ul>
+</div>
+{{end}}
+
+<table class="list">
+<thead><tr><th>Beleg</th><th>Bezeichnung</th><th>Anschaffung</th><th class="num">Kosten</th><th>AfA-Art</th>
+  <th class="num">Buchwert 1.1.</th><th class="num">AfA</th><th class="num">Abgang</th><th class="num">Buchwert 31.12.</th></tr></thead>
+<tbody>
+{{range $g.Rows}}
+<tr class="click" data-href="/receipts/{{.ID}}">
+  <td><a href="/receipts/{{.ID}}">{{.Number}}</a></td>
+  <td>{{.Description}}{{with .Supplier}}<br><small class="muted">{{.}}</small>{{end}}</td>
+  <td>{{date .Acquired}}</td>
+  <td class="num">{{eur .Basis}}</td>
+  <td>{{if eq .AssetMethod "pool"}}Sammelposten{{else}}linear, {{.AssetLifeYears}} J.{{end}}</td>
+  <td class="num">{{if .Addition}}<small class="muted">Zugang</small> {{eur .Addition}}{{else}}{{eur .Opening}}{{end}}</td>
+  <td class="num">{{eur .AfA}}</td>
+  <td class="num">{{if .DisposedOn}}{{eur .Disposal}}<br><small class="muted">{{date .DisposedOn}}</small>{{end}}</td>
+  <td class="num">{{eur .Closing}}</td>
+</tr>
+{{else}}<tr><td colspan="9" class="muted">Keine Anlagegüter in {{$g.Year}}.</td></tr>{{end}}
+</tbody>
+{{if $g.Rows}}<tfoot><tr><td colspan="5">Summe</td><td class="num">{{eur (add $g.Total.Opening $g.Total.Addition)}}</td><td class="num">{{eur $g.Total.AfA}}</td><td class="num">{{eur $g.Total.Disposal}}</td><td class="num">{{eur $g.Total.Closing}}</td></tr></tfoot>{{end}}
+</table>
+<p class="muted">Wird ein Anlagegut verkauft, im Beleg das Abgangsdatum eintragen und den Erlös als sonstige Einnahme erfassen.</p>
+{{end}}

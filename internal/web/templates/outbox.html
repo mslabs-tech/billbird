@@ -1,0 +1,38 @@
+{{define "content"}}
+<div class="row-head"><h1>Postausgang</h1></div>
+<p class="muted">Alle per E-Mail versendeten Rechnungen, Mahnungen und Angebote, auch fehlgeschlagene Versuche. Das Protokoll
+  lässt sich nicht ändern oder löschen.</p>
+<nav class="tabs">
+{{range .Data.Tabs}}<a href="{{.Href}}" {{if eq .Key $.Data.Tab}}class="active" aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+</nav>
+{{$f := .Data.Filter}}
+<form method="get" action="/outbox" class="filter" role="search">
+  {{with .Data.Tab}}<input type="hidden" name="art" value="{{.}}">{{end}}
+  <input name="q" type="search" value="{{$f.Query}}" placeholder="Suche: Empfänger, Betreff, Nummer, Kunde" aria-label="Suche">
+  <select name="jahr" aria-label="Jahr"><option value="">alle Jahre</option>{{range .Data.Years}}<option {{if eq . $f.Year}}selected{{end}}>{{.}}</option>{{end}}</select>
+  <button>Filtern</button>
+  {{if .Data.Filtered}}<a href="/outbox{{with .Data.Tab}}?art={{.}}{{end}}">Filter zurücksetzen</a>{{end}}
+</form>
+{{if .Data.List}}
+<table class="list">
+<thead><tr><th>Zeitpunkt</th><th>Dokument</th><th>Kunde</th><th>Empfänger</th><th>Betreff</th><th>Ergebnis</th><th>Benutzer</th></tr></thead>
+<tbody>
+{{range .Data.List}}
+<tr>
+  <td>{{datetime .SentAt}}</td>
+  <td>{{docKind .DocKind}}
+    {{if .QuoteID}}<a href="/quotes/{{.QuoteID}}">{{.DocNumber}}</a>{{else if .InvoiceID}}<a href="/invoices/{{.InvoiceID}}">{{.DocNumber}}</a>{{end}}</td>
+  <td>{{.CustName}}</td>
+  <td>{{.Recipient}}{{with .Cc}}<br><small class="muted">Cc: {{.}}</small>{{end}}{{with .Bcc}}<br><small class="muted">Bcc: {{.}}</small>{{end}}</td>
+  <td>{{.Subject}}{{with .Attachments}}<br><small class="muted">Anhänge: {{.}}</small>{{end}}</td>
+  <td>{{if .Error}}<span class="badge overdue">fehlgeschlagen</span><br><small class="negative">{{.Error}}</small>{{else}}<span class="badge paid">versendet</span>{{end}}</td>
+  <td class="muted">{{.Actor}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+{{if .Data.Full}}<p class="muted">Es werden höchstens 500 Einträge angezeigt – bitte nach Jahr filtern oder suchen.</p>{{end}}
+{{else}}
+<div class="card"><p class="muted">{{if or .Data.Filtered .Data.Tab}}Keine Einträge für diese Auswahl.{{else}}Noch nichts versendet. Rechnungen, Mahnungen und Angebote verschickst du auf ihrer jeweiligen Seite.{{end}}</p></div>
+{{end}}
+{{end}}

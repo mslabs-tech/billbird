@@ -1,0 +1,67 @@
+{{define "content"}}
+{{$x := .Data.X}}
+<h1>{{if $x.ID}}{{$x.Name}} <small class="muted">{{$x.Number}}</small>{{else}}Neuer Lieferant{{end}}</h1>
+<form method="post" action="{{if $x.ID}}/suppliers/{{$x.ID}}{{else}}/suppliers{{end}}" class="card grid">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label class="span2">Firma / Name *<input name="name" value="{{$x.Name}}" required maxlength="200"></label>
+  <label class="span2">Ansprechpartner<input name="contact" value="{{$x.Contact}}"></label>
+  <label class="span2">Straße und Hausnummer<input name="street" value="{{$x.Street}}"></label>
+  <label>PLZ<input name="zip" value="{{$x.Zip}}"></label>
+  <label>Ort<input name="city" value="{{$x.City}}"></label>
+  <label>Land (ISO, z. B. DE)<input name="country" value="{{$x.Country}}" maxlength="2"></label>
+  <label>E-Mail<input name="email" type="email" value="{{$x.Email}}"></label>
+  <label>Telefon<input name="phone" value="{{$x.Phone}}"></label>
+  <label>USt-IdNr.<input name="vat_id" value="{{$x.VatID}}"></label>
+  <label class="span2">IBAN<input name="iban" value="{{$x.IBAN}}"><small>wird aus E-Rechnungen und Bankbuchungen ergänzt, solange leer</small></label>
+  <label class="span4">Notizen<textarea name="notes" rows="3">{{$x.Notes}}</textarea></label>
+  {{if $x.ID}}<label class="inline span4"><input type="checkbox" name="archived" value="1" {{if $x.Archived}}checked{{end}}> archiviert (nicht mehr in Vorschlägen)</label>{{end}}
+  <div class="actions span4">
+    <button class="primary">Speichern</button>
+    {{if $x.ID}}<a class="btn" href="/receipts/new?supplier={{$x.ID}}">Beleg erfassen</a>{{end}}
+  </div>
+</form>
+{{if $x.ID}}
+{{with $x.Aliases}}
+<div class="card">
+  <h3>Weitere Schreibweisen</h3>
+  <p class="muted">Belege mit diesen Namen werden diesem Lieferanten zugeordnet.</p>
+  <ul>{{range .}}<li>{{.}}
+    <form method="post" action="/suppliers/{{$x.ID}}/alias/delete" class="inline-form"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.}}"><button class="link">entfernen</button></form></li>{{end}}</ul>
+</div>
+{{end}}
+
+<h2>Belege</h2>
+{{with .Data.Years}}<p class="muted">{{range $k, $y := .}}{{if $k}} · {{end}}{{$y.Year}}: {{$y.Count}} {{if eq $y.Count 1}}Beleg{{else}}Belege{{end}}, {{eur $y.Gross}}{{end}}</p>{{end}}
+<table class="list">
+<thead><tr><th>Nr.</th><th>Datum</th><th>Beschreibung</th><th class="num">Brutto</th><th>Bezahlt</th></tr></thead>
+<tbody>
+{{range .Data.Receipts}}
+<tr class="click" data-href="/receipts/{{.ID}}">
+  <td><a href="/receipts/{{.ID}}">{{.Number}}</a></td><td>{{date .Date}}</td>
+  <td>{{.Description}}{{if ne .Supplier $x.Name}} <small class="muted">({{.Supplier}})</small>{{end}}</td>
+  <td class="num">{{eur .GrossCents}}</td><td>{{if .PaidAt}}{{date .PaidAt}}{{else}}<span class="badge open">offen</span>{{end}}</td>
+</tr>
+{{else}}
+<tr><td colspan="5" class="muted">Noch keine Belege.</td></tr>
+{{end}}
+</tbody>
+</table>
+{{if .Data.More}}<p class="muted">Es werden die neuesten 100 Belege gezeigt; alle stehen unter <a href="/receipts?jahr=&amp;q={{$x.Name}}">Belege</a>.</p>{{end}}
+
+<div class="card">
+  <h3>Zusammenführen</h3>
+  <p class="muted">Doppelt angelegt (z. B. „Hosting AG“ und „HOSTING AKTIENGESELLSCHAFT“)? Belege und Angaben dieses Lieferanten wandern in den gewählten;
+    der Name hier wird dort als weitere Schreibweise gemerkt. Das lässt sich nicht rückgängig machen.</p>
+  <form method="post" action="/suppliers/{{$x.ID}}/merge" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <select name="into" required aria-label="Ziel"><option value="">– Lieferant wählen –</option>{{range .Data.Others}}{{if ne .ID $x.ID}}<option value="{{.ID}}">{{.Name}} ({{.Number}})</option>{{end}}{{end}}</select>
+    <button data-confirm="„{{$x.Name}}“ mit dem gewählten Lieferanten zusammenführen?">Zusammenführen</button>
+  </form>
+  {{if not $x.ReceiptCount}}
+  <form method="post" action="/suppliers/{{$x.ID}}/delete" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><button class="danger" data-confirm="Lieferant löschen?">Löschen</button>
+  </form>
+  {{end}}
+</div>
+{{end}}
+{{end}}

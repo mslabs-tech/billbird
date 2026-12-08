@@ -1,0 +1,74 @@
+{{define "content"}}
+{{$i := .Data.Inv}}{{$s := .Data.Settings}}
+<div class="row-head">
+  <h1>{{if $i.ID}}Rechnungsentwurf #{{$i.ID}}{{else}}Neue Rechnung{{end}}</h1>
+  {{if $i.ID}}<a class="btn" href="/invoices/{{$i.ID}}/pdf" target="_blank" rel="noopener">PDF-Vorschau</a>{{end}}
+</div>
+{{with .Data.Tx}}
+<div class="flash">Aus Zahlungseingang vom {{date .BookingDate}}: <strong>{{eur .AmountCents}}</strong> von {{.Counterparty}} – „{{.Purpose}}“. Die Rechnung wird als bezahlt angelegt.</div>
+{{end}}
+<form method="post" action="{{if $i.ID}}/invoices/{{$i.ID}}{{else}}/invoices{{end}}" class="card" id="invoice-form">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  {{if and .Data.Tx (not $i.ID)}}<input type="hidden" name="tx" value="{{.Data.Tx.ID}}">{{end}}
+  <div class="grid">
+    <label class="span2">Kunde *
+      <select name="customer_id" required>
+        <option value="">– bitte wählen –</option>
+        {{range .Data.Customers}}{{$t := index $.Data.Terms .ID}}<option value="{{.ID}}" {{if eq .ID $i.CustomerID}}selected{{end}} data-payment-days="{{$t.PaymentDays}}" data-skonto="{{if $t.SkontoBP}}{{inRate $t.SkontoBP}}{{end}}" data-skonto-days="{{if $t.SkontoDays}}{{$t.SkontoDays}}{{end}}">{{.Name}} ({{.Number}})</option>{{end}}
+      </select>
+      <small><a href="/customers/new">Neuen Kunden anlegen</a></small>
+    </label>
+    <label>Rechnungsdatum<input type="date" name="issue_date" value="{{$i.IssueDate}}"><small>leer = Tag des Festschreibens</small></label>
+    <label>Fällig am<input type="date" name="due_date" value="{{$i.DueDate}}"><small>leer = Zahlungsziel des Kunden: <span data-payment-days>+{{with $i.CustomerID}}{{(index $.Data.Terms .).PaymentDays}}{{else}}{{$s.PaymentDays}}{{end}}</span> Tage</small></label>
+    <label>Skonto %<input name="skonto" inputmode="decimal" placeholder="–" value="{{if $i.SkontoBP}}{{inRate $i.SkontoBP}}{{end}}"></label>
+    <label>Skonto innerhalb (Tage)<input name="skonto_days" type="number" min="0" max="365" value="{{if $i.SkontoDays}}{{$i.SkontoDays}}{{end}}"><small>ab Rechnungsdatum</small></label>
+    {{if not $i.SmallBusiness}}{{template "taxExemptFields" $i}}{{end}}
+    <label>Leistung von / am<input type="date" name="service_from" value="{{$i.ServiceFrom}}"></label>
+    <label>Leistung bis<input type="date" name="service_to" value="{{$i.ServiceTo}}"><small>nur bei Zeitraum</small></label>
+    <label class="span2">Betreff<input name="subject" value="{{$i.Subject}}" placeholder="leer = „Rechnung Nr. …“"></label>
+    <label class="span2">Kategorie
+      <select name="category"><option value="">automatisch (wie bisher bei diesem Kunden)</option>{{range categories "revenue"}}<option value="{{.Key}}" {{if eq .Key $i.Category}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <small>für Auswertungen; <a href="/settings/categories">Kategorien verwalten</a></small></label>
+    <label class="span4">Einleitung<textarea name="intro" rows="3">{{$i.Intro}}</textarea></label>
+  </div>
+
+  {{template "articlePicker"}}
+  <table class="items" id="items" data-small-business="{{$s.SmallBusiness}}">
+    <thead><tr><th>Beschreibung</th><th class="num">Menge</th><th>Einheit</th><th class="num" data-price-label>Einzelpreis {{if $i.PricesGross}}brutto{{else}}netto{{end}}</th>{{if not $s.SmallBusiness}}<th class="num">USt. %</th>{{end}}<th class="num">Rabatt %</th><th class="num">Gesamt</th><th></th></tr></thead>
+    <tbody>
+    {{range $i.Items}}{{template "itemRow" dict2 . $s}}{{end}}
+    {{template "itemRow" dict2 nil $s}}
+    </tbody>
+  </table>
+  <template id="item-template">{{template "itemRow" dict2 nil $s}}</template>
+  <p><button type="button" class="btn" data-add-row>{{template "icon" "plus"}}Position</button>
+    {{if not $s.SmallBusiness}}<label class="inline"><input type="checkbox" name="prices_gross" value="1" id="prices-gross" {{if $i.PricesGross}}checked{{end}}> Preise sind Bruttopreise (inkl. USt.)</label>{{end}}</p>
+  <datalist id="units"><option value="Stück"><option value="Std."><option value="Tag"><option value="Monat"><option value="pauschal"><option value="km"></datalist>
+  <datalist id="rates"><option value="19"><option value="7"><option value="0"></datalist>
+
+  <div class="totals" id="totals">
+    {{template "discountField" $i.DiscountBP}}
+    {{if $s.SmallBusiness}}
+      <div><span>Gesamtbetrag</span><strong data-total="gross">{{eur $i.GrossCents}}</strong></div>
+    {{else}}
+      <div><span>Netto</span><span data-total="net">{{eur $i.NetCents}}</span></div>
+      <div><span>Umsatzsteuer</span><span data-total="tax">{{eur $i.TaxCents}}</span></div>
+      <div><span>Gesamtbetrag</span><strong data-total="gross">{{eur $i.GrossCents}}</strong></div>
+    {{end}}
+  </div>
+
+  <label>Schlusstext<textarea name="closing" rows="4">{{$i.Closing}}</textarea>
+    <small>Platzhalter: {nummer}, {betrag}, {faellig}, {bezahlt}, {datum}</small></label>
+
+  <div class="actions">
+    <button class="primary" name="action" value="save">Entwurf speichern</button>
+    <button name="action" value="finalize" data-confirm="Rechnung jetzt festschreiben? Danach erhält sie eine Nummer und kann nicht mehr geändert, nur noch storniert werden.">Speichern &amp; festschreiben</button>
+  </div>
+</form>
+{{if $i.ID}}
+<form method="post" action="/invoices/{{$i.ID}}/delete" class="danger-zone">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <button class="danger" data-confirm="Entwurf wirklich löschen?">Entwurf löschen</button>
+</form>
+{{end}}
+{{end}}

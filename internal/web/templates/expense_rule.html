@@ -1,0 +1,30 @@
+{{define "content"}}
+{{$r := .Data.R}}
+<h1>{{if $r.ID}}Ausgaberegel „{{$r.Name}}“{{else}}Neue Ausgaberegel{{end}}</h1>
+<form method="post" action="{{if $r.ID}}/expense-rules/{{$r.ID}}{{else}}/expense-rules{{end}}" class="card grid">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label class="span2">Name *<input name="name" value="{{$r.Name}}" required></label>
+  <label class="inline span2"><input type="checkbox" name="active" value="1" {{if $r.Active}}checked{{end}}> aktiv</label>
+  <h3 class="span4">Wann? (alle ausgefüllten Bedingungen müssen passen)</h3>
+  <label class="span2">Empfänger enthält<input name="match_counterparty" value="{{$r.MatchCounterparty}}"></label>
+  <label class="span2">IBAN des Empfängers<input name="match_iban" value="{{$r.MatchIBAN}}"></label>
+  <label class="span2">Verwendungszweck enthält<input name="match_purpose" value="{{$r.MatchPurpose}}"></label>
+  <label>Betrag ab<input name="min" inputmode="decimal" value="{{if $r.MinCents}}{{inCents $r.MinCents}}{{end}}"></label>
+  <label>Betrag bis<input name="max" inputmode="decimal" value="{{if $r.MaxCents}}{{inCents $r.MaxCents}}{{end}}"></label>
+  <h3 class="span4">Dann: Beleg anlegen</h3>
+  <label class="span2">Lieferant<input name="supplier" value="{{$r.Supplier}}" placeholder="leer = Name aus der Buchung"></label>
+  <label class="span2">Beschreibung<input name="description" value="{{$r.Description}}"><small>Platzhalter: {zweck}, {auftraggeber}, {monat}, {datum}</small></label>
+  <label class="span2">Kategorie
+    <select name="category">{{range categories "expense"}}<option value="{{.Key}}" {{if eq .Key $r.Category}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+  </label>
+  <label>USt.-Satz %<input name="rate" inputmode="decimal" list="rates" value="{{inRate $r.RateBP}}"></label>
+  <datalist id="rates"><option value="19"><option value="7"><option value="0"></datalist>
+  <div class="actions span4"><button class="primary">Speichern &amp; auf offene Buchungen anwenden</button></div>
+</form>
+{{if $r.ID}}
+<form method="post" action="/expense-rules/{{$r.ID}}/delete" class="danger-zone">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <button class="danger" data-confirm="Regel löschen? Bereits erzeugte Belege bleiben erhalten.">Regel löschen</button>
+</form>
+{{end}}
+{{end}}

@@ -1,0 +1,45 @@
+{{define "content"}}
+<div class="row-head">
+  <h1>Regeln für Zahlungseingänge</h1>
+  <a class="btn primary" href="/rules/new">{{template "icon" "plus"}}Neue Regel</a>
+</div>
+<p class="muted">Eine Regel erzeugt aus einem passenden Zahlungseingang automatisch eine (bereits bezahlte) Rechnung über den eingegangenen Betrag, z. B. für Daueraufträge oder Kunden, die vorab überweisen. Die erste passende Regel gewinnt.</p>
+<table class="list">
+<thead><tr><th>Name</th><th>Bedingungen</th><th>Kunde</th><th>Position</th><th>Festschreiben</th></tr></thead>
+<tbody>
+{{range .Data.Rules}}
+<tr class="click" data-href="/rules/{{.ID}}">
+  <td><a href="/rules/{{.ID}}">{{.Name}}</a>{{if not .Active}} <span class="tag">inaktiv</span>{{end}}</td>
+  <td><small>{{with .MatchCounterparty}}Auftraggeber enthält „{{.}}“<br>{{end}}{{with .MatchIBAN}}IBAN = {{.}}<br>{{end}}{{with .MatchPurpose}}Zweck enthält „{{.}}“<br>{{end}}{{if .MinCents}}ab {{eur .MinCents}} {{end}}{{if .MaxCents}}bis {{eur .MaxCents}}{{end}}</small></td>
+  <td>{{.CustomerName}}</td>
+  <td>{{.Description}} ({{rate .RateBP}})</td>
+  <td>{{if .AutoFinalize}}automatisch{{if .AutoSend}}, per E-Mail{{end}}{{else}}nur Entwurf{{end}}</td>
+</tr>
+{{else}}
+<tr><td colspan="5" class="muted">Noch keine Regeln. Tipp: unter <a href="/bank">Bank</a> bei einer Buchung auf „Regel“ klicken.</td></tr>
+{{end}}
+</tbody>
+</table>
+
+<div class="row-head">
+  <h2>Regeln für Abbuchungen</h2>
+  <a class="btn primary" href="/expense-rules/new">{{template "icon" "plus"}}Neue Ausgaberegel</a>
+</div>
+<p class="muted">Eine Ausgaberegel legt für eine passende Abbuchung automatisch einen bezahlten Ausgabenbeleg an (z. B. Hosting, Telefon, Versicherung). Vorher wird geprüft, ob schon ein offener Beleg mit gleichem Betrag und Lieferanten existiert – dann wird nur zugeordnet. Die Belegdatei kannst du später anhängen.</p>
+<table class="list">
+<thead><tr><th>Name</th><th>Bedingungen</th><th>Lieferant</th><th>Kategorie</th><th class="num">USt.</th></tr></thead>
+<tbody>
+{{range .Data.Expense}}
+<tr class="click" data-href="/expense-rules/{{.ID}}">
+  <td><a href="/expense-rules/{{.ID}}">{{.Name}}</a>{{if not .Active}} <span class="tag">inaktiv</span>{{end}}</td>
+  <td><small>{{with .MatchCounterparty}}Empfänger enthält „{{.}}“<br>{{end}}{{with .MatchIBAN}}IBAN = {{.}}<br>{{end}}{{with .MatchPurpose}}Zweck enthält „{{.}}“<br>{{end}}{{if .MinCents}}ab {{eur .MinCents}} {{end}}{{if .MaxCents}}bis {{eur .MaxCents}}{{end}}</small></td>
+  <td>{{.Supplier}}</td>
+  <td>{{catLabel .Category}}</td>
+  <td class="num">{{rate .RateBP}}</td>
+</tr>
+{{else}}
+<tr><td colspan="5" class="muted">Noch keine Ausgaberegeln. Tipp: unter <a href="/bank?dir=out">Bank</a> bei einer Abbuchung auf „Regel“ klicken.</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}

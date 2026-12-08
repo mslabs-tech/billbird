@@ -1,0 +1,12 @@
+{{define "content"}}
+<div class="auth">
+  <h1>Zwei-Faktor-Anmeldung</h1>
+  <form method="post" action="/login/2fa" class="card">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label>6-stelliger Code aus der Authenticator-App
+      <input name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" autocomplete="one-time-code" required autofocus></label>
+    <button class="primary">Bestätigen</button>
+  </form>
+  <p class="muted"><a href="/login">Zurück zur Anmeldung</a></p>
+</div>
+{{end}}

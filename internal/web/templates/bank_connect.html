@@ -1,0 +1,39 @@
+{{define "content"}}
+<h1>Bankkonto verbinden</h1>
+{{if not .Data.BankOK}}
+<div class="flash error">Der automatische Kontoabruf ist nicht eingerichtet. Siehe Handbuch, <code>docs/bank.md</code>.</div>
+{{else}}
+<div class="card">
+  <p>Der Abruf läuft über <strong>Enable Banking</strong> (PSD2-Kontoinformationsdienst, BaFin-reguliert). Du meldest dich direkt bei deiner Bank an und gibst nur den <strong>Lesezugriff</strong> auf Umsätze frei – Überweisungen sind darüber nicht möglich. Die Freigabe gilt bis zu 180 Tage und muss danach erneuert werden.</p>
+  {{if not .Data.BaseURL}}<p class="negative">ERP_BASE_URL ist nicht gesetzt – die Bank kann nicht zurückleiten.</p>{{end}}
+  {{with .Data.APIError}}<p class="negative">Bankliste konnte nicht geladen werden: {{.}}</p>{{end}}
+  <form method="get" action="/bank/connect" class="filter">
+    <input name="q" value="{{.Data.Q}}" placeholder="Name deiner Bank">
+    <button>Suchen</button>
+  </form>
+  {{if .Data.Hits}}
+  <table class="list">
+  <thead><tr><th>Bank</th><th>Zugang</th><th></th></tr></thead>
+  <tbody>
+  {{range .Data.Hits}}
+  <tr>
+    <td>{{.Name}}</td>
+    <td><small class="muted">{{range $i, $p := .PSUTypes}}{{if $i}}, {{end}}{{if eq $p "business"}}Geschäftskunden{{else if eq $p "personal"}}Privatkunden{{else}}{{$p}}{{end}}{{end}}</small></td>
+    <td>
+      <form method="post" action="/bank/connect" class="inline-form">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <input type="hidden" name="aspsp" value="{{.Name}}">
+        <select name="psu_type"><option value="business">Geschäftskonto</option><option value="personal">Privatkonto</option></select>
+        <button class="primary">Verbinden</button>
+      </form>
+    </td>
+  </tr>
+  {{end}}
+  </tbody>
+  </table>
+  {{else if .Data.Q}}
+  <p class="muted">Keine Bank mit „{{.Data.Q}}“ gefunden ({{.Data.Total}} Banken verfügbar). Manche Direkt- oder Geschäftsbanken laufen unter dem Namen ihrer Mutterbank – dann danach suchen und mit den eigenen Zugangsdaten anmelden.</p>
+  {{end}}
+</div>
+{{end}}
+{{end}}

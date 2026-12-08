@@ -1,0 +1,34 @@
+{{define "content"}}
+<div class="row-head">
+  <h1>Lieferanten</h1>
+  <a class="btn primary" href="/suppliers/new">{{template "icon" "plus"}}Neuer Lieferant</a>
+</div>
+<details class="card import">
+  <summary>CSV-Import und -Export</summary>
+  <p><a class="btn" href="/suppliers/export.csv">Alle Lieferanten als CSV exportieren</a></p>
+  <form method="post" action="/suppliers/import" enctype="multipart/form-data" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="file" name="file" accept=".csv,.txt" required aria-label="CSV-Datei">
+    <button class="primary">Importieren</button>
+  </form>
+  <small class="muted">Spalten wie im Export (mindestens „Name“); Semikolon, Komma oder Tab; UTF-8 oder Windows-1252. Nummern vergibt Billbird neu; vorhandene Einträge werden übersprungen. Enthält eine Zeile einen Fehler, wird nichts importiert. Einzelheiten im Handbuch.</small>
+</details>
+<form class="filter" method="get">
+  <input name="q" value="{{.Data.Q}}" placeholder="Suchen nach Name, Nummer, E-Mail, Ort, USt-IdNr., IBAN">
+  <label class="inline"><input type="checkbox" name="archiv" value="1" {{if .Data.All}}checked{{end}}> archivierte zeigen</label>
+  <button>Suchen</button>
+</form>
+<table class="list">
+<thead><tr><th>Nr.</th><th>Name</th><th>Ort</th><th class="num">Belege</th><th class="num">Summe brutto</th><th>Letzter Beleg</th></tr></thead>
+<tbody>
+{{range .Data.List}}
+<tr class="click" data-href="/suppliers/{{.ID}}">
+  <td>{{.Number}}</td><td><a href="/suppliers/{{.ID}}">{{.Name}}</a>{{if .Archived}} <span class="tag">archiviert</span>{{end}}</td>
+  <td>{{.Zip}} {{.City}}</td><td class="num">{{.ReceiptCount}}</td><td class="num">{{eur .GrossCents}}</td><td>{{date .LastDate}}</td>
+</tr>
+{{else}}
+<tr><td colspan="6" class="muted">Keine Lieferanten gefunden. Lieferanten entstehen auch automatisch, sobald ein Ausgabenbeleg einen neuen Namen trägt.</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}

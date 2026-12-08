@@ -1,0 +1,9 @@
+/data/
+/backups/
+*.db
+*.db-shm
+*.db-wal
+/billbird
+.env
+.idea/
+/files/

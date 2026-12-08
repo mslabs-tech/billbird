@@ -1,0 +1,55 @@
+{{define "content"}}
+{{$d := .Data}}
+<div class="row-head"><h1>Datensicherung</h1></div>
+
+<div class="cols">
+  <div class="card">
+    <h3>{{template "icon" "database-backup"}} Backup herunterladen</h3>
+    <p>Eine Datei mit <strong>allen Daten</strong>: Einstellungen, Kunden, Rechnungen mit ihren festgeschriebenen PDFs und
+      E-Rechnungen, Belege mit allen hochgeladenen Dateien, Bankumsätze, Regeln, Benutzer und Änderungsprotokoll.
+      Kompakt umkopiert und gepackt.</p>
+    <dl class="stats">
+      <dt>Rechnungen</dt><dd>{{$d.Stats.Invoices}}</dd>
+      <dt>Belege</dt><dd>{{$d.Stats.Receipts}} mit {{$d.Stats.ReceiptFiles}} Datei(en)</dd>
+      <dt>Kunden</dt><dd>{{$d.Stats.Customers}}</dd>
+      <dt>Bankumsätze</dt><dd>{{$d.Stats.BankTx}}</dd>
+      <dt>Datenbestand</dt><dd>{{bytes $d.Stats.Bytes}} <small class="muted">(gepackt meist deutlich kleiner)</small></dd>
+    </dl>
+    <form method="post" action="/backup/download" class="actions">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <button class="primary">{{template "icon" "download"}} Backup herunterladen</button>
+    </form>
+    <p class="note"><small>Nicht enthalten sind die Zugangsdaten aus den Umgebungsvariablen (Mailserver, Bankzugang, Stripe).
+      Das Backup enthält Finanzdaten und Passwort-Hashes – bitte sicher und <strong>außerhalb des Servers</strong> aufbewahren
+      (Aufbewahrungspflicht bis zu 10 Jahre).</small></p>
+  </div>
+
+  <div class="card">
+    <h3>{{template "icon" "archive-restore"}} Backup einspielen</h3>
+    <p>Ersetzt <strong>alle aktuellen Daten</strong> durch den Stand aus dem Backup. Vorher wird der aktuelle Stand
+      automatisch gesichert (siehe unten), das Einspielen lässt sich also rückgängig machen.</p>
+    <form method="post" action="/backup/restore" enctype="multipart/form-data" class="upload">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <label>Dein Passwort zur Bestätigung<input type="password" name="password" autocomplete="current-password" required></label>
+      <label class="inline"><input type="checkbox" name="confirm" value="1" required> Mir ist klar, dass alle aktuellen Daten ersetzt werden.</label>
+      <label>Backup-Datei (.db.gz)<input type="file" name="file" accept=".gz,.db,application/gzip" required></label>
+      <button class="danger" data-confirm="Alle aktuellen Daten durch das Backup ersetzen?">{{template "icon" "archive-restore"}} Backup einspielen</button>
+    </form>
+    <p class="note"><small>Höchstens {{$d.MaxUpload}}. Danach ist eine neue Anmeldung nötig – mit den Zugangsdaten aus dem Backup.</small></p>
+  </div>
+</div>
+
+<h2>Sicherungen auf dem Server</h2>
+<table class="list">
+<thead><tr><th>Datei</th><th>Erstellt</th><th class="num">Größe</th></tr></thead>
+<tbody>
+{{range $d.Files}}
+<tr><td><a href="/backup/files/{{.Name}}">{{template "icon" "download"}} {{.Name}}</a></td><td>{{.ModTime.Format "02.01.2006 15:04"}}</td><td class="num">{{bytes .Size}}</td></tr>
+{{else}}
+<tr><td colspan="3" class="muted">Noch keine. Hier landet automatisch der vorherige Stand, wenn ein Backup eingespielt wird.</td></tr>
+{{end}}
+</tbody>
+</table>
+<p class="muted"><small>Ablage im Datenverzeichnis unter <code>backups/</code>. Regelmäßige Sicherungen außerhalb des Servers per
+  Kommandozeile: <code>billbird backup /pfad/datei.db.gz</code> (siehe Handbuch, <code>docs/datensicherung.md</code>).</small></p>
+{{end}}

@@ -1,0 +1,65 @@
+{{define "content"}}
+{{$a := .Data.A}}
+<div class="row-head"><h1>Verfahrensdokumentation</h1><a class="btn" href="/settings">Zurück zu den Einstellungen</a></div>
+<p class="muted">Die GoBD verlangen eine Beschreibung, wie Geschäftsvorfälle erfasst, verarbeitet, aufbewahrt und gesichert
+  werden. Allgemeine Teile erzeugt Billbird aus seinen Einstellungen; ergänze hier, was nur du weißt. Jede gespeicherte Fassung
+  bleibt als eigene Version erhalten (Aufbewahrung 10 Jahre). Eine Hilfe zur Erstellung – keine Steuerberatung.</p>
+
+{{with .Data.Missing}}{{if not $.Data.Current}}<div class="flash">Noch keine Version gespeichert. Es fehlen: {{range $i, $m := .}}{{if $i}}, {{end}}{{$m}}{{end}}.</div>{{end}}{{end}}
+
+<form method="post" action="/settings/verfahrensdoku" class="card grid">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <h3 class="span4">Allgemeines</h3>
+  <label>Gültig ab *<input type="date" name="valid_from" value="{{$a.ValidFrom}}" required></label>
+  <label>Rechtsform<input name="legal_form" value="{{$a.LegalForm}}"></label>
+  <label class="span4">Tätigkeit des Unternehmens *<textarea name="activity" rows="2" placeholder="Was verkaufst du, an wen, über welche Wege?">{{$a.Activity}}</textarea></label>
+  <label class="span4">Zuständigkeiten *<textarea name="responsible" rows="2">{{$a.Responsible}}</textarea></label>
+  <label class="span4">Steuerberatung<textarea name="tax_advisor" rows="2" placeholder="leer = keine; sonst Name und welche Aufgaben übernommen werden">{{$a.TaxAdvisor}}</textarea></label>
+
+  <h3 class="span4">Systeme und Betrieb</h3>
+  <label class="span4">Betrieb von Billbird *<textarea name="hosting" rows="2" placeholder="z. B. eigener Server bei einem Hoster, Standort, wer Updates einspielt">{{$a.Hosting}}</textarea></label>
+  <label class="span4">Weitere Systeme<textarea name="other_systems" rows="2" placeholder="z. B. Online-Banking, Zahlungsdienstleister, Webshop, E-Mail-Postfach für Eingangsrechnungen">{{$a.OtherSystems}}</textarea></label>
+  <label class="span4">Datensicherung *<textarea name="backup" rows="2" placeholder="Wie oft wird ein Backup heruntergeladen, wo wird es außerhalb des Servers aufbewahrt, wann zuletzt getestet?">{{$a.Backup}}</textarea></label>
+
+  <h3 class="span4">Belege und Zahlungen</h3>
+  <label class="span2">Papierbelege
+    <select name="paper_receipts">
+      <option value="keep" {{if eq $a.PaperReceipts "keep"}}selected{{end}}>werden im Original aufbewahrt</option>
+      <option value="scan" {{if eq $a.PaperReceipts "scan"}}selected{{end}}>werden gescannt und danach vernichtet</option>
+      <option value="none" {{if eq $a.PaperReceipts "none"}}selected{{end}}>gibt es nicht (nur elektronisch)</option>
+    </select></label>
+  <label class="span4">Ablauf beim Scannen (nur bei „gescannt und vernichtet“)<textarea name="scan_process" rows="3">{{$a.ScanProcess}}</textarea></label>
+  <label class="span4">Barzahlungen<textarea name="cash" rows="2">{{$a.Cash}}</textarea></label>
+  <label class="span4">Ergänzungen<textarea name="notes" rows="2">{{$a.Notes}}</textarea></label>
+
+  <div class="actions span4">
+    <button name="action" value="preview">Vorschau</button>
+    <button class="primary" name="action" value="save">Als neue Version speichern</button>
+  </div>
+</form>
+
+{{with .Data.Preview}}
+<div class="card procdoc"><p class="badge open">Vorschau – noch nicht gespeichert</p>{{template "procdocBlocks" .}}</div>
+{{end}}
+
+{{if .Data.Versions}}
+<h2>Versionen</h2>
+<table class="list">
+<thead><tr><th>Version</th><th>Gültig ab</th><th>Gespeichert</th><th>von</th><th></th></tr></thead>
+<tbody>
+{{range .Data.Versions}}
+<tr><td>{{.ID}}</td><td>{{date .ValidFrom}}</td><td>{{datetime .CreatedAt}}</td><td>{{.Actor}}</td>
+  <td><a href="/settings/verfahrensdoku/{{.ID}}/pdf">{{template "icon" "download"}} PDF</a></td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+
+{{if and .Data.Current (not .Data.Preview)}}
+<div class="card procdoc"><p class="muted">Aktuelle Version {{.Data.Current.ID}}</p>{{template "procdocBlocks" .Data.CurrentBlocks}}</div>
+{{end}}
+{{end}}
+
+{{define "procdocBlocks"}}
+{{range .}}{{if eq .Kind "h1"}}<h2>{{.Text}}</h2>{{else if eq .Kind "h2"}}<h3>{{.Text}}</h3>{{else if eq .Kind "h3"}}<h4>{{.Text}}</h4>{{else if eq .Kind "li"}}<p class="procdoc-li">{{.Text}}</p>{{else}}<p>{{.Text}}</p>{{end}}{{end}}
+{{end}}

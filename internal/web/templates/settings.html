@@ -1,0 +1,246 @@
+{{define "content"}}
+{{$s := .Data.S}}
+<h1>Einstellungen</h1>
+<nav class="tabs settings-tabs" aria-label="Bereiche der Einstellungen">
+  <a href="#firma">Firma</a>
+  <a href="#steuer">Steuer</a>
+  <a href="#bank">Bankverbindung</a>
+  <a href="#rechnungen">Rechnungen</a>
+  <a href="#email">E-Mail</a>
+  <a href="#angebote">Angebote</a>
+  <a href="#mahnwesen">Mahnwesen</a>
+  <a href="#buchhaltung">Buchhaltung</a>
+</nav>
+
+{{/* Ein Formular für alle Felder (der Server speichert immer alles zusammen). Logo und Testmail sind eigene
+     Formulare am Ende der Seite; ihre Felder gehören über das form-Attribut dazu. */}}
+<form method="post" action="/settings" id="settings-form" class="settings">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+
+  <section class="settings-panel" id="firma" data-panel>
+    <div class="card">
+      <h2>Firma</h2>
+      <p class="muted lead">Absender auf jeder Rechnung, jedem Angebot und jeder Mahnung. Mit * markierte Angaben sind Pflicht.</p>
+      <div class="grid">
+        <label class="span2">Firmenname *<input name="company_name" value="{{$s.CompanyName}}" required></label>
+        <label class="span2">Inhaber / Geschäftsführer<input name="owner" value="{{$s.Owner}}"></label>
+        <label class="span2">Straße und Hausnummer *<input name="street" value="{{$s.Street}}"></label>
+        <label>PLZ *<input name="zip" value="{{$s.Zip}}"></label>
+        <label>Ort *<input name="city" value="{{$s.City}}"></label>
+        <label>Land<input name="country" value="{{$s.Country}}" maxlength="2"><small>zweistellig, z. B. DE</small></label>
+      </div>
+      <h3>Kontakt</h3>
+      <div class="grid">
+        <label>E-Mail<input name="email" type="email" value="{{$s.Email}}"><small>Antwortadresse für versendete E-Mails</small></label>
+        <label>Telefon<input name="phone" value="{{$s.Phone}}"></label>
+        <label class="span2">Website<input name="website" value="{{$s.Website}}"></label>
+      </div>
+    </div>
+    <div class="card" id="logo">
+      <h2>Logo</h2>
+      {{with $s.Logo}}
+      <p><img class="logo-preview" src="/settings/logo.png?v={{.UpdatedAt}}" alt="Aktuelles Logo"> <small class="muted">{{.Width}} × {{.Height}} Pixel</small></p>
+      {{else}}
+      <p class="muted">Noch kein Logo. Es erscheint oben links im Briefkopf von Rechnungen, Angeboten und Mahnungen (höchstens 60 × 24 mm).</p>
+      {{end}}
+      <div class="inline-form">
+        <input type="file" name="file" accept="image/png,image/jpeg,image/gif" required form="logo-upload" aria-label="Bilddatei">
+        <button form="logo-upload">{{if $s.Logo}}Logo ersetzen{{else}}Logo hochladen{{end}}</button>
+        {{if $s.Logo}}<button class="danger" form="logo-delete" data-confirm="Logo entfernen? Bereits festgeschriebene Dokumente behalten es.">Logo entfernen</button>{{end}}
+      </div>
+      <p class="muted"><small>PNG (auch mit transparentem Hintergrund), JPEG oder GIF, höchstens 2 MB. Für scharfen Druck etwa 600 Pixel breit.
+        Das Bild wird beim Hochladen in ein einfaches PNG umgewandelt; Metadaten (z. B. Kamera- oder Standortdaten) werden entfernt.
+        Das Logo wird sofort gespeichert und wirkt nur auf künftige Dokumente.</small></p>
+    </div>
+  </section>
+
+  <section class="settings-panel" id="steuer" data-panel>
+    <div class="card">
+      <h2>Steuer</h2>
+      <p class="muted lead">Steuerliche Angaben im Briefkopf und Vorgaben für neue Rechnungen.</p>
+      <div class="grid">
+        <label>Steuernummer<input name="tax_number" value="{{$s.TaxNumber}}"></label>
+        <label>USt-IdNr.<input name="vat_id" value="{{$s.VatID}}"></label>
+        <label class="span2">Handelsregister (falls eingetragen)<input name="register" value="{{$s.Register}}" placeholder="Amtsgericht …, HRB …"></label>
+        <label class="inline span4 toggle"><input type="checkbox" name="small_business" value="1" {{if $s.SmallBusiness}}checked{{end}}> Kleinunternehmer nach § 19 UStG (keine Umsatzsteuer)</label>
+      </div>
+      <h3>Umsatzsteuer</h3>
+      <div class="grid">
+        <label>Standard-Steuersatz %<input name="default_tax_rate" inputmode="decimal" value="{{inRate $s.DefaultTaxRateBP}}"></label>
+        <span class="span4 grid-break" aria-hidden="true"></span>
+        {{template "taxExemptFields" $s}}
+      </div>
+      <p class="muted note"><small>Hilfe, keine Steuerberatung: Positionen mit 0 % Umsatzsteuer brauchen auf der Rechnung einen Hinweis auf
+        den Grund (§ 14 Abs. 4 Satz 1 Nr. 8 UStG). Die Vorgabe gilt für neue Rechnungen und lässt sich je Rechnung ändern;
+        ohne 0-%-Positionen erscheint kein Hinweis. Nicht für Kleinunternehmer (§ 19) und nicht für Auslandsrechnungen.</small></p>
+    </div>
+  </section>
+
+  <section class="settings-panel" id="bank" data-panel>
+    <div class="card">
+      <h2>Bankverbindung</h2>
+      <p class="muted lead">Steht auf jeder Rechnung und im QR-Code zum Bezahlen.</p>
+      <div class="grid">
+        <label class="span2">IBAN *<input name="iban" value="{{$s.IBAN}}"></label>
+        <label>BIC<input name="bic" value="{{$s.BIC}}"></label>
+        <label>Bank<input name="bank_name" value="{{$s.BankName}}"></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="settings-panel" id="rechnungen" data-panel>
+    <div class="card">
+      <h2>Nummernkreise</h2>
+      <div class="grid">
+        <label class="span2">Präfix Rechnungsnummer<input name="invoice_prefix" value="{{$s.InvoicePrefix}}"><small>{JJJJ} = Jahr, Zähler beginnt jedes Jahr bei 1</small></label>
+        <label>Stellen der laufenden Nummer<input name="number_digits" type="number" min="1" max="10" value="{{$s.NumberDigits}}"></label>
+        <span class="span4 grid-break" aria-hidden="true"></span>
+        <label class="span2">Präfix Kundennummer<input name="customer_prefix" value="{{$s.CustomerPrefix}}"></label>
+        <label class="span2">Präfix Lieferantennummer<input name="supplier_prefix" value="{{$s.SupplierPrefix}}"><small>gilt für neue Lieferanten</small></label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Zahlungsbedingungen</h2>
+      <p class="muted lead">Vorgaben für neue Rechnungen; je Kunde und je Rechnung änderbar.</p>
+      <div class="grid">
+        <label>Zahlungsziel (Tage)<input name="payment_days" type="number" min="0" max="365" value="{{$s.PaymentDays}}"></label>
+        <label>Skonto %<input name="skonto" inputmode="decimal" placeholder="–" value="{{if $s.SkontoBP}}{{inRate $s.SkontoBP}}{{end}}"><small>leer = kein Skonto</small></label>
+        <label>Skontofrist (Tage)<input name="skonto_days" type="number" min="0" max="365" value="{{if $s.SkontoDays}}{{$s.SkontoDays}}{{end}}"><small>ab Rechnungsdatum, höchstens das Zahlungsziel</small></label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Texte auf der Rechnung</h2>
+      <p class="muted lead">Platzhalter: {nummer}, {betrag}, {faellig}, {bezahlt}, {datum}, {skonto}</p>
+      <div class="grid">
+        <label class="span4">Einleitung<textarea name="intro_text" rows="3">{{$s.IntroText}}</textarea></label>
+        <label class="span4">Schlusstext (offene Rechnung)<textarea name="closing_text" rows="3">{{$s.ClosingText}}</textarea></label>
+        <label class="span4">Schlusstext (bereits bezahlt, z. B. aus Bankumsatz)<textarea name="closing_paid" rows="3">{{$s.ClosingPaid}}</textarea></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="settings-panel" id="email" data-panel>
+    <div class="card">
+      <h2>E-Mail mit der Rechnung</h2>
+      <p class="muted lead">Platzhalter: {nummer}, {betrag}, {faellig}, {bezahlt}, {datum}, {skonto}, {firma}, {kunde}, {ansprechpartner}.
+        Nur im Text: {link} – beim Versand ein neuer, geheimer Link zum Dokument im <a href="/portal">Kundenportal</a> (braucht ERP_BASE_URL).</p>
+      <div class="grid">
+        <label class="span4">Betreff<input name="email_subject" value="{{$s.EmailSubject}}"></label>
+        <label class="span4">Text<textarea name="email_body" rows="7">{{$s.EmailBody}}</textarea></label>
+        <label class="inline span4"><input type="checkbox" name="email_bcc" value="1" {{if $s.EmailBCC}}checked{{end}}> Kopie jeder versendeten Rechnung an die eigene E-Mail-Adresse (unter „Firma“)</label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Mailserver</h2>
+      {{if .Data.MailOK}}
+      <p>Versand über SMTP als <code>{{.Data.MailFrom}}</code>. Antworten der Kunden gehen an die E-Mail-Adresse unter „Firma“.</p>
+      <div class="inline-form">
+        <input type="email" name="to" form="testmail" aria-label="Empfänger der Testmail" placeholder="{{with $s.Email}}{{.}}{{else}}empfaenger@example.de{{end}}">
+        <button form="testmail">Testmail senden</button>
+      </div>
+      {{else}}
+      <p class="muted">Nicht eingerichtet. Zugangsdaten werden aus Sicherheitsgründen nicht hier, sondern als Umgebungsvariablen gesetzt: <code>ERP_SMTP_HOST</code>, <code>ERP_SMTP_PORT</code>, <code>ERP_SMTP_USER</code>, <code>ERP_SMTP_PASSWORD</code>, <code>ERP_SMTP_FROM</code> (siehe Handbuch, <code>docs/email.md</code>).</p>
+      {{end}}
+    </div>
+  </section>
+
+  <section class="settings-panel" id="angebote" data-panel>
+    <div class="card">
+      <h2>Angebote</h2>
+      <div class="grid">
+        <label class="span2">Präfix Angebotsnummer<input name="quote_prefix" value="{{$s.QuotePrefix}}"><small>{JJJJ} = Jahr; Stellen wie bei Rechnungen</small></label>
+        <label>Gültigkeit (Tage)<input name="quote_days" type="number" min="1" max="365" value="{{$s.QuoteDays}}"></label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Texte auf dem Angebot</h2>
+      <p class="muted lead">Platzhalter: {nummer}, {betrag}, {gueltig}, {datum}</p>
+      <div class="grid">
+        <label class="span4">Einleitung<textarea name="quote_intro" rows="3">{{$s.QuoteIntro}}</textarea></label>
+        <label class="span4">Schlusstext<textarea name="quote_closing" rows="3">{{$s.QuoteClosing}}</textarea></label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>E-Mail mit dem Angebot</h2>
+      <p class="muted lead">Platzhalter wie oben, zusätzlich {firma}, {kunde}, {ansprechpartner}. Anhang: Angebot als PDF.</p>
+      <div class="grid">
+        <label class="span4">Betreff<input name="quote_email_subject" value="{{$s.QuoteEmailSubject}}"></label>
+        <label class="span4">Text<textarea name="quote_email_body" rows="5">{{$s.QuoteEmailBody}}</textarea></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="settings-panel" id="mahnwesen" data-panel>
+    <div class="card">
+      <h2>Fristen und Gebühren</h2>
+      <div class="grid">
+        <label>Neue Zahlungsfrist (Tage)<input name="dunning_days" type="number" min="1" max="90" value="{{$s.DunningDays}}"></label>
+        <label class="span2">Vorschlag nach (Tagen)<input name="dunning_wait_days" type="number" min="0" max="60" value="{{$s.DunningWaitDays}}">
+          <small>Wartezeit nach Fälligkeit bzw. Fristende, bevor die Übersicht den nächsten Schritt vorschlägt</small></label>
+      </div>
+      <h3>Gebühren in €</h3>
+      <div class="grid">
+        {{range $k, $t := $s.DunningTexts}}
+        <label>{{dunningLevel $k}}<input name="dunning_fee_{{$k}}" inputmode="decimal" value="{{inCents (index $s.DunningFees $k)}}"></label>
+        {{end}}
+      </div>
+      <p class="muted note"><small>Hilfe, keine Rechtsberatung: Mahngebühren sind Schadenersatz und enthalten keine Umsatzsteuer.
+        Ersetzt werden nur tatsächliche Kosten (z. B. Porto) und erst, wenn der Kunde im Verzug ist – für das Schreiben,
+        das den Verzug erst auslöst, in der Regel nicht. Im Zweifel 0 lassen. Mehr im Handbuch unter „Mahnwesen“.</small></p>
+    </div>
+    <div class="card">
+      <h2>Texte der Mahnschreiben</h2>
+      <p class="muted lead">Platzhalter: {stufe}, {nummer}, {datum}, {faellig}, {betrag}, {offen}, {gebuehr}, {gesamt}, {frist}. Leer = Mustertext.</p>
+      <div class="grid">
+        {{range $k, $t := $s.DunningTexts}}
+        <label class="span4">{{dunningLevel $k}}<textarea name="dunning_text_{{$k}}" rows="4">{{$t}}</textarea></label>
+        {{end}}
+      </div>
+    </div>
+    <div class="card">
+      <h2>E-Mail mit der Mahnung</h2>
+      <p class="muted lead">Platzhalter wie oben, zusätzlich {firma}, {kunde}, {ansprechpartner}. Anhänge: Mahnschreiben und Rechnung als PDF.</p>
+      <div class="grid">
+        <label class="span4">Betreff<input name="dunning_subject" value="{{$s.DunningSubject}}"></label>
+        <label class="span4">Text<textarea name="dunning_body" rows="6">{{$s.DunningBody}}</textarea></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="settings-panel" id="buchhaltung" data-panel>
+    <div class="card">
+      <h2>Kategorien &amp; Lernen</h2>
+      <label class="inline"><input type="checkbox" name="auto_learn" value="1" {{if not $s.NoAutoLearn}}checked{{end}}> Abbuchungen automatisch nach gelernten Mustern verbuchen</label>
+      <p class="muted"><small>Zum Beispiel „Webhosting, 9,99 € → Kategorie Webhosting“, sobald das mindestens zweimal so verbucht wurde; sonst nur als Vorschlag.</small></p>
+      <p><a class="btn" href="/settings/categories">{{template "icon" "tags"}} Kategorien verwalten</a></p>
+    </div>
+    <div class="card">
+      <h2>GoBD</h2>
+      <p class="muted">Die Verfahrensdokumentation beschreibt, wie du mit Billbird buchst, archivierst und sicherst – von den GoBD verlangt.
+        Das Änderungsprotokoll zeigt, wer wann was geändert hat. Für eine Außenprüfung erzeugt Billbird den Datenexport je Jahr.</p>
+      <p class="actions-card"><a class="btn" href="/settings/verfahrensdoku">{{template "icon" "file-text"}} Verfahrensdokumentation</a>
+        <a class="btn" href="/audit">Änderungsprotokoll</a>
+        <a class="btn" href="/gobd">{{template "icon" "download"}} Datenexport für die Betriebsprüfung</a></p>
+    </div>
+  </section>
+
+  <div class="savebar" role="region" aria-label="Speichern">
+    <span class="savebar-state" data-save-state>Änderungen wirken nur auf künftige Dokumente; festgeschriebene behalten die Daten von damals.</span>
+    <button class="primary">Einstellungen speichern</button>
+  </div>
+</form>
+
+<form method="post" action="/settings/logo" enctype="multipart/form-data" id="logo-upload">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+</form>
+{{if $s.Logo}}
+<form method="post" action="/settings/logo/delete" id="logo-delete">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+</form>
+{{end}}
+{{if .Data.MailOK}}
+<form method="post" action="/settings/testmail" id="testmail">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+</form>
+{{end}}
+{{end}}

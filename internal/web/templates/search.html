@@ -1,0 +1,89 @@
+{{define "content"}}
+{{$q := .Data.Q}}
+<h1>Suche</h1>
+<form method="get" action="/search" class="filter" role="search">
+  <input name="q" type="search" value="{{$q}}" placeholder="Nummer, Name, Betreff, Verwendungszweck, Betrag …" aria-label="Suchbegriff" autofocus>
+  <button>{{template "icon" "search"}}Suchen</button>
+</form>
+{{with .Data.R}}
+{{if not .Total}}<p class="muted">Nichts gefunden zu „{{$q}}“.</p>{{end}}
+
+{{with .Customers}}
+<h2>Kunden</h2>
+<table class="list"><tbody>
+{{range .}}<tr class="click" data-href="/customers/{{.ID}}"><td><a href="/customers/{{.ID}}">{{.Name}}</a>{{if .Archived}} <span class="tag">archiviert</span>{{end}}</td><td>{{.Number}}</td><td>{{.City}}</td><td>{{.Email}}</td></tr>{{end}}
+</tbody></table>
+{{if index $.Data.R.More "customers"}}<p class="more"><a href="/customers?q={{$q}}">Alle Kunden zu „{{$q}}“</a></p>{{end}}
+{{end}}
+
+{{with .Suppliers}}
+<h2>Lieferanten</h2>
+<table class="list"><tbody>
+{{range .}}<tr class="click" data-href="/suppliers/{{.ID}}"><td><a href="/suppliers/{{.ID}}">{{.Name}}</a>{{if .Archived}} <span class="tag">archiviert</span>{{end}}</td><td>{{.Number}}</td><td>{{.City}}</td><td class="num">{{.ReceiptCount}} Belege</td></tr>{{end}}
+</tbody></table>
+{{if index $.Data.R.More "suppliers"}}<p class="more"><a href="/suppliers?archiv=1&amp;q={{$q}}">Alle Lieferanten zu „{{$q}}“</a></p>{{end}}
+{{end}}
+
+{{with .Invoices}}
+<h2>Rechnungen</h2>
+<table class="list"><tbody>
+{{range .}}<tr class="click" data-href="/invoices/{{.ID}}">
+  <td><a href="/invoices/{{.ID}}">{{if .Number}}{{.Number}}{{else}}<em>Entwurf #{{.ID}}</em>{{end}}</a>{{if eq .Kind "cancellation"}} <span class="tag">Storno</span>{{end}}</td>
+  <td>{{date .IssueDate}}</td><td>{{.CustName}}{{with .Subject}}<br><small class="muted">{{.}}</small>{{end}}</td>
+  <td class="num {{if neg .GrossCents}}negative{{end}}">{{eur .GrossCents}}</td>
+  <td>{{if .Overdue}}<span class="badge overdue">überfällig</span>{{else}}<span class="badge {{.Status}}">{{statusLabel .Status}}</span>{{end}}</td>
+</tr>{{end}}
+</tbody></table>
+{{if index $.Data.R.More "invoices"}}<p class="more"><a href="/invoices?q={{$q}}">Alle Rechnungen zu „{{$q}}“</a></p>{{end}}
+{{end}}
+
+{{with .Quotes}}
+<h2>Angebote</h2>
+<table class="list"><tbody>
+{{range .}}<tr class="click" data-href="/quotes/{{.ID}}">
+  <td><a href="/quotes/{{.ID}}">{{if .Number}}{{.Number}}{{else}}<em>Entwurf #{{.ID}}</em>{{end}}</a></td>
+  <td>{{date .IssueDate}}</td><td>{{.CustName}}{{with .Subject}}<br><small class="muted">{{.}}</small>{{end}}</td>
+  <td class="num">{{eur .GrossCents}}</td><td><span class="badge quote-{{.Status}}">{{quoteStatus .Status}}</span></td>
+</tr>{{end}}
+</tbody></table>
+{{if index $.Data.R.More "quotes"}}<p class="more muted">Weitere Angebote – bitte den Suchbegriff genauer fassen.</p>{{end}}
+{{end}}
+
+{{with .Receipts}}
+<h2>Belege</h2>
+<table class="list"><tbody>
+{{range .}}<tr class="click" data-href="/receipts/{{.ID}}">
+  <td><a href="/receipts/{{.ID}}">{{.Number}}</a> <span class="tag">{{if eq .Kind "income"}}Einnahme{{else}}Ausgabe{{end}}</span></td>
+  <td>{{date .Date}}</td><td>{{.Supplier}}{{with .Description}}<br><small class="muted">{{.}}</small>{{end}}</td>
+  <td class="num">{{eur .GrossCents}}</td>
+</tr>{{end}}
+</tbody></table>
+{{if index $.Data.R.More "receipts"}}<p class="more muted">Weitere Belege – bitte den Suchbegriff genauer fassen.</p>{{end}}
+{{end}}
+
+{{with .Transactions}}
+<h2>Bankumsätze</h2>
+<table class="list"><tbody>
+{{range .}}<tr>
+  <td>{{date .BookingDate}}</td>
+  <td>{{.Counterparty}}<br><small class="muted">{{.Purpose}}</small></td>
+  <td class="num {{if neg .AmountCents}}negative{{end}}">{{eur .AmountCents}}</td>
+  <td>{{if .InvoiceID}}<a href="/invoices/{{.InvoiceID}}">{{.InvoiceNo}}</a>{{else if .ReceiptID}}<a href="/receipts/{{.ReceiptID}}">{{.ReceiptNo}}</a>{{else if eq .Status "ignored"}}<span class="muted">ignoriert</span>{{else}}<a href="/bank?status=new">offen</a>{{end}}</td>
+</tr>{{end}}
+</tbody></table>
+{{if index $.Data.R.More "transactions"}}<p class="more muted">Weitere Bankumsätze – bitte den Suchbegriff genauer fassen.</p>{{end}}
+{{end}}
+
+{{with .Articles}}
+<h2>Artikel</h2>
+<table class="list"><tbody>
+{{range .}}<tr class="click" data-href="/articles/{{.ID}}"><td><a href="/articles/{{.ID}}">{{.Name}}</a>{{if .Archived}} <span class="tag">archiviert</span>{{end}}</td><td>{{.Number}}</td><td class="num">{{eur .PriceCents}}</td></tr>{{end}}
+</tbody></table>
+{{if index $.Data.R.More "articles"}}<p class="more"><a href="/articles?q={{$q}}">Alle Artikel zu „{{$q}}“</a></p>{{end}}
+{{end}}
+{{else}}
+<p class="muted">Sucht in Kunden, Lieferanten, Rechnungen, Angeboten, Belegen, Bankumsätzen und Artikeln – nach Nummer, Name, Betreff,
+  Positionstext, Verwendungszweck, IBAN oder Betrag (mit Komma, z. B. <code>319,00</code>). Eine vollständige Nummer
+  öffnet den Datensatz direkt. Tipp: Die Taste <kbd>/</kbd> springt von überall ins Suchfeld.</p>
+{{end}}
+{{end}}

@@ -1,0 +1,8 @@
+# Reverse Proxy für Billbird mit automatischem HTTPS (Let's Encrypt).
+# Wird von docker-compose.caddy.yml eingebunden; die Domain kommt aus BILLBIRD_DOMAIN in der .env.
+# Caddy holt und erneuert das Zertifikat selbst und leitet HTTP auf HTTPS um.
+
+{$BILLBIRD_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy billbird:8080
+}

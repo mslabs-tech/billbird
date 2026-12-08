@@ -1,0 +1,28 @@
+{{define "content"}}
+<h1>Übersicht</h1>
+{{with .Data.Notices}}
+<section class="notices" id="hinweise" aria-label="Hinweise">
+  <h2>Hinweise</h2>
+  <ul>
+  {{range .}}<li class="notice {{.Level}}">{{if eq .Level "error"}}<span class="tag">dringend</span>{{else if eq .Level "warn"}}<span class="tag">erledigen</span>{{end}}<span>{{.Text}}</span>{{if .Href}}<a class="btn small" href="{{.Href}}">{{.Link}}</a>{{end}}</li>
+  {{end}}</ul>
+</section>
+{{end}}
+{{with .Data.Stats}}
+<div class="kpis">
+  <a class="kpi" href="/invoices?status=open"><span>Offen</span><strong>{{eur .OpenCents}}</strong><small>{{.OpenCount}} Rechnung(en)</small></a>
+  <a class="kpi {{if .OverdueCount}}warn{{end}}" href="/invoices?status=overdue"><span>Überfällig</span><strong>{{eur .OverdueCents}}</strong><small>{{.OverdueCount}} Rechnung(en)</small></a>
+  <a class="kpi" href="/invoices?jahr={{$.Data.Year}}"><span>Umsatz {{$.Data.Year}} (netto)</span><strong>{{eur .YearNetCents}}</strong><small>brutto {{eur .YearGrossCents}}</small></a>
+  <a class="kpi {{if .UnmatchedTx}}warn{{end}}" href="/bank"><span>Offene Zahlungseingänge</span><strong>{{.UnmatchedTx}}</strong><small>{{.DraftCount}} Entwurf/Entwürfe</small></a>
+</div>
+{{end}}
+{{with .Data.Trend}}
+<div class="card chart-card">
+  <div class="chart-head"><h3>Letzte 12 Monate</h3><small class="muted">nach Zahlungsdatum · Gewinn {{eur $.Data.TrendProfit}}</small>
+    <a class="btn small push" href="/reports?z=12m">{{template "icon" "trending-up"}}Alle Auswertungen</a></div>
+  {{.}}
+</div>
+{{end}}
+<div class="row-head"><h2>Letzte Rechnungen</h2><a class="btn primary" href="/invoices/new">{{template "icon" "plus"}}Neue Rechnung</a></div>
+{{template "invoiceTable" .Data.Recent}}
+{{end}}

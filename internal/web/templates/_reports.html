@@ -1,0 +1,15 @@
+{{define "periodFilter"}}
+<form method="get" action="{{.A}}" class="filter period">
+  {{with .B.CatKey}}<input type="hidden" name="k" value="{{.}}">{{end}}
+  <label class="inline">Zeitraum
+    <select name="z" data-period>
+      {{range .B.Presets}}<option value="{{.Key}}" {{if eq .Key $.B.Key}}selected{{end}}>{{.Label}}</option>{{end}}
+    </select></label>
+  <span class="custom-range{{if ne .B.Key "frei"}} hidden{{end}}">
+    <input type="date" name="von" value="{{.B.From}}" aria-label="von"> – <input type="date" name="bis" value="{{.B.To}}" aria-label="bis">
+  </span>
+  <button>Anzeigen</button>
+</form>
+{{end}}
+
+{{define "deltaBadge"}}{{if .Has}}<span class="delta {{.Class}}">{{template "icon" .Icon}}{{.Text}}</span>{{end}}{{end}}

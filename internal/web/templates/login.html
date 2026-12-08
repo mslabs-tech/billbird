@@ -1,0 +1,10 @@
+{{define "content"}}
+<div class="auth">
+  <h1 class="auth-brand"><img src="/static/logo.svg?v={{assetVersion}}" alt="">Billbird</h1>
+  <form method="post" action="/login" class="card">
+    <label>Benutzername<input name="username" value="{{.Data}}" autocomplete="username" required autofocus></label>
+    <label>Passwort<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary">Anmelden</button>
+  </form>
+</div>
+{{end}}

@@ -1,0 +1,72 @@
+{{define "content"}}
+{{$d := .Data}}{{$e := .Data.E}}
+<div class="row-head">
+  <h1>Einnahmenüberschussrechnung {{$e.Year}}</h1>
+  <div>
+    <form method="get" action="/reports/euer" class="inline-form">
+      {{if $d.Detail}}<input type="hidden" name="ansicht" value="detail">{{end}}
+      <select name="jahr">{{range $d.Years}}<option {{if eq . $e.Year}}selected{{end}}>{{.}}</option>{{end}}</select>
+      <button>Anzeigen</button>
+    </form>
+    <a class="btn" href="/reports/anlagen?jahr={{$e.Year}}">Anlageverzeichnis</a>
+    <a class="btn" href="/reports/euer.csv?jahr={{$e.Year}}{{if $d.Detail}}&amp;ansicht=detail{{end}}">{{template "icon" "download"}}CSV</a>
+  </div>
+</div>
+<nav class="tabs">
+  <a href="/reports/euer?jahr={{$e.Year}}" {{if not $d.Detail}}class="active"{{end}}>Für das Finanzamt</a>
+  <a href="/reports/euer?jahr={{$e.Year}}&amp;ansicht=detail" {{if $d.Detail}}class="active"{{end}}>Ausführlich nach Kategorien</a>
+</nav>
+<p class="muted">Nach dem Zufluss-/Abflussprinzip (§ 11 EStG): Es zählt das Zahlungsdatum, nicht das Rechnungsdatum. {{if $e.SmallBusiness}}Kleinunternehmer: Beträge brutto.{{else}}Umsatzsteuer und Vorsteuer sind als eigene Positionen enthalten, ebenso Zahlungen an bzw. Erstattungen vom Finanzamt.{{end}}
+  {{if $d.Detail}}Unter jeder Position stehen deine Kategorien mit ihrem Anteil an der Position.{{else}}Die Positionen entsprechen der Gliederung der Anlage EÜR.{{end}} Eine Hilfe für die Anlage EÜR – keine Steuerberatung.</p>
+
+{{if or $e.UnpaidReceipts $e.OpenBankTx $e.ReceiptsNoFile $e.AssetsMissing $e.AssetNotes $e.TenDay $e.OpenRefunds}}
+<div class="card">
+  <h3>Vor dem Abschluss prüfen</h3>
+  <ul>
+    {{with $e.OpenBankTx}}<li><a href="/bank?status=new">{{.}} Bankbuchung(en)</a> aus {{$e.Year}} sind noch nicht zugeordnet – fehlen Belege oder Rechnungen?</li>{{end}}
+    {{with $e.UnpaidReceipts}}<li><a href="/receipts?status=unpaid&amp;jahr={{$e.Year}}">{{len .}} Beleg(e)</a> ohne Zahlungsdatum – zählen erst, wenn sie bezahlt sind.</li>{{end}}
+    {{with $e.ReceiptsNoFile}}<li><a href="/receipts?status=nofile&amp;jahr={{$e.Year}}">{{.}} Ausgabe(n)</a> ohne Belegdatei.</li>{{end}}
+    {{with $e.OpenRefunds}}<li><a href="/invoices?status=open">{{.}} Stornorechnung(en)</a> zu bezahlten Rechnungen sind noch nicht erstattet – die Rückzahlung zählt erst, wenn sie geflossen ist.</li>{{end}}
+    {{with $e.UnpaidInvoices}}<li>{{.}} Rechnung(en) aus {{$e.Year}} sind noch offen und daher nicht enthalten.</li>{{end}}
+    {{with $e.TenDay}}<li>10-Tage-Regel (§ 11 EStG): Diese regelmäßigen Zahlungen liegen zwischen 22.12. und 10.01. Gehören sie wirtschaftlich zum anderen Jahr, im Beleg bzw. in der Rechnung das EÜR-Jahr ändern (Hilfe, keine Steuerberatung):
+      <ul>{{range .}}<li><a href="/{{if eq .Kind "invoice"}}invoices{{else}}receipts{{end}}/{{.ID}}">{{.Label}}</a> · bezahlt {{date .PaidAt}} · {{eur .Cents}} · zählt in {{.Year}}{{if .Assigned}} (umgeordnet){{else}}, möglich: {{.Other}}{{end}}</li>{{end}}</ul></li>{{end}}
+    {{with $e.AssetsMissing}}<li>Für {{len .}} Anlagegut/-güter fehlt die Angabe zur Abschreibung – ohne sie ist keine AfA enthalten:
+      <ul>{{range .}}<li><a href="/receipts/{{.ID}}">{{.Number}} {{.Supplier}} {{.Description}}</a> · {{.Problem}}</li>{{end}}</ul></li>{{end}}
+    {{range $e.AssetNotes}}<li>{{.}}</li>{{end}}
+  </ul>
+</div>
+{{end}}
+
+<div class="cols euer">
+<table class="list">
+<thead><tr><th>Betriebseinnahmen</th><th class="num">Anzahl</th><th class="num">Betrag</th></tr></thead>
+<tbody>
+{{range $e.Income}}{{template "euerRow" dict2 . (dict2 $d.Detail $e.Year)}}
+{{else}}<tr><td colspan="3" class="muted">Keine Einnahmen.</td></tr>{{end}}
+</tbody>
+<tfoot><tr><td colspan="2">Summe</td><td class="num">{{eur $e.IncomeTotal}}</td></tr></tfoot>
+</table>
+<table class="list">
+<thead><tr><th>Betriebsausgaben</th><th class="num">Anzahl</th><th class="num">Betrag</th></tr></thead>
+<tbody>
+{{range $e.Expenses}}{{template "euerRow" dict2 . (dict2 $d.Detail $e.Year)}}
+{{else}}<tr><td colspan="3" class="muted">Keine Ausgaben.</td></tr>{{end}}
+</tbody>
+<tfoot><tr><td colspan="2">Summe</td><td class="num">{{eur $e.ExpenseTotal}}</td></tr></tfoot>
+</table>
+</div>
+<div class="totals">
+  <div><span>Betriebseinnahmen</span><span>{{eur $e.IncomeTotal}}</span></div>
+  <div><span>Betriebsausgaben</span><span>{{eur $e.ExpenseTotal}}</span></div>
+  <div><span>{{if neg $e.Profit}}Verlust{{else}}Gewinn{{end}}</span><strong class="{{if neg $e.Profit}}negative{{end}}">{{eur $e.Profit}}</strong></div>
+</div>
+{{with $e.NotDeductible}}<p class="muted">Nicht abziehbarer Anteil (z. B. 30 % Bewirtung): {{eur .}} – bereits herausgerechnet.</p>{{end}}
+
+{{with $e.AssetCount}}<p class="muted">Anlagegüter zählen nicht beim Kauf, sondern über die Abschreibung ({{.}} Anlagegut/-güter in {{$e.Year}}) – Einzelheiten im <a href="/reports/anlagen?jahr={{$e.Year}}">Anlageverzeichnis</a>.</p>{{end}}
+<p class="muted">Grundlage: {{$e.InvoiceCount}} bezahlte Rechnung(en), {{$e.ReceiptCount}} bezahlte Beleg(e).</p>
+{{end}}
+
+{{define "euerRow"}}{{$l := .A}}{{$detail := .B.A}}{{$year := .B.B}}
+<tr class="{{if $detail}}pos{{end}}"><td>{{$l.Label}}{{with $l.Note}}<br><small class="muted">{{.}}</small>{{end}}</td><td class="num">{{if $l.Count}}{{$l.Count}}{{end}}</td><td class="num">{{eur $l.Cents}}</td></tr>
+{{if and $detail (not (and (eq (len $l.Details) 1) (eq (index $l.Details 0).Label $l.Label)))}}{{range $l.Details}}<tr class="sub"><td><a href="/reports/kategorie?k={{.Key}}&amp;jahr={{$year}}">{{.Label}}</a> <small class="muted">{{pct .Cents $l.Cents}}</small></td><td class="num">{{.Count}}</td><td class="num">{{eur .Cents}}</td></tr>{{end}}{{end}}
+{{end}}

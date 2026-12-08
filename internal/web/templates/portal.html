@@ -1,0 +1,42 @@
+{{define "content"}}
+{{$d := .Data}}
+<div class="row-head">
+  <h1>Kundenportal</h1>
+  {{if $d.All}}<a class="btn" href="/portal">Nur aktive Links</a>{{else}}<a class="btn" href="/portal?alle=1">Auch widerrufene und abgelaufene</a>{{end}}
+</div>
+<div class="card">
+  <p>Kunden rufen ihre Dokumente über einen <strong>geheimen Link</strong> ohne Anmeldung ab: entweder alle festgeschriebenen
+    Rechnungen, Angebote und Mahnungen eines Kunden (Link auf der Kundenseite) oder ein einzelnes Dokument (Link auf der
+    Rechnung bzw. dem Angebot, oder automatisch über den Platzhalter <code>{link}</code> im E-Mail-Text).
+    Billbird speichert nur eine Prüfsumme des Links – er lässt sich nicht noch einmal anzeigen, aber jederzeit widerrufen.</p>
+  {{if not $d.BaseURL}}<p class="flash error">ERP_BASE_URL ist nicht gesetzt: Links werden mit der Adresse gebildet, unter der du Billbird gerade aufrufst,
+    und <code>{link}</code> in E-Mails funktioniert nicht. Bitte die öffentliche Adresse in der Konfiguration eintragen.</p>{{end}}
+</div>
+<table class="list">
+<thead><tr><th>Für</th><th>Kunde</th><th>Erstellt</th><th>Gültig bis</th><th>Zuletzt abgerufen</th><th class="num">Abrufe</th><th></th></tr></thead>
+<tbody>
+{{range $d.Links}}
+<tr>
+  <td>{{.KindLabel}}{{if ne .Kind "customer"}}
+    {{if eq .Kind "invoice"}}<a href="/invoices/{{.TargetID}}">{{.Label}}</a>{{else if eq .Kind "quote"}}<a href="/quotes/{{.TargetID}}">{{.Label}}</a>{{else}}zu {{.Label}}{{end}}{{end}}</td>
+  <td>{{if .CustomerID}}<a href="/customers/{{.CustomerID}}">{{.CustName}}</a>{{else}}{{.CustName}}{{end}}</td>
+  <td>{{datetime .CreatedAt}} <small class="muted">{{.CreatedBy}}</small></td>
+  <td>{{if .ExpiresOn}}{{date .ExpiresOn}}{{else}}unbegrenzt{{end}}</td>
+  <td>{{if .LastUsedAt}}{{datetime .LastUsedAt}}{{else}}–{{end}}</td>
+  <td class="num">{{.Uses}}</td>
+  <td>{{if .Active $d.Today}}<form method="post" action="/portal/links/{{.ID}}/revoke"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <button class="link" data-confirm="Link widerrufen? Er funktioniert danach nicht mehr.">widerrufen</button></form>
+    {{else if .RevokedAt}}<span class="badge cancelled">widerrufen</span>{{else}}<span class="badge">abgelaufen</span>{{end}}</td>
+</tr>
+{{else}}
+<tr><td colspan="7" class="muted">Keine {{if not $d.All}}aktiven {{end}}Links.</td></tr>
+{{end}}
+</tbody>
+</table>
+{{if $d.Links}}{{if not $d.All}}
+<form method="post" action="/portal/revoke-all" class="actions">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <button class="danger" data-confirm="Alle aktiven Links widerrufen? Kunden können ihre Dokumente danach nicht mehr über alte Links abrufen.">Alle Links widerrufen</button>
+</form>
+{{end}}{{end}}
+{{end}}

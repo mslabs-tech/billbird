@@ -1,0 +1,42 @@
+{{define "content"}}
+<div class="row-head">
+  <h1>Rechnungen</h1>
+  <div>
+    <a class="btn" href="{{.Data.Export}}">CSV-Export</a>
+    <a class="btn primary" href="/invoices/new">{{template "icon" "plus"}}Neue Rechnung</a>
+  </div>
+</div>
+<nav class="tabs">
+{{range .Data.Tabs}}<a href="{{.Href}}" {{if eq .Key $.Data.Filter.Status}}class="active" aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+</nav>
+{{$f := .Data.Filter}}
+<form method="get" action="/invoices" class="filter" role="search">
+  {{with $f.Status}}<input type="hidden" name="status" value="{{.}}">{{end}}
+  <input name="q" type="search" value="{{$f.Q}}" placeholder="Suche: Nummer, Kunde, Betreff, Position, Betrag" aria-label="Suche">
+  <select name="kunde" aria-label="Kunde"><option value="">alle Kunden</option>{{range .Data.Customers}}<option value="{{.ID}}" {{if eq .ID $f.CustomerID}}selected{{end}}>{{.Name}}{{if .Archived}} (archiviert){{end}}</option>{{end}}</select>
+  <select name="jahr" aria-label="Jahr"><option value="">alle Jahre</option>{{range .Data.Years}}<option {{if eq . $f.Year}}selected{{end}}>{{.}}</option>{{end}}</select>
+  <label class="inline">von <input type="date" name="von" value="{{$f.From}}"></label>
+  <label class="inline">bis <input type="date" name="bis" value="{{$f.To}}"></label>
+  <button>Filtern</button>
+  {{if .Data.Filtered}}<a href="{{.Data.Reset}}">Filter zurücksetzen</a>{{end}}
+</form>
+<table class="list">
+<thead><tr><th>Nr.</th><th>Datum</th><th>Kunde</th><th class="num">Brutto</th><th>Status</th><th>Fällig</th></tr></thead>
+<tbody>
+{{range .Data.List}}
+<tr class="click" data-href="/invoices/{{.ID}}">
+  <td><a href="/invoices/{{.ID}}">{{if .Number}}{{.Number}}{{else}}<em>Entwurf #{{.ID}}</em>{{end}}</a>{{if eq .Kind "cancellation"}} <span class="tag">Storno</span>{{end}}{{if eq .Source "bank"}} <span class="tag">Bank</span>{{end}}{{if eq .Source "api"}} <span class="tag">API</span>{{end}}</td>
+  <td>{{date .IssueDate}}</td>
+  <td>{{.CustName}}</td>
+  <td class="num {{if neg .GrossCents}}negative{{end}}">{{eur .GrossCents}}</td>
+  <td>{{if .RefundPending}}<span class="badge overdue">Erstattung offen</span>{{else if .Overdue}}<span class="badge overdue">überfällig</span>{{else if .WrittenOff}}<span class="badge writtenoff">ausgebucht</span>{{else}}<span class="badge {{.Status}}">{{statusLabel .Status}}</span>{{end}}{{if .PartlyPaid}} <small class="muted">offen {{eur .OpenCents}}</small>{{end}}</td>
+  <td>{{date .DueDate}}</td>
+</tr>
+{{else}}
+<tr><td colspan="6" class="muted">{{if .Data.Filtered}}Keine Rechnungen zu diesem Filter.{{else}}Keine Rechnungen.{{end}}</td></tr>
+{{end}}
+</tbody>
+{{if .Data.Count}}<tfoot><tr><td colspan="3">Summe ({{.Data.Count}} {{if eq .Data.Count 1}}Rechnung{{else}}Rechnungen{{end}}{{if .Data.Drafts}}, ohne Entwürfe{{end}})</td><td class="num">{{eur .Data.Sum}}</td><td colspan="2">{{if .Data.Open}}davon offen {{eur .Data.Open}}{{end}}</td></tr></tfoot>{{end}}
+</table>
+{{if .Data.More}}<p class="muted">Es werden nur die neuesten {{.Data.Limit}} Rechnungen gezeigt – bitte den Filter eingrenzen. Der CSV-Export enthält alle Treffer.</p>{{end}}
+{{end}}

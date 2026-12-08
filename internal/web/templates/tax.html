@@ -1,0 +1,58 @@
+{{define "content"}}
+{{$d := .Data}}{{$r := $d.R}}{{$p := $d.P}}
+<div class="row-head">
+  <h1>Steuerschätzung {{$d.Year}}</h1>
+  <form method="get" action="/reports/steuer" class="inline-form">
+    <select name="jahr" aria-label="Jahr">{{range $d.Years}}<option {{if eq . $d.Year}}selected{{end}}>{{.}}</option>{{end}}</select>
+    <button>Anzeigen</button>
+  </form>
+</div>
+<div class="flash">Grobe Orientierung für eine Rücklage – <strong>keine Steuerberechnung und keine Steuerberatung</strong>. Das Finanzamt rechnet mit allen Angaben der Steuererklärung; die tatsächliche Steuer kann deutlich abweichen.</div>
+{{if $d.OtherTariff}}<div class="flash error">Für {{$d.Year}} ist kein Einkommensteuertarif hinterlegt (neue Tarife werden erst nach der Verkündung eingetragen) – geschätzt wird mit dem Tarif {{$r.TariffYear}}.</div>{{end}}
+
+<div class="cols">
+<div class="card">
+  <h3>Schätzung</h3>
+  <table class="list">
+  <tbody>
+    <tr><td>Gewinn laut <a href="/reports/euer?jahr={{$d.Year}}">EÜR</a>{{if $d.Current}} bis heute{{end}}</td><td class="num {{if neg $d.E.Profit}}negative{{end}}">{{eur $d.E.Profit}}</td></tr>
+    {{if $d.Current}}<tr><td>{{if $r.ProjectedYet}}hochgerechnet aufs ganze Jahr{{else}}(zu früh im Jahr für eine Hochrechnung){{end}}</td><td class="num">{{eur $r.Projected}}</td></tr>{{end}}
+    {{if $p.OtherIncome}}<tr><td>+ weitere Einkünfte</td><td class="num">{{eur $p.OtherIncome}}</td></tr>{{end}}
+    {{if $p.Deductions}}<tr><td>− Abzüge</td><td class="num">{{eur $p.Deductions}}</td></tr>{{end}}
+    <tr class="sum"><td><strong>zu versteuerndes Einkommen (geschätzt)</strong></td><td class="num"><strong>{{eur $r.ZvE}}</strong></td></tr>
+    <tr><td>Einkommensteuer ({{if $p.Joint}}Splittingtarif{{else}}Grundtarif{{end}} {{$r.TariffYear}})</td><td class="num">{{eur $r.IncomeTax}}</td></tr>
+    <tr><td>Solidaritätszuschlag</td><td class="num">{{eur $r.Soli}}</td></tr>
+    {{if $p.ChurchBP}}<tr><td>Kirchensteuer ({{rate $p.ChurchBP}})</td><td class="num">{{eur $r.Church}}</td></tr>{{end}}
+    <tr class="sum"><td><strong>Steuer {{$d.Year}} (geschätzt)</strong>{{if $r.ZvE}} <small class="muted">Ø {{rate $r.AvgBP}} des zu versteuernden Einkommens</small>{{end}}</td><td class="num"><strong>{{eur $r.Total}}</strong></td></tr>
+  </tbody>
+  </table>
+</div>
+<div class="card">
+  <h3>Rücklage</h3>
+  <table class="list">
+  <tbody>
+    {{if $d.Current}}<tr><td>davon anteilig bis heute ({{date $d.Stichtag}})</td><td class="num">{{eur $r.DueSoFar}}</td></tr>{{end}}
+    <tr><td>− gezahlte Vorauszahlungen</td><td class="num">{{eur $p.Prepaid}}</td></tr>
+    <tr class="sum"><td><strong>empfohlene Rücklage {{if $d.Current}}heute{{else}}für {{$d.Year}}{{end}}</strong></td><td class="num"><strong>{{eur $r.Reserve}}</strong></td></tr>
+    <tr><td>voraussichtlich {{if neg $r.Balance}}Erstattung{{else}}Nachzahlung{{end}} für {{$d.Year}}</td><td class="num">{{if neg $r.Balance}}{{eur (abs $r.Balance)}}{{else}}{{eur $r.Balance}}{{end}}</td></tr>
+  </tbody>
+  </table>
+  <p class="note"><small>Nicht enthalten: {{if not $d.SmallBusiness}}Umsatzsteuer (Zahllast getrennt zurücklegen), {{end}}Gewerbesteuer, Kinderfreibeträge, Progressionsvorbehalt (z. B. Elterngeld) und Sonderregeln wie Abgeltungsteuer. Kirchensteuer vereinfacht als Prozentsatz der Einkommensteuer.</small></p>
+</div>
+</div>
+
+<form method="post" action="/reports/steuer" class="card grid">
+  <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="jahr" value="{{$d.Year}}">
+  <h3 class="span4">Eigene Angaben für {{$d.Year}}{{if not $p.Saved}} <small class="muted">(noch nicht gespeichert{{if or $p.Joint $p.ChurchBP $p.OtherIncome $p.Deductions}} – Vorgabe aus dem Vorjahr{{end}})</small>{{end}}</h3>
+  <label class="inline span2"><input type="checkbox" name="joint" value="1" {{if $p.Joint}}checked{{end}}> zusammen veranlagt (Splittingtarif)</label>
+  <label class="span2">Kirchensteuer
+    <select name="church"><option value="0">keine</option><option value="8" {{if eq $p.ChurchBP 800}}selected{{end}}>8 % (Bayern, Baden-Württemberg)</option><option value="9" {{if eq $p.ChurchBP 900}}selected{{end}}>9 % (übrige Länder)</option></select></label>
+  <label class="span2">weitere Einkünfte im Jahr (€)<input name="other" inputmode="decimal" value="{{if $p.OtherIncome}}{{inCents $p.OtherIncome}}{{end}}">
+    <small>z. B. zu versteuerndes Gehalt, Vermietung{{if $p.Joint}}, Einkünfte des Ehepartners{{end}}</small></label>
+  <label class="span2">Abzüge im Jahr (€)<input name="deductions" inputmode="decimal" value="{{if $p.Deductions}}{{inCents $p.Deductions}}{{end}}">
+    <small>z. B. Kranken- und Pflegeversicherung, Altersvorsorge, Spenden</small></label>
+  <label class="span2">gezahlte Vorauszahlungen {{$d.Year}} (€)<input name="prepaid" inputmode="decimal" value="{{if $p.Prepaid}}{{inCents $p.Prepaid}}{{end}}">
+    <small>Einkommensteuer, Soli und Kirchensteuer zusammen</small></label>
+  <div class="actions span4"><button class="primary">Speichern</button> <small class="muted">Die Angaben bleiben nur in deiner Datenbank.</small></div>
+</form>
+{{end}}

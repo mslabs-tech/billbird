@@ -1,0 +1,118 @@
+# Installation und Betrieb
+
+## Installieren
+
+Die vollständige Anleitung für einen Server – Subdomain anlegen, Docker, HTTPS-Zertifikat mit dem mitgelieferten
+Caddy oder einem vorhandenen nginx/Apache, Prüfen, Fehlersuche – steht unter
+**[Einrichtung auf einem Server](einrichtung.md)**. Kurzfassung:
+
+```bash
+git clone https://github.com/mslabs-tech/billbird.git billbird && cd billbird
+cp .env.example .env          # ERP_BASE_URL und BILLBIRD_DOMAIN eintragen
+docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d --build   # mit automatischem HTTPS
+docker compose exec billbird billbird user add admin       # Passwort wird abgefragt (mindestens 12 Zeichen)
+```
+
+Der Container lauscht nur auf `127.0.0.1:8080`. Nach außen geht es **ausschließlich über HTTPS** über einen
+Reverse Proxy. Ohne HTTPS funktioniert die Anmeldung nicht, weil die Cookies `Secure` sind.
+
+## Erste Schritte
+
+1. Anmelden und unter **Konto → Zwei-Faktor-Anmeldung** TOTP einrichten.
+2. **Einstellungen** ausfüllen: Firma und Anschrift (Reiter *Firma*), Steuernummer bzw. USt-IdNr. und Kleinunternehmer
+   ja/nein (*Steuer*), *Bankverbindung*, Nummernkreis (*Rechnungen*). Ohne diese Angaben lässt sich keine Rechnung
+   festschreiben. Optional ein [Logo](#logo) hochladen.
+3. Optional: [E-Mail-Versand](email.md), [Kontoabruf](bank.md), [Stripe](stripe.md).
+4. Die [Verfahrensdokumentation](rechtliches.md#verfahrensdokumentation) ausfüllen.
+5. Die [Datensicherung](datensicherung.md) einrichten.
+
+Alle Umgebungsvariablen: [Konfiguration](konfiguration.md).
+
+## Einstellungen
+
+Die Einstellungen sind in Reiter aufgeteilt:
+
+| Reiter | Inhalt |
+|---|---|
+| Firma | Name, Anschrift, Kontakt (die E-Mail-Adresse ist auch die Antwortadresse), [Logo](#logo) |
+| Steuer | Steuernummer, USt-IdNr., Handelsregister, Kleinunternehmer, Standard-Steuersatz, Vorgabe für [Steuerbefreiungen](rechtliches.md) |
+| Bankverbindung | IBAN, BIC, Bank |
+| Rechnungen | Nummernkreise (Rechnung, Kunde, Lieferant), Zahlungsbedingungen mit [Skonto](skonto.md), Texte auf der Rechnung |
+| E-Mail | Betreff und Text der Rechnungs-E-Mail, Kopie an sich selbst, Mailserver-Status und Testmail ([E-Mail](email.md)) |
+| Angebote | Nummer, Gültigkeit, Texte und E-Mail ([Angebote](angebote.md)) |
+| Mahnwesen | Fristen, Gebühren, Texte und E-Mail ([Mahnwesen](mahnwesen.md)) |
+| Buchhaltung | automatisches Verbuchen nach gelernten Mustern, Kategorien, Verfahrensdokumentation, Änderungsprotokoll, [Datenexport für die Betriebsprüfung](betriebspruefung.md) |
+
+Alle Reiter gehören zu einem Formular: **Einstellungen speichern** in der Leiste am unteren Rand speichert alles auf
+einmal, auch Änderungen in anderen Reitern. Ungespeicherte Änderungen zeigt die Leiste an, und beim Verlassen der
+Seite fragt der Browser nach. Nach dem Speichern bleibt der Reiter geöffnet. Fehlt ein Pflichtfeld in einem anderen
+Reiter, wechselt die Seite dorthin. Logo und Testmail sind davon getrennt und wirken sofort.
+
+Änderungen gelten nur für künftige Dokumente; festgeschriebene Rechnungen behalten die Angaben von damals.
+
+## Logo
+
+Unter **Einstellungen → Firma → Logo** ein Bild hochladen (PNG – auch mit transparentem Hintergrund –, JPEG oder GIF, höchstens
+2 MB, mindestens 16 × 16 und höchstens 4000 × 4000 Pixel). Es erscheint oben links im Briefkopf von Rechnungen,
+Stornorechnungen, Angeboten und Mahnungen, skaliert auf höchstens 60 mm Breite und 24 mm Höhe bei gleichem
+Seitenverhältnis; Firmenname und Anschrift stehen weiter rechts. Für scharfen Druck reichen etwa 600 Pixel Breite.
+
+- Das Bild wird beim Hochladen geprüft und in ein einfaches PNG umgewandelt; Metadaten wie Kamera- oder
+  Standortangaben werden dabei entfernt. SVG wird nicht angenommen.
+- Es liegt in der Datenbank und ist damit im [Backup](datensicherung.md).
+- Ersetzen oder Entfernen wirkt nur auf künftige Dokumente. Festgeschriebene Rechnungen, ausgestellte Angebote und
+  Mahnungen behalten ihr gespeichertes PDF – mit dem Logo von damals.
+
+## Reverse Proxy
+
+Beispiele für Caddy, nginx und Apache, die Einschränkung auf das eigene Netz (mit den Pfaden, die von außen erreichbar
+bleiben müssen) und die Fehlersuche stehen unter [Einrichtung auf einem Server](einrichtung.md#4-starten-mit-https).
+`ERP_TRUST_PROXY=1` (in `docker-compose.yml` voreingestellt) sorgt dafür, dass Billbird die echte IP-Adresse aus dem
+Proxy nimmt.
+
+## Kommandozeile
+
+Im Container aufrufen mit `docker compose exec billbird billbird <befehl>`:
+
+| Befehl | Wirkung |
+|---|---|
+| `serve` | Server starten (Standard im Container) |
+| `user add <name>` | Benutzer mit vollem Zugriff anlegen (Passwort wird abgefragt oder aus `ERP_PASSWORD`) |
+| `user add <name> --nur-lesen` | Benutzer mit [Lesezugang](lesezugang.md) anlegen, z. B. für die Steuerberatung |
+| `user rolle <name> voll\|lesen` | Rolle ändern; gilt sofort, auch für angemeldete Sitzungen. Mindestens ein Benutzer behält vollen Zugriff |
+| `user list` | Benutzer mit Rolle und Zwei-Faktor-Status |
+| `user passwd <name>` | Passwort setzen; meldet alle Sitzungen ab |
+| `user reset-2fa <name>` | Zwei-Faktor-Anmeldung entfernen (z. B. Telefon verloren) |
+| `backup <datei.db.gz>` | Backup schreiben, siehe [Datensicherung](datensicherung.md) |
+| `restore <datei.db.gz>` | Backup einspielen |
+| `healthcheck` | prüft, ob der Server antwortet (für den Docker-Healthcheck) |
+
+## Aktualisieren
+
+```bash
+docker compose exec billbird billbird backup /data/backups/vor-update-$(date +%F).db.gz
+git pull
+docker compose up -d --build      # mit Caddy: dieselben -f-Angaben wie beim Start (oder COMPOSE_FILE in der .env)
+```
+
+Änderungen am Datenbankschema werden beim Start automatisch nachgezogen. Festgeschriebene Rechnungen, PDFs und
+E-Rechnungen bleiben dabei unverändert.
+
+**Von einer Version vor der Umbenennung in Billbird:** Dienst und Container heißen jetzt `billbird` statt `erp`
+bzw. `my-erp`, das Programm im Container `billbird`. Datenbankdatei (`erp.db`), Volume (`erp-data`) und die
+Umgebungsvariablen (`ERP_…`) heißen unverändert. Beim Aktualisieren `docker compose up -d --build --remove-orphans`
+verwenden, damit der alte Container entfernt wird, und das Verzeichnis mit der `docker-compose.yml` nicht umbenennen –
+Docker Compose leitet den Namen des Volumes davon ab. Sitzungen und API-Schlüssel bleiben gültig.
+
+## Lokal ausprobieren
+
+```bash
+make run          # http://localhost:8080, Anmeldung ohne HTTPS erlaubt, Daten in ./data
+ERP_INSECURE_COOKIES=1 go run ./cmd/billbird user add test
+```
+
+## Protokolle
+
+Billbird schreibt strukturierte Logs auf die Standardausgabe (`docker compose logs billbird`): jede Anfrage mit Pfad,
+Status und IP, Abrufe von Bank und Stripe, Fehler. Passwörter, Schlüssel und Token erscheinen dort nicht.
+Was in den Daten geändert wurde (wer, wann, was), steht im **Änderungsprotokoll** in der Oberfläche.

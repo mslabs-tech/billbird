@@ -1,0 +1,112 @@
+{{define "itemRow"}}
+<tr>
+  <td><textarea name="item_desc" rows="1" class="desc">{{with .A}}{{.Description}}{{end}}</textarea></td>
+  <td class="num"><input name="item_qty" class="qty" inputmode="decimal" value="{{with .A}}{{inQty .QtyMilli}}{{else}}1{{end}}"></td>
+  <td><input name="item_unit" class="unit" list="units" value="{{with .A}}{{.Unit}}{{end}}"></td>
+  <td class="num"><input name="item_price" class="price" inputmode="decimal" value="{{with .A}}{{inCents .PriceCents}}{{end}}"></td>
+  {{if not .B.SmallBusiness}}<td class="num"><input name="item_rate" class="rate" inputmode="decimal" list="rates" value="{{with .A}}{{inRate .RateBP}}{{else}}{{inRate .B.DefaultTaxRateBP}}{{end}}"></td>{{end}}
+  <td class="num"><input name="item_disc" class="disc" inputmode="decimal" placeholder="–" title="Rabatt auf diese Position in %" value="{{with .A}}{{if .DiscountBP}}{{inRate .DiscountBP}}{{end}}{{end}}"></td>
+  <td class="num line-total">{{with .A}}{{eur .LineAmount}}{{end}}</td>
+  <td><button type="button" class="link" data-remove-row title="Position entfernen">✕</button></td>
+</tr>
+{{end}}
+
+{{define "invoiceTable"}}
+<table class="list">
+<thead><tr><th>Nr.</th><th>Datum</th><th>Kunde</th><th class="num">Brutto</th><th>Status</th><th>Fällig</th></tr></thead>
+<tbody>
+{{range .}}
+<tr class="click" data-href="/invoices/{{.ID}}">
+  <td><a href="/invoices/{{.ID}}">{{if .Number}}{{.Number}}{{else}}<em>Entwurf #{{.ID}}</em>{{end}}</a>{{if eq .Kind "cancellation"}} <span class="tag">Storno</span>{{end}}</td>
+  <td>{{date .IssueDate}}</td>
+  <td>{{.CustName}}</td>
+  <td class="num {{if neg .GrossCents}}negative{{end}}">{{eur .GrossCents}}</td>
+  <td>{{if .RefundPending}}<span class="badge overdue">Erstattung offen</span>{{else if .Overdue}}<span class="badge overdue">überfällig</span>{{else if .WrittenOff}}<span class="badge writtenoff">ausgebucht</span>{{else}}<span class="badge {{.Status}}">{{statusLabel .Status}}</span>{{end}}{{if .PartlyPaid}} <small class="muted">offen {{eur .OpenCents}}</small>{{end}}</td>
+  <td>{{date .DueDate}}</td>
+</tr>
+{{else}}
+<tr><td colspan="6" class="muted">Noch keine Rechnungen.</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+
+{{define "icon"}}<svg class="icon" aria-hidden="true" focusable="false"><use href="/static/icons.svg?v={{assetVersion}}#i-{{.}}"></use></svg>{{end}}
+
+{{define "discountField"}}
+    <div><label class="inline" for="discount">Rabatt auf die Gesamtsumme %</label><input name="discount" id="discount" class="disc-total" inputmode="decimal" placeholder="–" value="{{if .}}{{inRate .}}{{end}}"></div>
+    <div data-discount-row {{if not .}}hidden{{end}}><span>abzgl. Rabatt</span><span data-total="discount"></span></div>
+{{end}}
+
+{{define "articlePicker"}}{{with articles}}
+<p class="article-picker"><label class="inline">Artikel einfügen
+  <select data-article-picker>
+    <option value="">– Artikel wählen –</option>
+    {{range .}}<option value="{{.ID}}" data-text="{{.Text}}" data-unit="{{.Unit}}" data-price="{{.PriceCents}}" data-gross="{{.PriceGross}}" data-rate="{{.RateBP}}">{{with .Number}}{{.}} · {{end}}{{.Name}} – {{eur .PriceCents}}</option>{{end}}
+  </select></label></p>
+{{else}}
+<p class="muted"><small>Tipp: Häufige Positionen im <a href="/articles">Artikelstamm</a> anlegen, dann lassen sie sich hier mit einem Klick einfügen.</small></p>
+{{end}}{{end}}
+
+{{/* Grund und Hinweistext für 0 % Umsatzsteuer; . ist eine Rechnung oder die Einstellungen (TaxExemptCode/-Note) */}}
+{{define "taxExemptFields"}}
+<label class="span2">Steuerbefreiung (bei 0 % USt.)
+  <select name="tax_exempt_code" data-exempt-select>
+    <option value="">– keine –</option>
+    {{range taxExemptions}}<option value="{{.Code}}" data-text="{{.Text}}" {{if eq .Code $.TaxExemptCode}}selected{{end}}>{{.Label}}</option>{{end}}
+  </select>
+  <small>nur nötig, wenn Positionen 0 % Umsatzsteuer haben</small></label>
+<label class="span2">Hinweis auf der Rechnung<input name="tax_exempt_note" maxlength="300" value="{{.TaxExemptNote}}" placeholder="wird aus der Auswahl übernommen" data-exempt-note></label>
+{{end}}
+
+{{/* Weitere Empfänger im Versandformular (optional). Argument: true, wenn eine Kopie an die eigene Adresse geht. */}}
+{{define "mailCopies"}}
+<div class="mail-copies">
+  <label>Cc<input name="cc" placeholder="optional, sichtbar für alle"><small>z. B. Buchhaltung des Kunden</small></label>
+  <label>Bcc<input name="bcc" placeholder="optional, unsichtbar"><small>{{if .}}eine Kopie an dich geht automatisch mit{{else}}Blindkopie, für andere Empfänger nicht sichtbar{{end}}</small></label>
+</div>
+{{end}}
+
+{{/* Versandprotokoll eines Dokuments. Argument: []store.EmailLog */}}
+{{define "mailLog"}}
+{{with .}}
+<h2>Versandprotokoll</h2>
+<table class="list">
+<thead><tr><th>Zeitpunkt</th><th>Dokument</th><th>Empfänger</th><th>Betreff</th><th>Ergebnis</th><th>Benutzer</th></tr></thead>
+<tbody>
+{{range .}}<tr><td>{{datetime .SentAt}}</td><td>{{docKind .DocKind}}</td>
+  <td>{{.Recipient}}{{with .Cc}}<br><small class="muted">Cc: {{.}}</small>{{end}}{{with .Bcc}}<br><small class="muted">Bcc: {{.}}</small>{{end}}</td>
+  <td>{{.Subject}}{{with .Attachments}}<br><small class="muted">Anhänge: {{.}}</small>{{end}}</td>
+  <td>{{if .Error}}<span class="negative">Fehler: {{.Error}}</span>{{else}}versendet{{end}}</td><td class="muted">{{.Actor}}</td></tr>{{end}}
+</tbody></table>
+{{end}}
+{{end}}
+
+{{/* portalCard: Links für den Kunden zu einem Dokument oder Kunden. Aufruf mit dict2x "Kind" … "ID" … "CSRF" … "Back" … */}}
+{{define "portalCard"}}
+<details class="card portal-card" id="portal">
+  <summary>{{template "icon" "link"}} Link für den Kunden {{with portalLinks .Kind .ID}}<span class="badge">{{len .}} aktiv</span>{{end}}</summary>
+  <p class="muted"><small>Ein geheimer Link, über den der Kunde {{if eq .Kind "customer"}}alle seine festgeschriebenen Rechnungen, Angebote und Mahnungen{{else}}dieses Dokument{{end}}
+    ohne Anmeldung ansehen und herunterladen kann. Wer den Link kennt, hat Zugriff – nur an den Kunden geben, bei Bedarf widerrufen.
+    In E-Mail-Texten erzeugt der Platzhalter <code>{link}</code> beim Versand automatisch einen Link zum Dokument.</small></p>
+  {{with portalLinks .Kind .ID}}
+  <table class="list">
+    <thead><tr><th>Erstellt</th><th>Gültig bis</th><th>Zuletzt abgerufen</th><th class="num">Abrufe</th><th></th></tr></thead>
+    <tbody>
+    {{range .}}
+    <tr><td>{{datetime .CreatedAt}} <small class="muted">{{.CreatedBy}}</small></td><td>{{if .ExpiresOn}}{{date .ExpiresOn}}{{else}}unbegrenzt{{end}}</td>
+      <td>{{if .LastUsedAt}}{{datetime .LastUsedAt}}{{else}}–{{end}}</td><td class="num">{{.Uses}}</td>
+      <td><form method="post" action="/portal/links/{{.ID}}/revoke"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="back" value="{{$.Back}}">
+        <button class="link" data-confirm="Link widerrufen? Er funktioniert danach nicht mehr.">widerrufen</button></form></td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{end}}
+  <form method="post" action="/portal/links" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="back" value="{{.Back}}">
+    <label>Gültig bis (leer = bis zum Widerruf)<input type="date" name="expires"></label>
+    <button class="primary">{{template "icon" "link"}} Neuen Link erzeugen</button>
+  </form>
+</details>
+{{end}}

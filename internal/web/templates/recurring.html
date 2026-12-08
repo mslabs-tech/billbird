@@ -1,0 +1,79 @@
+{{define "content"}}
+{{$r := .Data.R}}{{$s := .Data.Settings}}{{$i := .Data.Inv}}
+<div class="row-head">
+  <h1>{{if $r.ID}}Vorlage „{{$r.Name}}“{{else}}Neue wiederkehrende Rechnung{{end}}</h1>
+</div>
+{{with $r.LastError}}<div class="flash error">Letzter Lauf: {{.}}</div>{{end}}
+<form method="post" action="{{if $r.ID}}/recurring/{{$r.ID}}{{else}}/recurring{{end}}" class="card">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <div class="grid">
+    <label class="span2">Name der Vorlage *<input name="name" value="{{$r.Name}}" required placeholder="z. B. Wartungsvertrag Musterfirma"></label>
+    <label class="span2">Kunde *
+      <select name="customer_id" required>
+        <option value="">– bitte wählen –</option>
+        {{range .Data.Customers}}<option value="{{.ID}}" {{if eq .ID $r.CustomerID}}selected{{end}}>{{.Name}} ({{.Number}}){{if not .Email}} – keine E-Mail{{end}}</option>{{end}}
+      </select>
+    </label>
+    <label>Rhythmus
+      <select name="interval_months">
+        {{range $m := ints 1 2 3 4 6 12 24}}<option value="{{$m}}" {{if eq $m $r.IntervalMonths}}selected{{end}}>{{if eq $m 1}}monatlich{{else if eq $m 3}}vierteljährlich{{else if eq $m 6}}halbjährlich{{else if eq $m 12}}jährlich{{else}}alle {{$m}} Monate{{end}}</option>{{end}}
+      </select>
+    </label>
+    <label>Nächste Rechnung am *<input type="date" name="next_date" value="{{$r.NextDate}}" required><small>Tag 1–28; Rechnungsdatum = Tag der Erstellung</small></label>
+    <label>Letzte Rechnung spätestens<input type="date" name="end_date" value="{{$r.EndDate}}"><small>leer = unbegrenzt</small></label>
+    <label>Leistungszeitraum
+      <select name="period">
+        <option value="current" {{if eq $r.Period "current"}}selected{{end}}>laufender Zeitraum (Vorauszahlung)</option>
+        <option value="previous" {{if eq $r.Period "previous"}}selected{{end}}>vorheriger Zeitraum (nachträglich)</option>
+        <option value="none" {{if eq $r.Period "none"}}selected{{end}}>keiner (Leistungsdatum = Rechnungsdatum)</option>
+      </select>
+    </label>
+    <label class="span2">Betreff<input name="subject" value="{{$r.Subject}}" placeholder="z. B. Wartung {monat}"></label>
+    <label class="span2">Kategorie
+      <select name="category"><option value="">automatisch (wie bisher bei diesem Kunden)</option>{{range categories "revenue"}}<option value="{{.Key}}" {{if eq .Key $r.Category}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <small>für Auswertungen; <a href="/settings/categories">Kategorien verwalten</a></small></label>
+    <label class="span4">Einleitung<textarea name="intro" rows="3">{{$r.Intro}}</textarea></label>
+  </div>
+  <p class="muted">Platzhalter in Betreff, Texten und Positionen: {monat} (z. B. „März 2027“), {quartal} („Q1/2027“), {zeitraum} („01.03.2027 – 31.03.2027“), {jahr}.</p>
+
+  {{template "articlePicker"}}
+  <table class="items" id="items" data-small-business="{{$s.SmallBusiness}}">
+    <thead><tr><th>Beschreibung</th><th class="num">Menge</th><th>Einheit</th><th class="num">Einzelpreis netto</th>{{if not $s.SmallBusiness}}<th class="num">USt. %</th>{{end}}<th class="num">Rabatt %</th><th class="num">Gesamt</th><th></th></tr></thead>
+    <tbody>
+    {{range $r.Items}}{{template "itemRow" dict2 . $s}}{{end}}
+    {{if not $r.Items}}{{template "itemRow" dict2 nil $s}}{{end}}
+    </tbody>
+  </table>
+  <template id="item-template">{{template "itemRow" dict2 nil $s}}</template>
+  <p><button type="button" class="btn" data-add-row>{{template "icon" "plus"}}Position</button></p>
+  <datalist id="units"><option value="Stück"><option value="Std."><option value="Tag"><option value="Monat"><option value="pauschal"></datalist>
+  <datalist id="rates"><option value="19"><option value="7"><option value="0"></datalist>
+  <div class="totals">
+    {{template "discountField" $r.DiscountBP}}
+    {{if $s.SmallBusiness}}
+      <div><span>Gesamtbetrag</span><strong data-total="gross">{{eur $i.GrossCents}}</strong></div>
+    {{else}}
+      <div><span>Netto</span><span data-total="net">{{eur $i.NetCents}}</span></div>
+      <div><span>Umsatzsteuer</span><span data-total="tax">{{eur $i.TaxCents}}</span></div>
+      <div><span>Gesamtbetrag</span><strong data-total="gross">{{eur $i.GrossCents}}</strong></div>
+    {{end}}
+  </div>
+  <label>Schlusstext<textarea name="closing" rows="3">{{$r.Closing}}</textarea><small>zusätzlich: {nummer}, {betrag}, {faellig}, {datum}</small></label>
+
+  <h3>Ablauf</h3>
+  <label class="inline"><input type="checkbox" name="active" value="1" {{if $r.Active}}checked{{end}}> aktiv</label>
+  <label class="inline"><input type="checkbox" name="auto_finalize" value="1" {{if $r.AutoFinalize}}checked{{end}}> automatisch festschreiben (sonst bleibt ein Entwurf zur Kontrolle)</label>
+  <label class="inline"><input type="checkbox" name="auto_send" value="1" {{if $r.AutoSend}}checked{{end}} {{if not .Data.MailOK}}disabled{{end}}> automatisch per E-Mail an den Kunden senden{{if not .Data.MailOK}} <small class="muted">(Mailversand nicht eingerichtet)</small>{{end}}</label>
+  <div class="actions"><button class="primary">Speichern</button></div>
+</form>
+{{if $r.ID}}
+{{with .Data.Invoices}}
+<h2>Erstellte Rechnungen</h2>
+{{template "invoiceTable" .}}
+{{end}}
+<form method="post" action="/recurring/{{$r.ID}}/delete" class="danger-zone">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <button class="danger" data-confirm="Vorlage löschen? Bereits erstellte Rechnungen bleiben erhalten.">Vorlage löschen</button>
+</form>
+{{end}}
+{{end}}

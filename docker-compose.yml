@@ -1,0 +1,54 @@
+services:
+  billbird:
+    build: .
+    image: billbird:latest
+    container_name: billbird
+    restart: unless-stopped
+    # Nur lokal erreichbar – nach außen über den Reverse Proxy (HTTPS).
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ERP_TRUST_PROXY: "1"
+      ERP_ISSUER: "Billbird"
+      TZ: Europe/Berlin
+      ERP_BASE_URL: ${ERP_BASE_URL:-}
+      # E-Mail-Versand (Werte in .env neben dieser Datei, siehe docs/email.md)
+      ERP_SMTP_HOST: ${ERP_SMTP_HOST:-}
+      ERP_SMTP_PORT: ${ERP_SMTP_PORT:-587}
+      ERP_SMTP_MODE: ${ERP_SMTP_MODE:-starttls}
+      ERP_SMTP_USER: ${ERP_SMTP_USER:-}
+      ERP_SMTP_PASSWORD: ${ERP_SMTP_PASSWORD:-}
+      ERP_SMTP_FROM: ${ERP_SMTP_FROM:-}
+      # Automatischer Kontoabruf (Enable Banking, siehe docs/bank.md)
+      ERP_EB_APP_ID: ${ERP_EB_APP_ID:-}
+      # ERP_EB_KEY_FILE: /run/secrets/enablebanking.pem
+      # Stripe-Anbindung (eingeschränkter Schlüssel rk_… nur mit Leserechten, siehe docs/stripe.md)
+      # ERP_STRIPE_KEY_FILE: /run/secrets/stripe.key
+      # Benachrichtigungen von Stripe (Webhook), damit Rechnungen sofort entstehen:
+      # ERP_STRIPE_WEBHOOK_SECRET_FILE: /run/secrets/stripe-webhook.key
+      # Nur zum lokalen Testen ohne HTTPS:
+      # ERP_INSECURE_COOKIES: "1"
+    volumes:
+      # Name des Volumes bewusst unverändert (enthält die Datenbank erp.db)
+      - erp-data:/data
+      # - ./secrets/enablebanking.pem:/run/secrets/enablebanking.pem:ro
+      # - ./secrets/stripe.key:/run/secrets/stripe.key:ro
+      # - ./secrets/stripe-webhook.key:/run/secrets/stripe-webhook.key:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+volumes:
+  erp-data:

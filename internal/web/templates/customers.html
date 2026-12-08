@@ -1,0 +1,35 @@
+{{define "content"}}
+<div class="row-head">
+  <h1>Kunden</h1>
+  <span><a class="btn" href="/portal">{{template "icon" "link"}}Kundenportal</a>
+  <a class="btn primary" href="/customers/new">{{template "icon" "plus"}}Neuer Kunde</a></span>
+</div>
+<details class="card import">
+  <summary>CSV-Import und -Export</summary>
+  <p><a class="btn" href="/customers/export.csv">Alle Kunden als CSV exportieren</a></p>
+  <form method="post" action="/customers/import" enctype="multipart/form-data" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="file" name="file" accept=".csv,.txt" required aria-label="CSV-Datei">
+    <button class="primary">Importieren</button>
+  </form>
+  <small class="muted">Spalten wie im Export (mindestens „Name“); Semikolon, Komma oder Tab; UTF-8 oder Windows-1252. Nummern vergibt Billbird neu; vorhandene Einträge werden übersprungen. Enthält eine Zeile einen Fehler, wird nichts importiert. Einzelheiten im Handbuch.</small>
+</details>
+<form class="filter" method="get">
+  <input name="q" value="{{.Data.Q}}" placeholder="Suchen nach Name, Nummer, E-Mail, Ort">
+  <label class="inline"><input type="checkbox" name="archiv" value="1" {{if .Data.All}}checked{{end}}> archivierte zeigen</label>
+  <button>Suchen</button>
+</form>
+<table class="list">
+<thead><tr><th>Nr.</th><th>Name</th><th>Ort</th><th>E-Mail</th></tr></thead>
+<tbody>
+{{range .Data.List}}
+<tr class="click" data-href="/customers/{{.ID}}">
+  <td>{{.Number}}</td><td><a href="/customers/{{.ID}}">{{.Name}}</a>{{if .Archived}} <span class="tag">archiviert</span>{{end}}</td>
+  <td>{{.Zip}} {{.City}}</td><td>{{.Email}}</td>
+</tr>
+{{else}}
+<tr><td colspan="4" class="muted">Keine Kunden gefunden.</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}

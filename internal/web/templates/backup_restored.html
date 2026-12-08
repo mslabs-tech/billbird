@@ -1,0 +1,12 @@
+{{define "content"}}
+<div class="auth">
+  <h1 class="auth-brand"><img src="/static/logo.svg?v={{assetVersion}}" alt="">Billbird</h1>
+  <div class="card">
+    <h3>Backup eingespielt</h3>
+    <p>Wiederhergestellt: {{.Data.Info.Invoices}} Rechnungen, {{.Data.Info.Receipts}} Belege mit {{.Data.Info.ReceiptFiles}} Datei(en),
+      {{.Data.Info.Customers}} Kunden, {{.Data.Info.BankTx}} Bankumsätze.</p>
+    <p class="muted"><small>Der vorherige Stand liegt unter <code>backups/{{.Data.Safety}}</code>.</small></p>
+    <a class="btn primary" href="/login">Neu anmelden</a>
+  </div>
+</div>
+{{end}}

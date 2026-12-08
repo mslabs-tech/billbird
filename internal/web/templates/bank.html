@@ -1,0 +1,129 @@
+{{define "content"}}
+<div class="row-head">
+  <h1>Bankumsätze</h1>
+  <div>
+    {{if .Data.BankOK}}<form method="post" action="/bank/sync"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Jetzt abrufen</button></form>{{end}}
+    <form method="post" action="/bank/process"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Regeln &amp; Abgleich erneut ausführen</button></form>
+  </div>
+</div>
+
+<div class="cols">
+<div class="card">
+  <h3>Automatischer Kontoabruf</h3>
+  {{range .Data.Conns}}
+  <p>
+    <strong>{{.AspspName}}</strong> · {{.IBAN}}{{with .AccountName}} <small class="muted">({{.}})</small>{{end}}<br>
+    {{if or (eq .Status "expired") .Expired}}<span class="badge overdue">Freigabe abgelaufen</span>
+    {{else if .ExpiresSoon}}<span class="badge overdue">Freigabe läuft ab am {{datetime .ValidUntil}}</span>
+    {{else}}<span class="badge paid">aktiv</span> <small class="muted">bis {{datetime .ValidUntil}}</small>{{end}}
+    <small class="muted">· letzter Abruf: {{if .LastSyncAt}}{{datetime .LastSyncAt}}{{else}}noch nie{{end}}</small>
+    {{with .LastError}}<br><small class="negative">{{.}}</small>{{end}}
+  </p>
+  <form method="post" action="/bank/connections/{{.ID}}/delete" class="inline-form">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <button class="link" data-confirm="Verbindung für {{.IBAN}} entfernen? Bereits abgerufene Buchungen bleiben erhalten.">Verbindung entfernen</button>
+  </form>
+  {{else}}
+  <p class="muted">Noch kein Konto verbunden.</p>
+  {{end}}
+  {{if .Data.BankOK}}<p><a class="btn" href="/bank/connect">{{if .Data.Conns}}Neu verbinden / weiteres Konto{{else}}Bankkonto verbinden{{end}}</a></p>
+  {{else}}<p class="muted">Nicht eingerichtet – siehe Handbuch, <code>docs/bank.md</code>.</p>{{end}}
+</div>
+<form method="post" action="/bank/import" enctype="multipart/form-data" class="card upload">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <h3>Kontoauszug importieren</h3>
+  <label>CSV-Export aus dem Online-Banking oder CAMT.053-XML
+    <input type="file" name="file" accept=".csv,.txt,.xml" required></label>
+  <button class="primary">Importieren</button>
+  <small class="muted">Doppelte Buchungen werden erkannt – auch zwischen CSV-Import und automatischem Abruf. Danach werden Eingänge offenen Rechnungen und Abbuchungen offenen Belegen zugeordnet und die <a href="/rules">Regeln</a> angewendet.</small>
+</form>
+</div>
+
+<nav class="tabs">
+{{range .Data.Tabs}}<a href="{{.Href}}" {{if eq .Key $.Data.Status}}class="active" aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+<span class="spacer"></span>
+{{range .Data.Dirs}}<a href="{{.Href}}" {{if eq .Key $.Data.Dir}}class="active" aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+</nav>
+{{$f := .Data.Filter.F}}
+<form method="get" action="/bank" class="filter" role="search">
+  <input type="hidden" name="status" value="{{.Data.Status}}">{{with .Data.Dir}}<input type="hidden" name="dir" value="{{.}}">{{end}}
+  <input name="q" type="search" value="{{$f.Q}}" placeholder="Suche: Name, IBAN, Verwendungszweck, Notiz, Betrag" aria-label="Suche in Bankumsätzen">
+  <select name="jahr" aria-label="Jahr"><option value="">alle Jahre</option>{{range .Data.Years}}<option {{if eq . $f.Year}}selected{{end}}>{{.}}</option>{{end}}</select>
+  <label class="inline">von <input type="date" name="von" value="{{$f.From}}"></label>
+  <label class="inline">bis <input type="date" name="bis" value="{{$f.To}}"></label>
+  <button>Filtern</button>
+  {{if .Data.Filter.Filtered}}<a href="{{.Data.Reset}}">Filter zurücksetzen</a>{{end}}
+  <a class="btn push" href="{{.Data.Export}}">CSV-Export</a>
+</form>
+<table class="list bank">
+<thead><tr><th>Datum</th><th>Auftraggeber / Empfänger</th><th>Verwendungszweck</th><th class="num">Betrag</th><th>Zuordnung</th></tr></thead>
+<tbody>
+{{range .Data.Txs}}
+{{$tx := .}}
+<tr data-tx="{{.ID}}">
+  <td>{{date .BookingDate}}</td>
+  <td>{{.Counterparty}}<br><small class="muted">{{.IBAN}}</small></td>
+  <td class="purpose">{{.Purpose}}{{with .Note}}<br><small class="muted">Notiz: {{.}}</small>{{end}}</td>
+  <td class="num {{if neg .AmountCents}}negative{{end}}">{{eur .AmountCents}}</td>
+  <td class="tx-actions">
+    {{if eq .Status "matched"}}
+      {{if .InvoiceID}}<a href="/invoices/{{.InvoiceID}}">{{.InvoiceNo}}</a>{{end}}
+      {{if .ReceiptID}}<a href="/receipts/{{.ReceiptID}}">Beleg {{.ReceiptNo}}</a>{{end}}
+      <form method="post" action="/bank/{{.ID}}/status"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="status" value="new"><input type="hidden" name="ret" value="{{$.Data.Ret}}"><button class="link" data-confirm="Zuordnung lösen?">lösen</button></form>
+    {{else if eq .Status "new"}}
+      {{with index $.Data.Suggest .ID}}
+      <form method="post" action="/bank/{{$tx.ID}}/accept" class="suggest">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="ret" value="{{$.Data.Ret}}">
+        {{template "icon" "sparkles"}}
+        <span>{{if eq .Action "ignore"}}ignorieren{{with .Note}} · {{.}}{{end}}{{else}}<strong>{{.CategoryLabel}}</strong>{{end}}
+          <small>{{.Basis}}</small></span>
+        <button class="small primary">übernehmen</button>
+      </form>
+      {{end}}
+      {{if neg .AmountCents}}
+        {{if $.Data.Unpaid}}
+        <form method="post" action="/bank/{{.ID}}/assign-receipt" class="inline-form">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="ret" value="{{$.Data.Ret}}">
+          <select name="receipt_id">{{range $.Data.Unpaid}}<option value="{{.ID}}" {{if eq .GrossCents (abs $tx.AmountCents)}}selected{{end}}>{{.Number}} · {{.Supplier}} · {{eur .GrossCents}}</option>{{end}}</select>
+          <button>zuordnen</button>
+        </form>
+        {{end}}
+        {{if $.Data.Refunds}}
+        <form method="post" action="/bank/{{.ID}}/assign" class="inline-form">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="ret" value="{{$.Data.Ret}}">
+          <select name="invoice_id" aria-label="Erstattung">{{range $.Data.Refunds}}<option value="{{.ID}}" {{if eq .GrossCents $tx.AmountCents}}selected{{end}}>Erstattung {{.Number}} · {{.CustName}} · {{eur .GrossCents}}</option>{{end}}</select>
+          <button>als Erstattung zuordnen</button>
+        </form>
+        {{end}}
+        <a class="btn small" href="/receipts/new?tx={{.ID}}">Beleg erfassen</a>
+        <a class="btn small" href="/expense-rules/new?tx={{.ID}}">Regel</a>
+      {{else}}
+        {{if $.Data.Open}}
+        <form method="post" action="/bank/{{.ID}}/assign" class="inline-form">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="ret" value="{{$.Data.Ret}}">
+          <select name="invoice_id">{{range $.Data.Open}}<option value="{{.ID}}" {{if eq .GrossCents $tx.AmountCents}}selected{{end}}>{{.Number}} · {{.CustName}} · {{eur .GrossCents}}</option>{{end}}</select>
+          <button>zuordnen</button>
+        </form>
+        {{end}}
+        <a class="btn small" href="/invoices/new?tx={{.ID}}">Rechnung erstellen</a>
+        <a class="btn small" href="/receipts/new?tx={{.ID}}">sonstige Einnahme</a>
+        <a class="btn small" href="/rules/new?tx={{.ID}}">Regel</a>
+      {{end}}
+      <form method="post" action="/bank/{{.ID}}/status" class="inline-form">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="status" value="ignored"><input type="hidden" name="ret" value="{{$.Data.Ret}}">
+        <input name="note" placeholder="Grund (z. B. Privat, Umbuchung)" class="note">
+        <button class="link">ignorieren</button>
+      </form>
+    {{else if eq .Status "ignored"}}
+      <form method="post" action="/bank/{{.ID}}/status"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="status" value="new"><input type="hidden" name="ret" value="{{$.Data.Ret}}"><button class="link">wieder öffnen</button></form>
+    {{end}}
+  </td>
+</tr>
+{{else}}
+<tr><td colspan="5" class="muted">{{if .Data.Filter.Filtered}}Keine Buchungen zu diesem Filter.{{else}}Keine Buchungen.{{end}}</td></tr>
+{{end}}
+</tbody>
+{{with .Data.Totals}}{{if .Count}}<tfoot><tr><td colspan="3">{{.Count}} Buchung(en) · Eingänge {{eur .InCents}} · Abbuchungen {{eur .OutCents}}</td><td class="num {{if neg .Net}}negative{{end}}">{{eur .Net}}</td><td>Saldo</td></tr></tfoot>{{end}}{{end}}
+</table>
+{{if .Data.More}}<p class="muted">Es werden nur die neuesten {{.Data.Limit}} Buchungen gezeigt – bitte den Filter eingrenzen. Summen und CSV-Export umfassen alle Treffer.</p>{{end}}
+{{end}}

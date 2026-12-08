@@ -1,0 +1,32 @@
+{{define "content"}}
+<div class="row-head"><h1>Datenexport für die Betriebsprüfung</h1></div>
+<div class="card">
+  <p>Bei einer Außenprüfung darf das Finanzamt die steuerlich relevanten Daten auf einem Datenträger verlangen
+    (Datenträgerüberlassung, § 147 Abs. 6 AO). Billbird erzeugt dafür je Kalenderjahr ein ZIP mit den Tabellen als
+    CSV-Dateien und der Beschreibung <code>index.xml</code> nach dem Beschreibungsstandard für die
+    Datenträgerüberlassung, den Prüfprogramme direkt einlesen.</p>
+  <form method="get" action="/gobd/export" class="inline-form">
+    <select name="jahr" aria-label="Jahr">{{range .Data.Years}}<option {{if eq . $.Data.Default}}selected{{end}}>{{.}}</option>{{end}}</select>
+    <button class="primary">{{template "icon" "download"}} Export herunterladen</button>
+  </form>
+</div>
+<div class="card">
+  <h3>Inhalt</h3>
+  <table class="list">
+  <thead><tr><th>Datei</th><th>Inhalt</th></tr></thead>
+  <tbody>
+  <tr><td><code>rechnungen.csv</code></td><td>festgeschriebene Rechnungen und Stornorechnungen mit Rechnungsdatum, Zahlung oder Abzug im Jahr</td></tr>
+  <tr><td><code>rechnungspositionen.csv</code></td><td>Positionen dieser Rechnungen</td></tr>
+  <tr><td><code>zahlungen.csv</code></td><td>Zahlungseingänge und Erstattungen im Jahr, anteilig in Netto und Umsatzsteuer</td></tr>
+  <tr><td><code>abzuege.csv</code></td><td>Skonto und Forderungsausfall im Jahr</td></tr>
+  <tr><td><code>belege.csv</code></td><td>Ausgaben und sonstige Einnahmen mit Belegdatum, Zahlung oder EÜR-Jahr im Jahr</td></tr>
+  <tr><td><code>bankumsaetze.csv</code></td><td>Kontoumsätze mit Buchungsdatum im Jahr und ihre Zuordnung</td></tr>
+  <tr><td><code>kunden.csv</code>, <code>lieferanten.csv</code>, <code>kategorien.csv</code></td><td>Stammdaten (aktueller Stand) und Zuordnung der Kategorien zur EÜR</td></tr>
+  <tr><td><code>index.xml</code>, <code>gdpdu-01-09-2004.dtd</code></td><td>Beschreibung der Tabellen und die zugehörige DTD</td></tr>
+  </tbody>
+  </table>
+  <p class="muted"><small>Hilfe, keine Steuerberatung: Rechnungs-PDFs, E-Rechnungen und Belegdateien gehören nicht zu den Tabellen;
+    sie liegen in der <a href="/backup">Datensicherung</a> und lassen sich einzeln aus Billbird herunterladen. Die
+    <a href="/settings/verfahrensdoku">Verfahrensdokumentation</a> beschreibt, wie die Daten entstehen.</small></p>
+</div>
+{{end}}

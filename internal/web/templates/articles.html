@@ -1,0 +1,40 @@
+{{define "content"}}
+<div class="row-head">
+  <h1>Artikel</h1>
+  <a class="btn primary" href="/articles/new">{{template "icon" "plus"}}Neuer Artikel</a>
+</div>
+<p class="muted">Vorlagen für wiederkehrende Leistungen und Produkte. In Rechnungen, Angeboten und wiederkehrenden
+  Rechnungen über „Artikel einfügen“ auswählen; Text, Einheit, Preis und Steuersatz werden in die Position kopiert.
+  Spätere Änderungen am Artikel wirken nicht auf bestehende Dokumente.</p>
+<details class="card import">
+  <summary>CSV-Import und -Export</summary>
+  <p><a class="btn" href="/articles/export.csv">Alle Artikel als CSV exportieren</a></p>
+  <form method="post" action="/articles/import" enctype="multipart/form-data" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="file" name="file" accept=".csv,.txt" required aria-label="CSV-Datei">
+    <button class="primary">Importieren</button>
+  </form>
+  <small class="muted">Spalten wie im Export (mindestens „Bezeichnung“ und ein Preis); Semikolon, Komma oder Tab; UTF-8 oder Windows-1252. Vorhandene Artikel (gleiche Nummer bzw. Bezeichnung) werden übersprungen. Enthält eine Zeile einen Fehler, wird nichts importiert. Einzelheiten im Handbuch.</small>
+</details>
+<form class="filter" method="get">
+  <input name="q" value="{{.Data.Q}}" placeholder="Suchen nach Nummer, Bezeichnung, Text">
+  <label class="inline"><input type="checkbox" name="archiv" value="1" {{if .Data.All}}checked{{end}}> archivierte zeigen</label>
+  <button>Suchen</button>
+</form>
+<table class="list">
+<thead><tr><th>Nr.</th><th>Bezeichnung</th><th>Einheit</th><th class="num">Preis</th>{{if not .Data.Small}}<th class="num">USt.</th>{{end}}</tr></thead>
+<tbody>
+{{range .Data.List}}
+<tr class="click" data-href="/articles/{{.ID}}">
+  <td>{{.Number}}</td>
+  <td><a href="/articles/{{.ID}}">{{.Name}}</a>{{if .Archived}} <span class="tag">archiviert</span>{{end}}</td>
+  <td>{{.Unit}}</td>
+  <td class="num">{{eur .PriceCents}}{{if not $.Data.Small}} <small class="muted">{{if .PriceGross}}brutto{{else}}netto{{end}}</small>{{end}}</td>
+  {{if not $.Data.Small}}<td class="num">{{rate .RateBP}}</td>{{end}}
+</tr>
+{{else}}
+<tr><td colspan="5" class="muted">Keine Artikel{{if .Data.Q}} gefunden{{end}}.</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}

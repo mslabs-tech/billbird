@@ -1,0 +1,13 @@
+{{define "content"}}
+{{$d := .Data}}
+<h1>Link erzeugt</h1>
+<div class="card">
+  <p>{{$d.L.KindLabel}}{{if ne $d.L.Kind "customer"}} {{$d.L.Label}}{{end}} für <strong>{{$d.L.CustName}}</strong>{{if $d.L.ExpiresOn}}, gültig bis {{date $d.L.ExpiresOn}}{{else}}, gültig bis zum Widerruf{{end}}.</p>
+  <div class="flash"><strong>Jetzt kopieren – der Link wird nicht noch einmal angezeigt:</strong><br><code class="token">{{$d.URL}}</code></div>
+  {{if not $d.BaseURL}}<p class="muted"><small>ERP_BASE_URL ist nicht gesetzt; der Link nutzt die Adresse, unter der du Billbird gerade aufrufst.
+    Ist sie von außen nicht erreichbar, funktioniert er für den Kunden nicht.</small></p>{{end}}
+  <p class="muted"><small>Wer den Link kennt, sieht die Dokumente. Bitte nur an den Kunden weitergeben; widerrufen lässt er sich unter
+    <a href="/portal">Kundenportal</a> oder auf der Seite, von der du gekommen bist.</small></p>
+  <p><a class="btn" href="{{$d.Back}}">Zurück</a></p>
+</div>
+{{end}}

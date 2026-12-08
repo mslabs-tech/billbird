@@ -1,0 +1,28 @@
+{{define "content"}}
+<div class="row-head">
+  <h1>Wiederkehrende Rechnungen</h1>
+  <div>
+    <form method="post" action="/recurring/run"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Fällige jetzt erstellen</button></form>
+    <a class="btn primary" href="/recurring/new">{{template "icon" "plus"}}Neue Vorlage</a>
+  </div>
+</div>
+<p class="muted">Fällige Rechnungen werden automatisch erstellt (Prüfung alle 10 Minuten). Je Vorlage und Termin entsteht höchstens eine Rechnung – auch wenn der Server zwischendurch aus war, werden verpasste Termine einmalig nachgeholt.</p>
+<table class="list">
+<thead><tr><th>Name</th><th>Kunde</th><th>Rhythmus</th><th>Nächste Rechnung</th><th class="num">Netto</th><th class="num">Brutto</th><th>Ablauf</th></tr></thead>
+<tbody>
+{{range .Data.List}}
+<tr class="click" data-href="/recurring/{{.ID}}">
+  <td><a href="/recurring/{{.ID}}">{{.Name}}</a>{{if not .Active}} <span class="tag">inaktiv</span>{{end}}{{with .LastError}}<br><small class="negative">{{.}}</small>{{end}}</td>
+  <td>{{.CustomerName}}</td>
+  <td>{{if eq .IntervalMonths 1}}monatlich{{else if eq .IntervalMonths 3}}vierteljährlich{{else if eq .IntervalMonths 6}}halbjährlich{{else if eq .IntervalMonths 12}}jährlich{{else}}alle {{.IntervalMonths}} Monate{{end}}</td>
+  <td>{{if .Active}}{{date .NextDate}}{{else}}–{{end}}{{with .EndDate}}<br><small class="muted">bis {{date .}}</small>{{end}}</td>
+  <td class="num">{{eur .NetCents}}</td>
+  <td class="num">{{eur .GrossCents}}</td>
+  <td><small>{{if .AutoSend}}festschreiben + per E-Mail senden{{else if .AutoFinalize}}festschreiben{{else}}nur Entwurf{{end}}</small></td>
+</tr>
+{{else}}
+<tr><td colspan="7" class="muted">Noch keine Vorlagen.</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}

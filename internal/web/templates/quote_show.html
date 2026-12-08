@@ -1,0 +1,94 @@
+{{define "content"}}
+{{$q := .Data.Q}}
+<div class="row-head">
+  <h1>Angebot {{$q.Number}}
+    {{if $q.Expired}}<span class="badge overdue">abgelaufen</span>{{else}}<span class="badge quote-{{$q.Status}}">{{quoteStatus $q.Status}}</span>{{end}}</h1>
+  <div>
+    <a class="btn" href="/quotes/{{$q.ID}}/pdf" target="_blank" rel="noopener">PDF ansehen</a>
+    <a class="btn" href="/quotes/{{$q.ID}}/pdf?download=1">PDF laden</a>
+  </div>
+</div>
+<div class="cols">
+  <div class="card">
+    <h3>Empfänger</h3>
+    <p>{{$q.CustName}}<br>{{with $q.CustContact}}{{.}}<br>{{end}}{{$q.CustStreet}}<br>{{$q.CustZip}} {{$q.CustCity}} {{if ne $q.CustCountry "DE"}}({{$q.CustCountry}}){{end}}</p>
+    {{if $q.CustomerID}}<p><a href="/customers/{{$q.CustomerID}}">Kunde {{$q.CustNumber}} öffnen</a></p>{{end}}
+  </div>
+  <div class="card">
+    <h3>Daten</h3>
+    <dl>
+      <dt>Angebotsdatum</dt><dd>{{date $q.IssueDate}}</dd>
+      <dt>Gültig bis</dt><dd>{{date $q.ValidUntil}}</dd>
+      {{with $q.ServiceFrom}}<dt>Leistung</dt><dd>{{date .}}{{if and $q.ServiceTo (ne $q.ServiceTo $q.ServiceFrom)}} – {{date $q.ServiceTo}}{{end}}</dd>{{end}}
+      {{with $q.Subject}}<dt>Betreff</dt><dd>{{.}}</dd>{{end}}
+      <dt>Ausgestellt</dt><dd>{{datetime $q.FinalizedAt}}</dd>
+      {{with $q.SentAt}}<dt>Versendet</dt><dd>{{datetime .}}</dd>{{end}}
+      {{with $q.DecidedAt}}<dt>Entschieden</dt><dd>{{datetime .}}</dd>{{end}}
+      {{if $q.InvoiceID}}<dt>Rechnung</dt><dd><a href="/invoices/{{$q.InvoiceID}}">{{with $q.InvoiceNumber}}{{.}}{{else}}Entwurf #{{$q.InvoiceID}}{{end}}</a></dd>{{end}}
+    </dl>
+  </div>
+</div>
+<table class="list">
+<thead><tr><th>Pos.</th><th>Beschreibung</th><th class="num">Menge</th><th>Einheit</th><th class="num">Einzelpreis{{if $q.PricesGross}} brutto{{end}}</th>{{if not $q.SmallBusiness}}<th class="num">USt.</th>{{end}}{{if $q.HasLineDiscount}}<th class="num">Rabatt</th>{{end}}<th class="num">Gesamt{{if $q.PricesGross}} brutto{{end}}</th></tr></thead>
+<tbody>
+{{range $q.Items}}<tr><td>{{.Pos}}</td><td class="pre">{{.Description}}</td><td class="num">{{qty .QtyMilli}}</td><td>{{.Unit}}</td><td class="num">{{eur .PriceCents}}</td>{{if not $q.SmallBusiness}}<td class="num">{{rate .RateBP}}</td>{{end}}{{if $q.HasLineDiscount}}<td class="num">{{if .DiscountBP}}{{rate .DiscountBP}}{{end}}</td>{{end}}<td class="num">{{eur .LineAmount}}</td></tr>{{end}}
+</tbody>
+</table>
+<div class="totals">
+  {{if $q.DiscountBP}}
+  <div><span>Zwischensumme{{if and $q.PricesGross (not $q.SmallBusiness)}} brutto{{end}}</span><span>{{eur $q.Subtotal}}</span></div>
+  <div><span>abzgl. {{rate $q.DiscountBP}} Rabatt</span><span>{{eur $q.TotalDiscount}}</span></div>
+  {{end}}
+  {{if not $q.SmallBusiness}}
+  <div><span>Netto</span><span>{{eur $q.NetCents}}</span></div>
+  {{range $q.TaxGroups}}<div><span>USt. {{rate .RateBP}} auf {{eur .Base}}</span><span>{{eur .Tax}}</span></div>{{end}}
+  {{end}}
+  <div><span>Gesamtbetrag</span><strong>{{eur $q.GrossCents}}</strong></div>
+</div>
+
+<div class="card actions-card">
+  {{if or (eq $q.Status "open") (eq $q.Status "accepted")}}
+  <form method="post" action="/quotes/{{$q.ID}}/invoice" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><button class="primary">In Rechnung umwandeln</button>
+  </form>
+  {{end}}
+  {{if eq $q.Status "open"}}
+  <form method="post" action="/quotes/{{$q.ID}}/status" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="status" value="accepted"><button>Angenommen</button>
+  </form>
+  <form method="post" action="/quotes/{{$q.ID}}/status" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="status" value="declined"><button>Abgelehnt</button>
+  </form>
+  {{else if or (eq $q.Status "accepted") (eq $q.Status "declined")}}
+  <form method="post" action="/quotes/{{$q.ID}}/status" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="status" value="open"><button>Wieder auf „offen“</button>
+  </form>
+  {{end}}
+  <form method="post" action="/quotes/{{$q.ID}}/copy" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><button>Als neuen Entwurf kopieren</button>
+  </form>
+  <small class="muted">Die Rechnung entsteht als Entwurf: Leistungsdatum und Mengen vor dem Festschreiben prüfen.</small>
+</div>
+
+{{if ne $q.Status "invoiced"}}
+<details class="card" {{if not $q.SentAt}}open{{end}}>
+  <summary><strong>Per E-Mail versenden</strong>{{with $q.SentAt}} <span class="badge paid">versendet {{datetime .}}</span>{{end}}</summary>
+  {{if .Data.MailOK}}
+  <form method="post" action="/quotes/{{$q.ID}}/send" class="mail-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label>An<input name="to" value="{{$q.CustEmail}}" required placeholder="kunde@example.de"><small>mehrere Adressen mit Komma trennen</small></label>
+    {{template "mailCopies" .Data.BCC}}
+    <label>Betreff<input name="subject" value="{{.Data.MailSubject}}" required></label>
+    <label>Text<textarea name="body" rows="8">{{.Data.MailBody}}</textarea></label>
+    <p class="muted">Anhang: {{$q.Number}}.pdf</p>
+    <div class="actions"><button class="primary" {{if $q.SentAt}}data-confirm="Dieses Angebot wurde schon versendet. Erneut senden?"{{end}}>Senden</button></div>
+  </form>
+  {{else}}
+  <p class="muted">Der Mailversand ist noch nicht eingerichtet (siehe <a href="/settings">Einstellungen</a>).</p>
+  {{end}}
+</details>
+{{end}}
+{{if ne $q.Status "draft"}}{{template "portalCard" (dict2x "Kind" "quote" "ID" $q.ID "CSRF" $.CSRF "Back" (printf "/quotes/%d" $q.ID))}}{{end}}
+{{template "mailLog" .Data.MailLog}}
+<p class="muted">Ausgestellte Angebote sind unveränderlich. Für eine geänderte Fassung „Als neuen Entwurf kopieren“.</p>
+{{end}}

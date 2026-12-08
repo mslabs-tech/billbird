@@ -1,0 +1,53 @@
+{{define "content"}}
+{{$f := .Data.F}}
+<div class="row-head">
+  <h1>Belege</h1>
+  <div>
+    <a class="btn" href="/receipts/export.csv?jahr={{$f.Year}}">CSV-Export</a>
+    <a class="btn" href="/receipts/new?kind=income">{{template "icon" "plus"}}Sonstige Einnahme</a>
+    <a class="btn primary" href="/receipts/new">{{template "icon" "plus"}}Ausgabe erfassen</a>
+  </div>
+</div>
+<form method="post" action="/receipts/upload" enctype="multipart/form-data" class="card upload">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label>Belege hochladen (PDF, Foto, E-Rechnung XRechnung/ZUGFeRD) – je Datei ein Beleg
+    <input type="file" name="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.xml" required></label>
+  <button class="primary">Hochladen</button>
+  <small class="muted">E-Rechnungen werden automatisch ausgelesen (Lieferant, Rechnungsnummer, Beträge, Steuer). Dieselbe Datei wird nicht zweimal angelegt.</small>
+</form>
+<nav class="tabs">
+  <a href="/receipts?kind=expense&amp;jahr={{$f.Year}}" {{if and (eq $f.Kind "expense") (eq $f.Status "")}}class="active"{{end}}>Ausgaben</a>
+  <a href="/receipts?kind=expense&amp;jahr={{$f.Year}}&amp;status=unpaid" {{if eq $f.Status "unpaid"}}class="active"{{end}}>Unbezahlt</a>
+  <a href="/receipts?kind=expense&amp;jahr={{$f.Year}}&amp;status=nofile" {{if eq $f.Status "nofile"}}class="active"{{end}}>Ohne Datei</a>
+  <a href="/receipts?kind=income&amp;jahr={{$f.Year}}" {{if eq $f.Kind "income"}}class="active"{{end}}>Sonstige Einnahmen</a>
+</nav>
+<form method="get" action="/receipts" class="filter">
+  <input type="hidden" name="kind" value="{{$f.Kind}}"><input type="hidden" name="status" value="{{$f.Status}}">
+  <select name="jahr"><option value="">alle Jahre</option>{{range .Data.Years}}<option {{if eq . $f.Year}}selected{{end}}>{{.}}</option>{{end}}</select>
+  <select name="kat"><option value="">alle Kategorien</option>{{range categories $f.Kind}}<option value="{{.Key}}" {{if eq .Key $f.Category}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+  <input name="q" value="{{$f.Q}}" placeholder="Suche: Lieferant, Nummer, Beschreibung">
+  <button>Filtern</button>
+</form>
+<table class="list">
+<thead><tr><th>Nr.</th><th>Datum</th><th>{{if eq $f.Kind "income"}}Zahler{{else}}Lieferant{{end}}</th><th>Beschreibung</th><th>Kategorie</th><th class="num">Netto</th><th class="num">USt.</th><th class="num">Brutto</th><th>Bezahlt</th><th></th></tr></thead>
+<tbody>
+{{range .Data.List}}
+<tr class="click" data-href="/receipts/{{.ID}}">
+  <td><a href="/receipts/{{.ID}}">{{.Number}}</a></td>
+  <td>{{date .Date}}</td>
+  <td>{{.Supplier}}{{with .ExternalNo}}<br><small class="muted">{{.}}</small>{{end}}</td>
+  <td>{{.Description}}</td>
+  <td><small>{{catLabel .Category}}</small>{{if eq .Source "learned"}} <span class="tag learned" title="automatisch nach gelernten Mustern zugeordnet">gelernt</span>{{else if eq .Source "rule"}} <span class="tag">Regel</span>{{end}}</td>
+  <td class="num">{{eur .NetCents}}</td>
+  <td class="num">{{eur .TaxCents}}</td>
+  <td class="num">{{eur .GrossCents}}</td>
+  <td>{{if .PaidAt}}{{date .PaidAt}}{{else}}<span class="badge open">offen</span>{{end}}</td>
+  <td>{{if .FileCount}}<span title="Datei vorhanden">📎</span>{{else if eq .Kind "expense"}}<span class="tag">ohne Datei</span>{{end}}</td>
+</tr>
+{{else}}
+<tr><td colspan="10" class="muted">Keine Belege.</td></tr>
+{{end}}
+</tbody>
+<tfoot><tr><td colspan="5">Summe</td><td class="num">{{eur .Data.Net}}</td><td class="num">{{eur .Data.Tax}}</td><td class="num">{{eur .Data.Gross}}</td><td colspan="2"></td></tr></tfoot>
+</table>
+{{end}}

@@ -1,0 +1,64 @@
+{{define "content"}}
+<h1>Konto &amp; Sicherheit</h1>
+<div class="cols">
+<form method="post" action="/account/password" class="card ro-ok">
+  <h3>Passwort ändern</h3>
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label>Aktuelles Passwort<input type="password" name="current" autocomplete="current-password" required></label>
+  <label>Neues Passwort (mind. 12 Zeichen)<input type="password" name="new" autocomplete="new-password" minlength="12" required></label>
+  <label>Wiederholen<input type="password" name="repeat" autocomplete="new-password" minlength="12" required></label>
+  <button class="primary">Ändern</button>
+</form>
+
+<div class="card">
+  <h3>Zwei-Faktor-Anmeldung (TOTP)</h3>
+  {{if .Data.TOTPSecret}}
+    <p>Scanne den QR-Code mit einer Authenticator-App (z. B. Aegis, 2FAS, Google Authenticator, 1Password) und gib den angezeigten Code ein.</p>
+    {{with .Data.TOTPQR}}<img src="{{.}}" alt="QR-Code" class="qr">{{end}}
+    <p><small>Manuell: <code>{{.Data.TOTPSecret}}</code></small></p>
+    <form method="post" action="/account/totp/enable" class="ro-ok">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <input type="hidden" name="secret" value="{{.Data.TOTPSecret}}">
+      <label>Code<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+      <button class="primary">Aktivieren</button>
+    </form>
+  {{else if .User.HasTOTP}}
+    <p><span class="badge paid">aktiv</span></p>
+    <form method="post" action="/account/totp/disable" class="ro-ok">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Passwort zur Bestätigung<input type="password" name="current" required></label>
+      <button class="danger" data-confirm="Zwei-Faktor-Anmeldung wirklich deaktivieren?">Deaktivieren</button>
+    </form>
+  {{else}}
+    <p><span class="badge overdue">nicht aktiv</span> Dringend empfohlen, da die Anwendung aus dem Internet erreichbar ist.</p>
+    <form method="post" action="/account/totp/setup" class="ro-ok"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="primary">Einrichten</button></form>
+  {{end}}
+</div>
+</div>
+
+{{if not .User.ReadOnly}}
+<div class="card">
+  <h3>API-Token</h3>
+  <p class="muted">Für andere Programme, z. B. deinen Onlineshop oder deine Website, die Rechnungen anlegen sollen. Aufruf mit <code>Authorization: Bearer &lt;token&gt;</code>, siehe Handbuch, <code>docs/api.md</code>.</p>
+  {{with .Data.NewToken}}
+  <div class="flash">Neues Token – <strong>jetzt kopieren, es wird nicht noch einmal angezeigt:</strong><br><code class="token">{{.}}</code></div>
+  {{end}}
+  <table class="list">
+    <thead><tr><th>Name</th><th>Erstellt</th><th>Zuletzt benutzt</th><th></th></tr></thead>
+    <tbody>
+    {{range .Data.Tokens}}
+    <tr><td>{{.Name}}</td><td>{{datetime .CreatedAt}}</td><td>{{if .LastUsedAt}}{{datetime .LastUsedAt}}{{else}}–{{end}}</td>
+      <td><form method="post" action="/account/tokens/{{.ID}}/delete"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="link" data-confirm="Token {{.Name}} löschen? Programme, die es nutzen, verlieren den Zugriff.">löschen</button></form></td></tr>
+    {{else}}<tr><td colspan="4" class="muted">Keine Token.</td></tr>{{end}}
+    </tbody>
+  </table>
+  <form method="post" action="/account/tokens" class="inline-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input name="name" placeholder="Name, z. B. webshop" required>
+    <button>Token erzeugen</button>
+  </form>
+</div>
+{{else}}
+<p class="muted">Dieses Konto hat einen <strong>Lesezugang</strong>: alles ansehen, herunterladen und exportieren, aber nichts ändern.</p>
+{{end}}
+{{end}}

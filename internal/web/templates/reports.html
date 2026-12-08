@@ -1,0 +1,88 @@
+{{define "content"}}
+{{$d := .Data}}{{$r := $d.R}}
+<div class="row-head">
+  <h1>Auswertungen <small class="muted">{{$d.Label}}</small></h1>
+  <div><a class="btn" href="/reports/steuer">{{template "icon" "landmark"}}Steuerschätzung</a> <a class="btn" href="/reports/euer">{{template "icon" "chart-column"}}EÜR</a></div>
+</div>
+{{template "periodFilter" dict2 "/reports" (dict2x "Presets" $d.Presets "Key" $d.Key "From" $d.From "To" $d.To)}}
+
+<div class="kpis stats">
+  <div class="kpi"><span>Einnahmen</span><strong>{{eur $r.Income}}</strong>
+    <small>{{template "deltaBadge" $d.DIncome}}{{if $d.DIncome.Has}} ggü. Vorjahreszeitraum{{else}}kein Vorjahreswert{{end}}</small></div>
+  <div class="kpi"><span>Ausgaben</span><strong>{{eur $r.Expense}}</strong>
+    <small>{{template "deltaBadge" $d.DExpense}}{{if $d.DExpense.Has}} ggü. Vorjahreszeitraum{{else}}kein Vorjahreswert{{end}}</small></div>
+  <div class="kpi"><span>{{if neg $r.Profit}}Verlust{{else}}Gewinn{{end}}</span><strong class="{{if neg $r.Profit}}negative{{end}}">{{eur $r.Profit}}</strong>
+    <small>{{if $r.Income}}Marge {{$r.MarginPct}} %{{end}} {{template "deltaBadge" $d.DProfit}}</small></div>
+  <a class="kpi" href="/invoices?status=open"><span>Offene Forderungen</span><strong>{{eur (add $d.Expected.Overdue (add $d.Expected.Next30 $d.Expected.Later))}}</strong>
+    <small>{{if $d.Expected.Overdue}}davon {{eur $d.Expected.Overdue}} überfällig{{else if $d.Expected.Count}}{{eur $d.Expected.Next30}} in den nächsten 30 Tagen fällig{{else}}keine offenen Rechnungen{{end}}</small></a>
+</div>
+
+<div class="card chart-card">
+  <div class="chart-head"><h3>Einnahmen und Ausgaben</h3><small class="muted">je {{if $r.Weekly}}Woche{{else}}Monat{{end}}, nach Zahlungsdatum, in €</small></div>
+  {{$d.Columns}}
+  <details class="table-view"><summary>Als Tabelle</summary>
+    <table class="list">
+      <thead><tr><th>{{if $r.Weekly}}Woche{{else}}Monat{{end}}</th><th class="num">Einnahmen</th><th class="num">Ausgaben</th><th class="num">Gewinn</th><th class="num">kumuliert</th>{{if and $r.Buckets (index $r.Buckets 0).HasPrev}}<th class="num">Vorjahr kumuliert</th>{{end}}</tr></thead>
+      <tbody>{{range $r.Buckets}}<tr><td>{{.LongLabel}}</td><td class="num">{{eur .Income}}</td><td class="num">{{eur .Expense}}</td><td class="num {{if neg .Profit}}negative{{end}}">{{eur .Profit}}</td><td class="num">{{eur .Cum}}</td>{{if .HasPrev}}<td class="num">{{eur .PrevCum}}</td>{{end}}</tr>{{end}}</tbody>
+      <tfoot><tr><td>Summe</td><td class="num">{{eur $r.Income}}</td><td class="num">{{eur $r.Expense}}</td><td class="num">{{eur $r.Profit}}</td><td></td>{{if and $r.Buckets (index $r.Buckets 0).HasPrev}}<td class="num">{{eur $r.PrevProfit}}</td>{{end}}</tr></tfoot>
+    </table>
+  </details>
+</div>
+
+<div class="card chart-card">
+  <div class="chart-head"><h3>Kumulierter Gewinn</h3><small class="muted">laufende Summe im Zeitraum{{if and $r.Buckets (index $r.Buckets 0).HasPrev}}, grau: gleicher Zeitraum im Vorjahr ({{eur $r.PrevProfit}}){{end}}</small></div>
+  {{$d.Cumulative}}
+</div>
+
+{{with $d.KU}}
+<div class="card ku {{.Status}}">
+  <div class="chart-head"><h3>{{if eq .Status "ok"}}{{template "icon" "check"}}{{else}}{{template "icon" "circle-alert"}}{{end}} Kleinunternehmer-Grenze {{.Year}}</h3>
+    <small class="muted">Umsatz (vereinnahmt) im Verhältnis zur Grenze für das Folgejahr</small></div>
+  {{$d.KUMeter}}
+  <p><strong>{{eur .Revenue}}</strong> von {{eur .Limit}} ({{.Pct}} %) · hochgerechnet aufs Jahr: <strong>{{eur .Projected}}</strong> ({{.ProjectedPct}} %) · Vorjahr: {{eur .PrevRevenue}}</p>
+  <p class="note"><small>
+    {{if eq .Status "hard"}}<strong>Achtung:</strong> Der Umsatz liegt in diesem Jahr über {{eur .HardLimit}}. Für den Umsatz, mit dem die Grenze überschritten wurde, und alle weiteren Umsätze gilt bereits die Regelbesteuerung – Rechnungen brauchen dann Umsatzsteuer. Bitte umgehend mit dem Steuerberater klären und die Kleinunternehmer-Einstellung anpassen.
+    {{else if eq .Status "over"}}<strong>Achtung:</strong> {{if .PrevOver}}Der Vorjahresumsatz lag über {{eur .Limit}} – die Kleinunternehmerregelung gilt dieses Jahr voraussichtlich nicht mehr.{{else}}Die Grenze von {{eur .Limit}} ist überschritten: ab dem kommenden Jahr gilt die Kleinunternehmerregelung voraussichtlich nicht mehr.{{end}} Bitte mit dem Steuerberater klären.
+    {{else if eq .Status "warn"}}<strong>Hinweis:</strong> Nach der Hochrechnung wird die Grenze von {{eur .Limit}} in diesem Jahr knapp erreicht oder überschritten – dann gilt ab dem kommenden Jahr die Regelbesteuerung.
+    {{else}}Nach der Hochrechnung bleibst du unter der Grenze.{{end}}
+    Wer im laufenden Jahr {{eur .HardLimit}} überschreitet, ist ab diesem Umsatz sofort regelbesteuert (§ 19 UStG, Stand 2025). Hinweis, keine Steuerberatung.</small></p>
+</div>
+{{end}}
+
+<div class="cols">
+  <div class="card chart-card"><div class="chart-head"><h3>Ausgaben nach Kategorie</h3><small class="muted">Klick öffnet die Kategorie</small></div>{{$d.ExpenseCats}}</div>
+  <div class="card chart-card"><div class="chart-head"><h3>Einnahmen nach Kategorie</h3></div>{{$d.IncomeCats}}</div>
+</div>
+<div class="cols">
+  <div class="card chart-card"><div class="chart-head"><h3>Umsatz nach Kunde</h3><small class="muted">aus Rechnungen</small></div>{{$d.Customers}}</div>
+  <div class="card chart-card"><div class="chart-head"><h3>Ausgaben nach Lieferant</h3></div>{{$d.Suppliers}}</div>
+</div>
+
+<div class="cols">
+  <div class="card">
+    <h3>{{template "icon" "repeat"}} Laufende Kosten</h3>
+    {{if $d.Recurring}}
+    <p class="muted"><small>Lieferanten mit Zahlungen in mindestens drei der letzten zwölf Monate.</small></p>
+    <table class="list plain">
+      <thead><tr><th>Lieferant</th><th>Kategorie</th><th class="num">Ø / Monat</th><th class="num">12 Monate</th></tr></thead>
+      <tbody>{{range $d.Recurring}}<tr><td>{{.Label}}<br><small class="muted">{{.Months}} Monate, zuletzt {{date .Last}}</small></td><td><small>{{.Category}}</small></td><td class="num">{{eur .MonthlyCents}}</td><td class="num">{{eur .Total}}</td></tr>{{end}}</tbody>
+      <tfoot><tr><td colspan="2">Summe</td><td class="num">{{eur $d.RecurringSum}}</td><td class="num">{{eur (mul $d.RecurringSum 12)}}</td></tr></tfoot>
+    </table>
+    {{else}}<p class="muted">Noch keine wiederkehrenden Ausgaben erkannt.</p>{{end}}
+  </div>
+  <div class="card">
+    <h3>{{template "icon" "wallet"}} Zahlungsverhalten &amp; Ausblick</h3>
+    <dl class="stats">
+      <dt>Erwartete Eingänge (30 Tage)</dt><dd>{{eur $d.Expected.Next30}}</dd>
+      <dt>Überfällig</dt><dd class="{{if $d.Expected.Overdue}}negative{{end}}">{{eur $d.Expected.Overdue}}</dd>
+      <dt>Später fällig</dt><dd>{{eur $d.Expected.Later}}</dd>
+      {{if $r.InvoicesPaid}}
+      <dt>Ø Zahlungsdauer</dt><dd>{{$r.AvgPayDays}} Tage</dd>
+      <dt>Pünktlich bezahlt</dt><dd>{{$r.PaidOnTimePct}} % von {{$r.InvoicesPaid}} Rechnungen</dd>
+      {{end}}
+      <dt>Laufende Kosten</dt><dd>ca. {{eur $d.RecurringSum}} / Monat</dd>
+    </dl>
+  </div>
+</div>
+<p class="muted"><small>Grundlage wie in der EÜR: Zahlungsdatum, {{if $d.Settings.SmallBusiness}}Bruttobeträge (Kleinunternehmer){{else}}Nettobeträge{{end}}. Nicht enthalten: Umsatzsteuer-Zahlungen und -Erstattungen sowie Anlagegüter (Abschreibung). Bewirtung ist hier voll enthalten.</small></p>
+{{end}}

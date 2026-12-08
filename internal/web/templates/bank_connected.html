@@ -1,0 +1,9 @@
+{{define "content"}}
+<div class="auth">
+  <h1>Bankverbindung</h1>
+  <div class="card">
+    <p class="{{if not .Data.OK}}negative{{end}}">{{.Data.Msg}}</p>
+    <p><a class="btn primary" href="/bank">Zu den Bankumsätzen</a></p>
+  </div>
+</div>
+{{end}}
