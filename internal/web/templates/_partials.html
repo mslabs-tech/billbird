@@ -1,13 +1,13 @@
 {{define "itemRow"}}
 <tr>
-  <td><textarea name="item_desc" rows="1" class="desc">{{with .A}}{{.Description}}{{end}}</textarea></td>
-  <td class="num"><input name="item_qty" class="qty" inputmode="decimal" value="{{with .A}}{{inQty .QtyMilli}}{{else}}1{{end}}"></td>
-  <td><input name="item_unit" class="unit" list="units" value="{{with .A}}{{.Unit}}{{end}}"></td>
-  <td class="num"><input name="item_price" class="price" inputmode="decimal" value="{{with .A}}{{inCents .PriceCents}}{{end}}"></td>
-  {{if not .B.SmallBusiness}}<td class="num"><input name="item_rate" class="rate" inputmode="decimal" list="rates" value="{{with .A}}{{inRate .RateBP}}{{else}}{{inRate .B.DefaultTaxRateBP}}{{end}}"></td>{{end}}
-  <td class="num"><input name="item_disc" class="disc" inputmode="decimal" placeholder="–" title="Rabatt auf diese Position in %" value="{{with .A}}{{if .DiscountBP}}{{inRate .DiscountBP}}{{end}}{{end}}"></td>
-  <td class="num line-total">{{with .A}}{{eur .LineAmount}}{{end}}</td>
-  <td><button type="button" class="link" data-remove-row title="Position entfernen">✕</button></td>
+  <td class="c-desc" data-label="Beschreibung"><textarea name="item_desc" rows="1" class="desc" aria-label="Beschreibung">{{with .A}}{{.Description}}{{end}}</textarea></td>
+  <td class="num c-qty" data-label="Menge"><input name="item_qty" class="qty" inputmode="decimal" aria-label="Menge" value="{{with .A}}{{inQty .QtyMilli}}{{else}}1{{end}}"></td>
+  <td class="c-unit" data-label="Einheit"><input name="item_unit" class="unit" list="units" aria-label="Einheit" value="{{with .A}}{{.Unit}}{{end}}"></td>
+  <td class="num c-price" data-label="Preis"><input name="item_price" class="price" inputmode="decimal" aria-label="Preis" value="{{with .A}}{{inCents .PriceCents}}{{end}}"></td>
+  {{if not .B.SmallBusiness}}<td class="num c-rate" data-label="USt. %"><input name="item_rate" class="rate" inputmode="decimal" list="rates" aria-label="USt. %" value="{{with .A}}{{inRate .RateBP}}{{else}}{{inRate .B.DefaultTaxRateBP}}{{end}}"></td>{{end}}
+  <td class="num c-disc" data-label="Rabatt %"><input name="item_disc" class="disc" inputmode="decimal" placeholder="–" aria-label="Rabatt %" title="Rabatt auf diese Position in %" value="{{with .A}}{{if .DiscountBP}}{{inRate .DiscountBP}}{{end}}{{end}}"></td>
+  <td class="num line-total c-total" data-label="Gesamt">{{with .A}}{{eur .LineAmount}}{{end}}</td>
+  <td class="c-del"><button type="button" class="link" data-remove-row title="Position entfernen" aria-label="Position entfernen">✕</button></td>
 </tr>
 {{end}}
 

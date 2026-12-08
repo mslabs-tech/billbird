@@ -11,7 +11,9 @@
 <form method="post" action="/receipts/upload" enctype="multipart/form-data" class="card upload">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <label>Belege hochladen (PDF, Foto, E-Rechnung XRechnung/ZUGFeRD) – je Datei ein Beleg
-    <input type="file" name="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.xml" required></label>
+    <input type="file" name="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.xml"></label>
+  <label class="camera-only">Oder mit der Kamera: Beleg fotografieren
+    <input type="file" name="file" accept="image/jpeg,image/png" capture="environment"></label>
   <button class="primary">Hochladen</button>
   <small class="muted">E-Rechnungen werden automatisch ausgelesen (Lieferant, Rechnungsnummer, Beträge, Steuer). Dieselbe Datei wird nicht zweimal angelegt.</small>
 </form>

@@ -61,10 +61,10 @@
 {{range .Data.Txs}}
 {{$tx := .}}
 <tr data-tx="{{.ID}}">
-  <td>{{date .BookingDate}}</td>
-  <td>{{.Counterparty}}<br><small class="muted">{{.IBAN}}</small></td>
+  <td class="tx-date">{{date .BookingDate}}</td>
+  <td class="tx-party">{{.Counterparty}}<br><small class="muted">{{.IBAN}}</small></td>
   <td class="purpose">{{.Purpose}}{{with .Note}}<br><small class="muted">Notiz: {{.}}</small>{{end}}</td>
-  <td class="num {{if neg .AmountCents}}negative{{end}}">{{eur .AmountCents}}</td>
+  <td class="num tx-amount {{if neg .AmountCents}}negative{{end}}">{{eur .AmountCents}}</td>
   <td class="tx-actions">
     {{if eq .Status "matched"}}
       {{if .InvoiceID}}<a href="/invoices/{{.InvoiceID}}">{{.InvoiceNo}}</a>{{end}}

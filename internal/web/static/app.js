@@ -2,6 +2,22 @@
 (function () {
   "use strict";
 
+  // Smartphone: Hauptnavigation hinter dem Menü-Knopf (ohne JavaScript bleibt sie sichtbar, siehe app.css)
+  document.documentElement.classList.add("js");
+  var navToggle = document.querySelector(".nav-toggle");
+  if (navToggle) {
+    var setNav = function (open) {
+      document.body.classList.toggle("nav-open", open);
+      navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      navToggle.setAttribute("aria-label", open ? "Menü schließen" : "Menü öffnen");
+    };
+    navToggle.addEventListener("click", function () { setNav(!document.body.classList.contains("nav-open")); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && document.body.classList.contains("nav-open")) { setNav(false); navToggle.focus(); }
+    });
+    document.querySelectorAll("#main-nav a").forEach(function (a) { a.addEventListener("click", function () { setNav(false); }); });
+  }
+
   // Bestätigungsdialoge
   document.addEventListener("click", function (e) {
     var el = e.target.closest("[data-confirm]");

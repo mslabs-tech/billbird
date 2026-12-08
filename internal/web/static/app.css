@@ -128,18 +128,37 @@ p.more { margin: -.4rem 0 1.2rem; }
 
 .content { width: 100%; max-width: 1240px; margin: 0 auto; padding: 2.2rem 2.5rem 4rem; }
 
+.nav-toggle { display: none; }
+
+/* Smartphone und schmales Tablet: Kopfleiste mit Menü-Knopf, Navigation klappt darunter auf */
 @media (max-width: 900px) {
   body.app { display: block; }
-  .sidebar { position: sticky; z-index: 10; height: auto; flex-direction: row; align-items: center; gap: .5rem; padding: .55rem .75rem; overflow: visible; }
-  .brand > span:last-child, .nav-label, .who span:last-child { display: none; }
-  .quicksearch { flex: 0 1 9rem; min-width: 6rem; }
-  .nav { flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: .1rem; }
-  .nav::-webkit-scrollbar { display: none; }
-  .nav a { padding: .5rem .65rem; white-space: nowrap; font-size: .88rem; gap: .45rem; }
+  .sidebar {
+    position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center;
+    gap: .5rem; padding: .5rem .75rem; overflow: visible;
+  }
+  .brand { padding: .2rem; }
+  .brand > span:last-child { display: none; }
+  .nav-toggle { display: grid; order: 3; width: 2.75rem; height: 2.75rem; }
+  .nav-toggle .icon { width: 1.4rem; height: 1.4rem; }
+  .quicksearch { flex: 1 1 8rem; min-width: 0; order: 2; }
+  .quicksearch input { font-size: 16px; padding-top: .6rem; padding-bottom: .6rem; }
+  /* ohne JavaScript bleibt die Navigation als Liste sichtbar */
+  .js .sidebar .nav, .js .sidebar-user { display: none; }
+  .nav { order: 4; flex: 1 0 100%; }
+  .sidebar-user { order: 5; flex: 1 0 100%; }
   .nav a.active::before { display: none; }
-  .sidebar-user { border: 0; padding: 0; }
-  .content { padding: 1.4rem 1rem 3rem; }
+  body.nav-open .sidebar { max-height: 100vh; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
+  body.nav-open .sidebar .nav { display: grid; grid-template-columns: 1fr 1fr; gap: .15rem .5rem; padding-bottom: .5rem; }
+  body.nav-open .sidebar .nav-label { grid-column: 1 / -1; padding: .8rem .75rem .2rem; }
+  body.nav-open .sidebar .nav a { padding: .7rem .75rem; min-height: 2.75rem; }
+  body.nav-open .sidebar .sidebar-user { display: flex; padding-bottom: .4rem; }
+  body.nav-open { overflow: hidden; }
+  .content { padding: 1.2rem .9rem 3rem; }
   h1 { font-size: 1.6rem; }
+}
+@media (max-width: 420px) {
+  body.nav-open .sidebar .nav { grid-template-columns: 1fr; }
 }
 
 /* ---------- Bausteine ---------- */
@@ -545,3 +564,68 @@ details.row-edit > summary::-webkit-details-marker { display: none; }
 fieldset.deposits { border: 1px solid var(--border, #d0d5dd); border-radius: 6px; padding: .6rem .9rem; margin: 1rem 0; display: grid; gap: .35rem; }
 fieldset.deposits[hidden] { display: none; }
 .deposit-form input[name="percent"] { width: 5rem; }
+
+/* ---------- Bedienung auf Smartphone und Tablet ---------- */
+
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+img, svg, video { max-width: 100%; }
+.content { min-width: 0; }
+
+/* Kamera-Feld für Belegfotos nur auf Touch-Geräten */
+.camera-only { display: none; }
+
+/* Touch: ausreichend große Schaltflächen und Felder (mind. 44 px) */
+@media (pointer: coarse) {
+  .camera-only { display: flex; }
+  button, .btn, select, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) { min-height: 2.75rem; }
+  label.inline input[type="checkbox"], label.inline input[type="radio"] { width: 1.25rem; height: 1.25rem; }
+  .tabs a { padding: .6rem 1rem; }
+}
+
+@media (max-width: 700px) {
+  /* iOS vergrößert die Seite beim Tippen in Felder unter 16 px */
+  input, select, textarea { font-size: 16px; }
+  .row-head { align-items: flex-start; }
+  .row-head > div { width: 100%; }
+  .actions > button, .actions > .btn { flex: 1 1 auto; }
+  .tabs { width: auto; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; border-radius: 14px; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs a { white-space: nowrap; }
+  .totals { max-width: none; margin-left: 0; }
+  .card { padding: 1rem 1rem; }
+  details.row-edit[open] { min-width: 0; }
+
+  /* Positionen (Rechnung, Angebot, Vorlage) als Karten statt breiter Tabelle */
+  table.items, table.items tbody, table.items tr, table.items td { display: block; }
+  table.items thead { display: none; }
+  table.items tr {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .45rem .5rem; position: relative;
+    padding: .7rem .7rem .6rem; margin-bottom: .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface);
+  }
+  table.items td { padding: 0; min-width: 0; }
+  table.items td[data-label]::before { content: attr(data-label); display: block; font-size: .72rem; font-weight: 700; color: var(--muted); margin-bottom: .15rem; text-align: left; }
+  table.items .c-desc { grid-column: 1 / -1; padding-right: 2.6rem; }
+  table.items .c-qty, table.items .c-unit, table.items .c-price { grid-column: span 2; }
+  table.items .c-rate, table.items .c-disc, table.items .c-total { grid-column: span 2; }
+  table.items .c-total { text-align: right; align-self: end; padding-bottom: .55rem; font-weight: 700; }
+  table.items .c-del { position: absolute; top: .3rem; right: .3rem; }
+  table.items .c-del button.link { padding: .5rem .7rem; font-size: 1.1rem; }
+  table.items .desc { min-width: 0; width: 100%; }
+  table.items .qty, table.items .unit, table.items .price, table.items .rate, table.items .disc { width: 100%; }
+
+  /* Bankumsätze als Karten: Betrag und Zuordnung ohne seitliches Scrollen */
+  table.list.bank { display: block; overflow: visible; }
+  table.list.bank thead { display: none; }
+  table.list.bank tbody, table.list.bank tfoot { display: block; }
+  table.list.bank tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .8rem; padding: .8rem 1rem; border-bottom: 1px solid var(--line); }
+  table.list.bank td { display: block; padding: 0; border: 0; white-space: normal; min-width: 0; }
+  table.list.bank .tx-date { grid-column: 1; color: var(--muted); font-size: .82rem; }
+  table.list.bank .tx-amount { grid-column: 2; grid-row: 1 / span 2; font-weight: 700; font-size: 1.05rem; align-self: start; }
+  table.list.bank .tx-party { grid-column: 1; font-weight: 600; overflow-wrap: anywhere; }
+  table.list.bank td.purpose { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+  table.list.bank .tx-actions { grid-column: 1 / -1; margin-top: .4rem; }
+  table.list.bank .tx-actions form, table.list.bank .tx-actions select { max-width: 100%; }
+  table.list.bank .tx-actions .inline-form { display: flex; flex-wrap: wrap; gap: .4rem; }
+  table.list.bank tr.tx-done td { grid-column: 1 / -1; }
+  table.list.bank tfoot td { white-space: normal; }
+}

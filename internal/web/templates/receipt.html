@@ -73,7 +73,8 @@
       <small>Anlagegüter zählen nicht beim Kauf als Ausgabe, sondern über die Abschreibung ab dem Monat der Anschaffung – siehe <a href="/reports/anlagen">Anlageverzeichnis</a>. Hilfe, keine Steuerberatung.</small>
     </fieldset>
     <label class="span4">Notizen<textarea name="notes" rows="2">{{$r.Notes}}</textarea></label>
-    {{if not $r.ID}}<label class="span4">Datei(en)<input type="file" name="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.xml"></label>{{end}}
+    {{if not $r.ID}}<label class="span4">Datei(en)<input type="file" name="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.xml"></label>
+    <label class="span4 camera-only">Oder Beleg mit der Kamera fotografieren<input type="file" name="file" accept="image/jpeg,image/png" capture="environment"></label>{{end}}
   </div>
   <div class="actions"><button class="primary">Speichern</button></div>
 </form>

@@ -15,10 +15,11 @@
 <body class="app{{if .User.ReadOnly}} readonly{{end}}">
 <aside class="sidebar">
   <a class="brand" href="/"><img class="brand-mark" src="/static/logo.svg?v={{assetVersion}}" alt=""><span>Billbird</span></a>
+  <button type="button" class="icon-btn nav-toggle" aria-controls="main-nav" aria-expanded="false" aria-label="Menü öffnen">{{template "icon" "menu"}}</button>
   <form class="quicksearch" method="get" action="/search" role="search">
     {{template "icon" "search"}}<input type="search" name="q" placeholder="Suchen …" aria-label="Schnellsuche (Taste /)" aria-keyshortcuts="/" {{if eq .Nav "search"}}value="{{.Data.Q}}"{{end}}>
   </form>
-  <nav class="nav" aria-label="Hauptnavigation">
+  <nav class="nav" id="main-nav" aria-label="Hauptnavigation">
     <a href="/" {{if eq .Nav "dashboard"}}class="active" aria-current="page"{{end}}>{{template "icon" "layout-dashboard"}}<span>Übersicht</span>{{if .Urgent}}<span class="nav-badge" title="{{.Urgent}} Hinweis(e) zu erledigen" aria-label="{{.Urgent}} Hinweis(e) zu erledigen">{{.Urgent}}</span>{{end}}</a>
     <span class="nav-label">Verkauf</span>
     <a href="/quotes" {{if eq .Nav "quotes"}}class="active" aria-current="page"{{end}}>{{template "icon" "pencil"}}<span>Angebote</span></a>

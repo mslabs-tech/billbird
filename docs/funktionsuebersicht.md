@@ -232,7 +232,8 @@ Stand: 8. Dezember 2026
 | Hilfetexte zu steuerlichen Fragen direkt an der Stelle | 🟡 | mittel | S | Erklärungen bei Kategorien und Kleinunternehmergrenze; ausbaufähig, immer als Hilfe statt Beratung |
 | Mehrere Benutzer | 🟡 | niedrig | M | mehrere Konten mit den Rollen „voll“ und „lesen“ ([Lesezugang](lesezugang.md)); keine feineren Rechte, Verwaltung nur per Kommandozeile |
 | Zwei-Faktor-Anmeldung, Sperre nach Fehlversuchen | ✅ | hoch | – | |
-| App für Smartphones | ➖ | niedrig | XL | Oberfläche für Mobilgeräte (Beleg fotografieren und hochladen, Rechnung versenden) wäre die schlanke Alternative, Aufwand S–M |
+| Bedienung auf Smartphone und Tablet | ✅ | mittel | M | alle Seiten im Browser: Menü-Knopf, Positionen und Bankumsätze als Karten, Touch-Größen, Kamera für Belege ([Handbuch](mobil.md)) |
+| App für Smartphones | ➖ | niedrig | XL | nicht nötig: die Weboberfläche ist vollständig mobil bedienbar ([Handbuch](mobil.md)); offline und Push-Mitteilungen gibt es nicht |
 | Kein Fremd-Logo auf Dokumenten, eigene Daten, kein Hosting-Zwang | ✅ | – | – | selbst gehostet |
 
 ---
