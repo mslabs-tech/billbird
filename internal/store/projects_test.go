@@ -692,3 +692,54 @@ func TestSearchProjects(t *testing.T) {
 		}
 	}
 }
+
+// Monats- und Jahresbericht: Monatsgrenzen, Schaltjahr, Jahreswechsel, abgerechnet/offen.
+func TestTimeReport(t *testing.T) {
+	st := invoiceStore(t, false)
+	a, c := projectFixture(t, st, 6000, 1)
+	b := &Project{Name: "Archiv", Status: "active", IncrementMinutes: 1}
+	st.SaveProject(b)
+	entry(t, st, a, 0, "2027-12-31", 30, "Vorjahr", true)
+	e1 := entry(t, st, a, 0, "2028-01-31", 60, "", true)
+	entry(t, st, a, 0, "2028-02-01", 45, "", true)
+	entry(t, st, a, 0, "2028-02-29", 15, "Schalttag", false)
+	entry(t, st, b, 0, "2028-02-29", 120, "", true)
+	entry(t, st, a, 0, "2028-12-31", 10, "", true)
+	entry(t, st, a, 0, "2029-01-01", 999, "Folgejahr", true)
+	inv := &Invoice{}
+	inv.ApplyCustomer(c)
+	if _, err := st.BillTimes(a.ID, []int64{e1.ID}, BillTotal, 6000, 1900, inv); err != nil {
+		t.Fatal(err)
+	}
+	y, err := st.TimeReport(2028, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if y.From != "2028-01-01" || y.To != "2028-12-31" || y.Sum.Minutes != 250 || y.Sum.Billable != 235 || y.Sum.Billed != 60 || y.Sum.Unbilled != 175 {
+		t.Errorf("Jahr: %+v", y.Sum)
+	}
+	if y.Sum.Months != [12]int64{60, 180, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10} {
+		t.Errorf("Monate: %v", y.Sum.Months)
+	}
+	if len(y.Rows) != 2 || y.Rows[0].ProjectName != "Archiv" || y.Rows[1].Months[1] != 60 || y.Rows[1].Minutes != 130 {
+		t.Errorf("Zeilen: %+v", y.Rows)
+	}
+	feb, _ := st.TimeReport(2028, 2)
+	if feb.From != "2028-02-01" || feb.To != "2028-02-29" || feb.Sum.Minutes != 180 || feb.Sum.Billable != 165 {
+		t.Errorf("Februar 2028: %s–%s %+v", feb.From, feb.To, feb.Sum)
+	}
+	if feb27, _ := st.TimeReport(2027, 2); feb27.To != "2027-02-28" {
+		t.Errorf("Februar 2027 endet %s", feb27.To)
+	}
+	if dec, _ := st.TimeReport(2027, 12); dec.Sum.Minutes != 30 || dec.To != "2027-12-31" {
+		t.Errorf("Dezember 2027: %+v", dec.Sum)
+	}
+	if empty, _ := st.TimeReport(2020, 5); len(empty.Rows) != 0 || empty.Sum.Minutes != 0 {
+		t.Error("leer")
+	}
+	for _, c := range [][2]int{{2028, 13}, {1999, 0}, {2028, -1}} {
+		if _, err := st.TimeReport(c[0], c[1]); err == nil {
+			t.Errorf("%v angenommen", c)
+		}
+	}
+}

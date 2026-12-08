@@ -852,3 +852,74 @@ func (s *Store) HasTimesheet(invoiceID int64) bool {
 		invoiceID, invoiceID).Scan(&n)
 	return n > 0
 }
+
+// ---------- Monats- und Jahresbericht ----------
+
+// PeriodRow sind die Summen eines Projekts in einem Zeitraum (Minuten wie erfasst).
+type PeriodRow struct {
+	ProjectID   int64
+	ProjectName string
+	CustName    string
+	Months      [12]int64 // nur Jahresbericht: je Monat
+	Minutes     int64     // alle
+	Billable    int64     // abrechenbar
+	Billed      int64     // davon abgerechnet (Entwurf oder festgeschrieben)
+	Unbilled    int64     // abrechenbar, noch nicht abgerechnet
+}
+
+// PeriodReport sind die Zeiten eines Jahres oder Monats je Projekt.
+type PeriodReport struct {
+	Year, Month int    // Month 0 = ganzes Jahr
+	From, To    string // Zeitraum (einschließlich)
+	Rows        []PeriodRow
+	Sum         PeriodRow // Summen über alle Projekte (Months = Monatssummen)
+}
+
+// TimeReport rechnet den Bericht für ein Jahr (month 0) oder einen Monat. Laufende Stoppuhren zählen nicht.
+func (s *Store) TimeReport(year, month int) (*PeriodReport, error) {
+	if year < 2000 || year > 2100 || month < 0 || month > 12 {
+		return nil, invalidf("Zeitraum gibt es nicht.")
+	}
+	r := &PeriodReport{Year: year, Month: month}
+	from := time.Date(year, time.Month(max(month, 1)), 1, 12, 0, 0, 0, Loc)
+	to := from.AddDate(1, 0, -1)
+	if month > 0 {
+		to = from.AddDate(0, 1, -1)
+	}
+	r.From, r.To = from.Format("2006-01-02"), to.Format("2006-01-02")
+	entries, err := s.TimeEntries(TimeFilter{From: r.From, To: r.To})
+	if err != nil {
+		return nil, err
+	}
+	rows := map[int64]*PeriodRow{}
+	add := func(row *PeriodRow, e *TimeEntry, m int) {
+		row.Months[m] += e.Minutes
+		row.Minutes += e.Minutes
+		if e.Billable {
+			row.Billable += e.Minutes
+			if e.Billed() {
+				row.Billed += e.Minutes
+			} else {
+				row.Unbilled += e.Minutes
+			}
+		}
+	}
+	for i := range entries {
+		e := &entries[i]
+		m, _ := strconv.Atoi(e.Date[5:7])
+		row := rows[e.ProjectID]
+		if row == nil {
+			row = &PeriodRow{ProjectID: e.ProjectID, ProjectName: e.ProjectName, CustName: e.CustName}
+			rows[e.ProjectID] = row
+		}
+		add(row, e, m-1)
+		add(&r.Sum, e, m-1)
+	}
+	for _, row := range rows {
+		r.Rows = append(r.Rows, *row)
+	}
+	sort.Slice(r.Rows, func(a, b int) bool {
+		return strings.ToLower(r.Rows[a].ProjectName) < strings.ToLower(r.Rows[b].ProjectName)
+	})
+	return r, nil
+}

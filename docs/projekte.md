@@ -57,6 +57,18 @@ Zeilen- und Tagessummen, darunter alle Einträge der Woche. Mit *Vorwoche* / *Fo
 Jahreswechsel (z. B. liegt KW 1/2026 vom 29.12.2025 bis 04.01.2026; manche Jahre haben eine KW 53). Die Zeiten
 stehen hier **wie erfasst**, ohne Abrechnungstakt. Laufende Stoppuhren zählen erst nach dem Stoppen.
 
+## Monats- und Jahresbericht
+
+*Zeiten → Monatsbericht* bzw. *Jahresbericht* (`/times/report?jahr=2026`, Monat mit `&monat=12`):
+
+- **Jahresbericht**: Projekte × Monate (Januar bis Dezember) mit Zeilen- und Monatssummen, dazu je Projekt die noch
+  offene (abrechenbare, nicht abgerechnete) Zeit. Ein Klick auf den Monat öffnet den Monatsbericht.
+- **Monatsbericht**: je Projekt erfasst, abrechenbar, abgerechnet, offen und nicht abrechenbar.
+
+Alle Angaben in Stunden:Minuten wie erfasst (ohne Abrechnungstakt); „abgerechnet“ zählt auch Einträge in einem noch
+nicht festgeschriebenen Entwurf. Mit *zurück*/*weiter* blätterst du, auch über den Jahreswechsel; *Einträge als CSV*
+exportiert den Zeitraum.
+
 ## Zeiten abrechnen
 
 Auf der Projektseite *Abrechnen* (erscheint, sobald abrechenbare Zeit oder ein weiterzuberechnender Beleg offen ist):

@@ -433,3 +433,29 @@ func TestFlowReceiptRebill(t *testing.T) {
 		t.Errorf("Projekt nur Beleg: %s", flashOf(body))
 	}
 }
+
+func TestTimesReportPage(t *testing.T) {
+	st, c := setup(t)
+	login(t, c)
+	projectWithTimes(t, st) // 01.12.2026: 50 min abrechenbar, 02.12.2026: 20 min nicht abrechenbar
+	_, body := c.get("/times/report?jahr=2026")
+	for _, want := range []string{"Zeiten 2026", "Relaunch", "1:10", "jahr=2026&amp;monat=12", "?jahr=2025", "davon abrechenbar 0:50"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("Jahr ohne %q", want)
+		}
+	}
+	_, body = c.get("/times/report?jahr=2026&monat=12")
+	for _, want := range []string{"Zeiten Dezember 2026", "<td class=\"num\">1:10</td><td class=\"num\">0:50</td><td class=\"num\">0:00</td>", "?jahr=2027&monat=1", "von=2026-12-01&amp;bis=2026-12-31"} {
+		if !strings.Contains(body, strings.ReplaceAll(want, "?jahr=2027&monat=1", "?jahr=2027&amp;monat=1")) {
+			t.Errorf("Monat ohne %q", want)
+		}
+	}
+	if _, body := c.get("/times/report?jahr=2026&monat=1"); !strings.Contains(body, "Keine Zeiten im Zeitraum 01.01.2026 – 31.01.2026") {
+		t.Error("leerer Monat")
+	}
+	for _, q := range []string{"jahr=abc", "jahr=2026&monat=13"} {
+		if code, _ := c.get("/times/report?" + q); code != 400 {
+			t.Errorf("%s: %d", q, code)
+		}
+	}
+}

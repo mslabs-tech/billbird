@@ -60,6 +60,8 @@
   <a class="btn small" href="/times{{$d.Prev}}#woche">← Vorwoche</a>
   {{if not $d.IsCurrent}}<a class="btn small" href="/times{{$d.Current}}#woche">aktuelle Woche</a>{{end}}
   <a class="btn small" href="/times{{$d.Next}}#woche">Folgewoche →</a>
+  <a class="btn small" href="/times/report?jahr={{slice (index $w.Days 3) 0 4}}&amp;monat={{slice (index $w.Days 3) 5 7}}">Monatsbericht</a>
+  <a class="btn small" href="/times/report?jahr={{$w.Year}}">Jahresbericht</a>
 </div>
 <table class="list week">
 <thead><tr><th>Projekt</th>{{range $i, $day := $w.Days}}<th class="num">{{index (list "Mo" "Di" "Mi" "Do" "Fr" "Sa" "So") $i}}<br><small>{{slice (date $day) 0 6}}</small></th>{{end}}<th class="num">Summe</th></tr></thead>

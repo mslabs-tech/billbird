@@ -151,7 +151,7 @@ Stand: 8. Dezember 2026
 | Zeiten direkt abrechnen (Zeiten → Rechnungspositionen) | ✅ | mittel, falls nach Stunden abgerechnet wird | S | Abrechnungstakt, Positionen je Eintrag/Aufgabe/gesamt, Einträge gesperrt; frei nach Löschen des Entwurfs oder Storno |
 | Wochenbericht Zeiten | ✅ | niedrig | S | ISO-Kalenderwoche, Projekte × Tage |
 | Zeiten als CSV exportieren | ✅ | niedrig | S | Woche, Zeitraum oder Projekt ([Handbuch](projekte.md#csv-export)) |
-| Monats-/Jahresbericht Zeiten (Summen je Projekt und Monat) | ❌ | niedrig | S | bisher Wochenbericht und CSV-Export |
+| Monats-/Jahresbericht Zeiten (Summen je Projekt und Monat) | ✅ | niedrig | S | Projekte × Monate, Monat mit abgerechnet/offen ([Handbuch](projekte.md#monats--und-jahresbericht)) |
 | Projekte und Zeiten in Schnellsuche und API | ✅ | niedrig | S | Suche über Name, Kunde, Beschreibung, Aufgaben; API: Projekte lesen/anlegen, Zeiten lesen/erfassen mit `external_ref` ([API](api.md#projekte-und-zeiten)) |
 | Stundennachweis als Anlage zur Rechnung (PDF) | ✅ | niedrig | M | beim Festschreiben als PDF/A gespeichert (unveränderlich), im E-Mail-Anhang und im Kundenportal ([Handbuch](projekte.md#stundennachweis)) |
 | Zeiten per API ändern/löschen, Aufgaben per API | ❌ | niedrig | S | bisher nur anlegen und lesen |

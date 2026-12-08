@@ -778,3 +778,40 @@ func (s *Server) timesExport(w http.ResponseWriter, r *http.Request, rs *reqStat
 	cw.Flush()
 	return cw.Error()
 }
+
+// timesReport zeigt den Jahres- (?jahr=) bzw. Monatsbericht (?jahr=&monat=) der Zeiten: Summen je Projekt.
+func (s *Server) timesReport(w http.ResponseWriter, r *http.Request, rs *reqState) error {
+	now := time.Now().In(store.Loc)
+	year, month := now.Year(), 0
+	q := r.URL.Query()
+	if v := q.Get("jahr"); v != "" {
+		y, err := strconv.Atoi(v)
+		if err != nil || y < 2000 || y > 2100 {
+			return badRequest("ungültiges Jahr")
+		}
+		year = y
+	}
+	if v := q.Get("monat"); v != "" {
+		m, err := strconv.Atoi(v)
+		if err != nil || m < 1 || m > 12 {
+			return badRequest("ungültiger Monat")
+		}
+		month = m
+	}
+	rep, err := s.st.TimeReport(year, month)
+	if err != nil {
+		return err
+	}
+	title := fmt.Sprintf("Zeiten %d", year)
+	prev, next := fmt.Sprintf("?jahr=%d", year-1), fmt.Sprintf("?jahr=%d", year+1)
+	if month > 0 {
+		title = fmt.Sprintf("Zeiten %s %d", monthNames[month-1], year)
+		p := time.Date(year, time.Month(month), 1, 12, 0, 0, 0, store.Loc)
+		pm, nm := p.AddDate(0, -1, 0), p.AddDate(0, 1, 0)
+		prev = fmt.Sprintf("?jahr=%d&monat=%d", pm.Year(), int(pm.Month()))
+		next = fmt.Sprintf("?jahr=%d&monat=%d", nm.Year(), int(nm.Month()))
+	}
+	return s.render(w, rs, "times_report", Page{Title: title, Nav: "times", Data: map[string]any{
+		"R": rep, "Title": title, "Prev": prev, "Next": next, "Months": monthNames,
+	}})
+}

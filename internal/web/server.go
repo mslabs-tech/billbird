@@ -156,6 +156,7 @@ func (s *Server) routes() http.Handler {
 	page("POST /projects/link", s.projectLink)
 	page("GET /times", s.timesPage)
 	page("GET /times/export.csv", s.timesExport)
+	page("GET /times/report", s.timesReport)
 	page("POST /times", s.timeSave)
 	page("GET /times/{id}", s.timeEdit)
 	page("POST /times/{id}", s.timeSave)
@@ -615,6 +616,7 @@ func (s *Server) parseTemplates() error {
 			return e
 		},
 		"add":      func(a, b int64) int64 { return a + b },
+		"inc":      func(i int) int { return i + 1 },
 		"mul":      func(a, b int64) int64 { return a * b },
 		"catLabel": func(key string) string { return s.st.CategoryLabel(key) },
 		// tenDayYear: Jahr, dem eine Zahlung nach der 10-Tage-Regel zugeordnet werden könnte ("" = nicht im Fenster)

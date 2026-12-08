@@ -1,0 +1,46 @@
+{{define "content"}}
+{{$d := .Data}}{{$r := $d.R}}
+<div class="row-head">
+  <h1>{{$d.Title}}</h1>
+  <a class="btn small" href="/times/report{{$d.Prev}}">← zurück</a>
+  <a class="btn small" href="/times/report{{$d.Next}}">weiter →</a>
+  {{if $r.Month}}<a class="btn small" href="/times/report?jahr={{$r.Year}}">ganzes Jahr {{$r.Year}}</a>{{end}}
+  <a class="btn small" href="/times">{{template "icon" "clock"}}Zeiterfassung</a>
+</div>
+<p class="muted">Summen je Projekt in Stunden:Minuten, wie erfasst (ohne Abrechnungstakt); laufende Stoppuhren zählen erst nach dem Stoppen.
+  <a href="/times/export.csv?von={{$r.From}}&amp;bis={{$r.To}}">{{template "icon" "download"}}Einträge als CSV</a></p>
+
+{{if not $r.Rows}}
+<p class="card">Keine Zeiten im Zeitraum {{date $r.From}} – {{date $r.To}}.</p>
+{{else if $r.Month}}
+<div class="table-scroll">
+<table class="list">
+<thead><tr><th>Projekt</th><th class="num">Erfasst</th><th class="num">Abrechenbar</th><th class="num">Abgerechnet</th><th class="num">Offen</th><th class="num">Nicht abrechenbar</th></tr></thead>
+<tbody>
+{{range $r.Rows}}
+<tr><td><a href="/projects/{{.ProjectID}}">{{.ProjectName}}</a>{{with .CustName}} <small class="muted">{{.}}</small>{{end}}</td>
+  <td class="num">{{minutes .Minutes}}</td><td class="num">{{minutes .Billable}}</td><td class="num">{{minutes .Billed}}</td>
+  <td class="num">{{if .Unbilled}}<strong>{{minutes .Unbilled}}</strong>{{else}}0:00{{end}}</td><td class="num">{{minutes (add .Minutes (negate .Billable))}}</td></tr>
+{{end}}
+</tbody>
+<tfoot><tr><th>Summe</th><th class="num">{{minutes $r.Sum.Minutes}}</th><th class="num">{{minutes $r.Sum.Billable}}</th><th class="num">{{minutes $r.Sum.Billed}}</th>
+  <th class="num">{{minutes $r.Sum.Unbilled}}</th><th class="num">{{minutes (add $r.Sum.Minutes (negate $r.Sum.Billable))}}</th></tr></tfoot>
+</table>
+</div>
+{{else}}
+<div class="table-scroll">
+<table class="list report-year">
+<thead><tr><th>Projekt</th>{{range $i, $m := $d.Months}}<th class="num"><a href="/times/report?jahr={{$r.Year}}&amp;monat={{inc $i}}" title="{{$m}} {{$r.Year}}">{{slice $m 0 3}}</a></th>{{end}}<th class="num">Summe</th><th class="num">Offen</th></tr></thead>
+<tbody>
+{{range $r.Rows}}
+<tr><td><a href="/projects/{{.ProjectID}}">{{.ProjectName}}</a>{{with .CustName}} <small class="muted">{{.}}</small>{{end}}</td>
+  {{range .Months}}<td class="num">{{if .}}{{minutes .}}{{end}}</td>{{end}}
+  <td class="num"><strong>{{minutes .Minutes}}</strong></td><td class="num">{{if .Unbilled}}{{minutes .Unbilled}}{{end}}</td></tr>
+{{end}}
+</tbody>
+<tfoot><tr><th>Summe</th>{{range $r.Sum.Months}}<th class="num">{{if .}}{{minutes .}}{{end}}</th>{{end}}<th class="num">{{minutes $r.Sum.Minutes}}</th><th class="num">{{minutes $r.Sum.Unbilled}}</th></tr>
+<tr><td colspan="15" class="muted"><small>davon abrechenbar {{minutes $r.Sum.Billable}} Std., abgerechnet {{minutes $r.Sum.Billed}} Std. · „Offen“ = abrechenbar und noch nicht abgerechnet · Monatsname anklicken für den Monatsbericht</small></td></tr></tfoot>
+</table>
+</div>
+{{end}}
+{{end}}
