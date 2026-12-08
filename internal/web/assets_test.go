@@ -77,3 +77,18 @@ func TestBrandLogo(t *testing.T) {
 		t.Errorf("Seitenleiste ohne Logo")
 	}
 }
+
+// Keine Stylesheet-Regel darf Text als Ersatzlogo erzeugen (früher stand per ::before ein „e“ vor dem echten Logo).
+// Erzeugter Inhalt ist nur leer (Deko-Formen) oder ein Aufzählungszeichen.
+func TestCSSNoGeneratedText(t *testing.T) {
+	css, err := fs.ReadFile(staticFS, "static/app.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowed := map[string]bool{`""`: true, `"• "`: true}
+	for _, m := range regexp.MustCompile(`content:\s*("[^"]*"|'[^']*')`).FindAllStringSubmatch(string(css), -1) {
+		if !allowed[m[1]] {
+			t.Errorf("app.css erzeugt Text per content: %s", m[1])
+		}
+	}
+}

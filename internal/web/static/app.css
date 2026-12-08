@@ -334,7 +334,6 @@ body.public .content { max-width: 440px; padding: 2rem 1.25rem; }
 body.public h1 { color: #fff; }
 .auth { display: flex; flex-direction: column; gap: 1.25rem; }
 .auth h1 { display: flex; align-items: center; gap: .7rem; justify-content: center; margin: 0; }
-.auth h1::before { content: "e"; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-size: 1.45rem; }
 .auth .card { display: flex; flex-direction: column; gap: 1rem; padding: 1.75rem; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .5); border: 0; margin: 0; }
 .auth .card button { margin-top: .3rem; padding: .75rem 1rem; }
 .auth > p, body.public .muted { color: var(--ink-text); text-align: center; }
