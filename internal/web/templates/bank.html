@@ -80,6 +80,13 @@
         <button class="small primary">übernehmen</button>
       </form>
       {{end}}
+      {{with index $.Data.StripeFor .ID}}
+      <form method="post" action="/bank/{{$tx.ID}}/stripe-payout" class="inline-form">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="ret" value="{{$.Data.Ret}}">
+        <select name="payout" aria-label="Stripe-Auszahlung">{{range .}}<option value="{{.ID}}">Stripe {{if neg .AmountCents}}Auszahlung{{else}}Einzug{{end}} vom {{date .Date}} · {{eur (negate .AmountCents)}}</option>{{end}}</select>
+        <button>als Stripe-Auszahlung zuordnen</button>
+      </form>
+      {{end}}
       {{if neg .AmountCents}}
         {{if $.Data.Unpaid}}
         <form method="post" action="/bank/{{.ID}}/assign-receipt" class="inline-form">

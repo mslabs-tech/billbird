@@ -155,7 +155,13 @@ zugeordnet. Sie ist ebenfalls Geldtransit, **keine** Ausgabe – Erstattung und 
 Meist verrechnet Stripe ein negatives Guthaben aber einfach mit der nächsten Auszahlung.
 
 Solange Stripe eingerichtet ist, werden Bankbuchungen mit „Stripe“ im Text nie als Zahlung einer Rechnung oder als
-Beleg gedeutet. Setzt du eine zugeordnete Bankbuchung unter *Bank* zurück, ist die Auszahlung wieder offen.
+Beleg gedeutet. Setzt du eine zugeordnete Bankbuchung unter *Bank* zurück (*lösen*), ist die Auszahlung wieder offen.
+
+**Von Hand zuordnen:** Greift die automatische Zuordnung nicht (z. B. mehr als 10 Tage Abstand oder „Stripe“ fehlt
+im Buchungstext), zeigt die Liste unter *Bank* bei jeder offenen Buchung, deren Betrag genau zu einer offenen
+Auszahlung bzw. einem Einzug passt, die Auswahl *als Stripe-Auszahlung zuordnen*. Angeboten werden nur Auszahlungen
+mit genau diesem Betrag; Billbird prüft beim Speichern noch einmal, dass Auszahlung und Buchung offen sind und der
+Betrag stimmt. Die Zuordnung steht im Änderungsprotokoll und lässt sich mit *lösen* zurücknehmen.
 
 ### Gebühren
 
@@ -168,6 +174,15 @@ Vorsteuer, siehe [Steuerliche Hinweise](#steuerliche-hinweise).
 
 Beim ersten Abruf ab *Übernehmen ab* (leer: die letzten 90 Tage), danach ab 3 Tage vor dem letzten erfolgreichen
 Abruf. Die Überlappung ist gewollt; schon Verarbeitetes wird erkannt.
+
+Billbird merkt sich den frühesten Tag, ab dem schon abgerufen wurde. Setzt du *Übernehmen ab* später auf einen
+**früheren** Tag, holt der nächste Abruf die Bewegungen ab diesem Tag nach (die Seite weist beim Speichern darauf
+hin). Schon Verarbeitetes wird erkannt, nichts entsteht doppelt. Rechnungen zu nachgeholten Zahlungen werden
+**nicht** automatisch per E-Mail verschickt, auch wenn *Sofort per E-Mail schicken* eingeschaltet ist – sonst
+bekämen Kunden unerwartet Monate alte Rechnungen; bei Bedarf von Hand senden. Nachgeholte Rechnungen bekommen die
+nächsten freien Nummern, ihre Nummern folgen also nicht dem Zahlungsdatum. Danach ruft Billbird wieder nur den
+kurzen Zeitraum ab. Nach dem Update von einer älteren Version, die sich den Zeitraum noch nicht gemerkt hat, holt der
+erste Abruf einmal alles ab *Übernehmen ab*.
 
 ## Woher die Rechnungsangaben kommen
 
@@ -223,7 +238,7 @@ Unter *Stripe → Einstellungen*:
 | Erlöskategorie | Kategorie der neuen Rechnungen |
 | Kategorie für Gebühren | Kategorie des monatlichen Gebührenbelegs |
 | Nur als Entwurf anlegen | Rechnungen werden nicht festgeschrieben; du prüfst und schreibst selbst fest |
-| Sofort per E-Mail schicken | neue Rechnungen gehen mit PDF und E-Rechnung an den Kunden. Betreff und Text aus *Einstellungen → E-Mail*. Setzt eingerichteten [E-Mail-Versand](email.md) voraus. |
+| Sofort per E-Mail schicken | neue Rechnungen gehen mit PDF und E-Rechnung an den Kunden. Betreff und Text aus *Einstellungen → E-Mail*. Setzt eingerichteten [E-Mail-Versand](email.md) voraus. Gilt nicht für nachgeholte Zahlungen (siehe [Abrufzeitraum](#abrufzeitraum)). |
 
 ## Ausprobieren im Testmodus
 
@@ -252,8 +267,9 @@ an, welcher Modus aktiv ist.
 | Stripe meldet beim Webhook `400` | falsches Signaturgeheimnis (jeder Endpunkt hat ein eigenes) oder Serverzeit falsch (Abweichung > 5 Minuten) |
 | Stripe meldet beim Webhook `404` | `ERP_STRIPE_WEBHOOK_SECRET_FILE` nicht gesetzt |
 | Stripe erreicht den Webhook nicht | Reverse Proxy gibt `/stripe/webhook` nicht frei oder Firewall |
-| Rechnung fehlt trotz Zahlung | Prüfliste ansehen; Zahlung vor *Übernehmen ab*?; *Jetzt abrufen* klicken |
-| Auszahlung oder Einzug bleibt offen | Bankbuchung noch nicht da, Betrag anders, „Stripe“ fehlt im Buchungstext oder mehr als 10 Tage Abstand. Eine Zuordnung von Hand gibt es noch nicht: Bankbuchung unter *Bank* mit Grund „Stripe-Auszahlung (Geldtransit)“ ignorieren; sie zählt dann weder als Einnahme noch als Ausgabe |
+| Rechnung fehlt trotz Zahlung | Prüfliste ansehen; Zahlung vor *Übernehmen ab*? → früher setzen, der nächste Abruf holt nach; *Jetzt abrufen* klicken |
+| Auszahlung oder Einzug bleibt offen | Bankbuchung noch nicht da, „Stripe“ fehlt im Buchungstext oder mehr als 10 Tage Abstand → unter *Bank* bei der Buchung *als Stripe-Auszahlung zuordnen*. Wird keine Auszahlung angeboten, weicht der Betrag ab oder die Auszahlung wurde noch nicht abgerufen (vor *Übernehmen ab*? dann früher setzen und *Jetzt abrufen*) |
+| Rechnung zu einer nachgeholten Zahlung nicht verschickt | gewollt: nachgeholte Zahlungen gehen nie automatisch per E-Mail raus → Rechnung öffnen und von Hand senden |
 | Rechnung nicht verschickt | E-Mail-Versand nicht eingerichtet oder keine E-Mail des Kunden → Hinweis auf der Prüfliste |
 
 Alle Abrufe, angelegten Rechnungen, Belege und Versände stehen im Änderungsprotokoll.

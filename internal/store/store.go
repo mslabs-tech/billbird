@@ -900,6 +900,10 @@ CREATE TABLE portal_links (
 CREATE INDEX portal_links_customer ON portal_links(customer_id);
 CREATE INDEX portal_links_invoice ON portal_links(invoice_id);
 CREATE INDEX portal_links_quote ON portal_links(quote_id);
+`, `
+-- Stripe: frühester Tag, ab dem schon abgerufen wurde (JJJJ-MM-TT). Liegt „Übernehmen ab“ davor, holt der
+-- nächste Abruf ab diesem Tag nach. Leer bei bestehenden Installationen = unbekannt, einmal ab „Übernehmen ab“.
+ALTER TABLE stripe_state ADD COLUMN fetched_from TEXT NOT NULL DEFAULT '';
 `}
 
 // ValidationError ist ein Eingabefehler, den der Nutzer beheben kann (HTTP 400).

@@ -21,17 +21,25 @@ func unixBerlin(d string, hour int) int64 {
 	return t.Add(time.Duration(hour) * time.Hour).Unix()
 }
 
-type fakeStripe struct{ txs []map[string]any }
+type fakeStripe struct {
+	txs   []map[string]any
+	since []int64 // created[gte] je Abruf
+}
 
 func (f *fakeStripe) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("Authorization") != "Bearer rk_test_ok" {
 		w.WriteHeader(401)
 		return
 	}
-	// neueste zuerst, eine Seite
-	out := make([]map[string]any, len(f.txs))
-	for i, t := range f.txs {
-		out[len(f.txs)-1-i] = t
+	// wie Stripe: nur ab created[gte], neueste zuerst, eine Seite
+	var gte int64
+	fmt.Sscan(r.URL.Query().Get("created[gte]"), &gte)
+	f.since = append(f.since, gte)
+	var out []map[string]any
+	for i := len(f.txs) - 1; i >= 0; i-- {
+		if c, _ := f.txs[i]["created"].(int64); c >= gte {
+			out = append(out, f.txs[i])
+		}
 	}
 	json.NewEncoder(w).Encode(map[string]any{"has_more": false, "data": out})
 }
@@ -497,5 +505,203 @@ func TestStripeNegativePayoutDebit(t *testing.T) {
 	// EÜR: Einnahmen 2,69 − 2,69 = 0; Ausgaben nur die Gebühr 0,33 – die Abbuchung zählt nicht
 	if e, _ := st.EUR("2026", true); e.IncomeTotal != 0 || e.ExpenseTotal != 33 {
 		t.Errorf("EÜR %d / %d", e.IncomeTotal, e.ExpenseTotal)
+	}
+}
+
+func stripeSetup(t *testing.T, mod func(*Config)) (*fakeStripe, *store.Store, *client) {
+	t.Helper()
+	fake := &fakeStripe{}
+	ts := httptest.NewServer(fake)
+	t.Cleanup(ts.Close)
+	sc, _ := stripe.New("rk_test_ok")
+	sc.BaseURL = ts.URL
+	st, c := setupWith(t, func(cfg *Config) {
+		cfg.Stripe, cfg.StripeSyncEvery = sc, time.Hour
+		if mod != nil {
+			mod(cfg)
+		}
+	})
+	return fake, st, c
+}
+
+func payoutTx(id, day string, amount int64) map[string]any {
+	return map[string]any{"id": id, "type": "payout", "amount": -amount, "fee": 0, "currency": "eur", "created": unixBerlin(day, 9),
+		"source": map[string]any{"id": "po_" + id, "object": "payout", "amount": amount, "arrival_date": unixBerlin(day, 9)}}
+}
+
+// Auszahlung von Hand zuordnen, wenn die automatische Zuordnung nicht greift (hier: 20 Tage Abstand).
+func TestStripePayoutManualAssign(t *testing.T) {
+	fake, st, c := stripeSetup(t, nil)
+	set, _ := st.Settings()
+	set.SmallBusiness, set.StripeFrom = true, "2026-01-01"
+	st.SaveSettings(set)
+	login(t, c)
+	fake.txs = []map[string]any{
+		charge("txn_c", "ch_c", "pi_c", "2026-02-27", 5000, 120, "Erika Muster", "DE", "Abo", "in_c", "eur"),
+		payoutTx("txn_p", "2026-03-01", 4880),
+		payoutTx("txn_q", "2026-03-02", 1234), // anderer Betrag
+	}
+	c.get("/stripe")
+	c.post("/stripe/sync", nil)
+	upload(t, c, "Buchungstag;Wert;Begünstigter / Auftraggeber;Verwendungszweck;IBAN / Kontonummer;Betrag;Währung\n"+
+		"21.03.2026;21.03.2026;STRIPE;STRIPE;NL00;48,80;EUR\n"+
+		"22.03.2026;22.03.2026;Kunde;Rechnung;DE00;7,77;EUR\n") // kein passender Betrag
+	open, _ := st.FindTransactions(store.TxFilter{Status: "new"})
+	var bank, other int64
+	for _, x := range open {
+		if x.Counterparty == "STRIPE" {
+			bank = x.ID
+		} else {
+			other = x.ID
+		}
+	}
+	if bank == 0 || other == 0 {
+		t.Fatalf("Bankbuchungen sollten offen sein (20 Tage Abstand): %+v", open)
+	}
+	// Liste bietet nur Auszahlungen mit genau dem Betrag der Buchung an (auch ohne „Stripe“ im Text)
+	_, body := c.get("/bank")
+	if !strings.Contains(body, fmt.Sprintf(`action="/bank/%d/stripe-payout"`, bank)) || !strings.Contains(body, `value="txn_p"`) {
+		t.Fatal("Bankliste bietet die Stripe-Auszahlung nicht an")
+	}
+	if strings.Contains(body, `value="txn_q"`) || strings.Contains(body, fmt.Sprintf(`action="/bank/%d/stripe-payout"`, other)) {
+		t.Error("Auszahlung mit anderem Betrag oder an fremder Buchung angeboten")
+	}
+	// ohne CSRF-Token: abgelehnt
+	resp, err := c.c.PostForm(c.base+fmt.Sprintf("/bank/%d/stripe-payout", bank), url.Values{"payout": {"txn_p"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 403 {
+		t.Errorf("ohne CSRF: %d", resp.StatusCode)
+	}
+	// falscher Betrag: abgelehnt, nichts geändert
+	c.get("/bank")
+	_, body, _ = c.post(fmt.Sprintf("/bank/%d/stripe-payout", bank), url.Values{"payout": {"txn_q"}})
+	if !strings.Contains(body, "Betrag passt nicht") {
+		t.Errorf("falscher Betrag: %s", flashOf(body))
+	}
+	if q, _ := st.StripeTx("txn_q"); q.Status != "open" {
+		t.Error("Auszahlung mit falschem Betrag zugeordnet")
+	}
+	// richtig
+	c.get("/bank")
+	c.post(fmt.Sprintf("/bank/%d/stripe-payout", bank), url.Values{"payout": {"txn_p"}})
+	p, _ := st.StripeTx("txn_p")
+	bt, _ := st.Transaction(bank)
+	if p.Status != "done" || p.BankTxID != bank || bt.Status != "matched" || !strings.Contains(bt.Note, "keine Einnahme") {
+		t.Fatalf("nicht zugeordnet: %+v / %+v", p, bt)
+	}
+	// zweites Mal: abgelehnt
+	c.get("/bank")
+	_, body, _ = c.post(fmt.Sprintf("/bank/%d/stripe-payout", bank), url.Values{"payout": {"txn_p"}})
+	if !strings.Contains(body, "schon zugeordnet") {
+		t.Errorf("doppelt: %s", flashOf(body))
+	}
+	// EÜR: nur die Zahlung 50,00 und die Gebühr 1,20, die Auszahlung zählt nicht
+	if e, _ := st.EUR("2026", true); e.IncomeTotal != 5000 || e.ExpenseTotal != 120 {
+		t.Errorf("EÜR %d / %d", e.IncomeTotal, e.ExpenseTotal)
+	}
+	// lösen → wieder offen und wieder angeboten
+	c.get("/bank")
+	c.post(fmt.Sprintf("/bank/%d/status", bank), url.Values{"status": {"new"}})
+	if p, _ := st.StripeTx("txn_p"); p.Status != "open" {
+		t.Error("nach dem Lösen nicht wieder offen")
+	}
+}
+
+// „Übernehmen ab“ nach dem ersten Abruf vorverlegt: der nächste Abruf holt den Zeitraum nach – ohne alte
+// Rechnungen per E-Mail zu verschicken. Danach wieder nur der kurze Zeitraum.
+func TestStripeBackfillEarlierFrom(t *testing.T) {
+	port, mails := fakeSMTP(t)
+	fake, st, c := stripeSetup(t, func(cfg *Config) {
+		cfg.Mail = mail.Config{Host: "127.0.0.1", Port: port, From: "rechnung@test.example", Mode: "none"}
+	})
+	set, _ := st.Settings()
+	set.SmallBusiness, set.StripeFrom, set.StripeSendMail = true, "2026-11-01", true
+	st.SaveSettings(set)
+	login(t, c)
+	fake.txs = []map[string]any{
+		charge("txn_old", "ch_old", "pi_old", "2026-10-10", 1000, 44, "Alt Kunde", "DE", "Abo", "", "eur"),
+		payoutTx("txn_pold", "2026-10-12", 956),
+		charge("txn_new", "ch_new", "pi_new", "2026-11-10", 2000, 58, "Neu Kunde", "DE", "Abo", "", "eur"),
+	}
+	c.get("/stripe")
+	c.post("/stripe/sync", nil)
+	if _, err := st.StripeTx("txn_old"); err == nil {
+		t.Fatal("Bewegung vor „Übernehmen ab“ übernommen")
+	}
+	select {
+	case <-mails: // Rechnung zur neuen Zahlung (erster Abruf, wie bisher)
+	case <-time.After(5 * time.Second):
+		t.Fatal("erste Rechnung nicht verschickt")
+	}
+	if s, _ := st.StripeState(); s.FetchedFrom != "2026-11-01" {
+		t.Errorf("FetchedFrom: %q", s.FetchedFrom)
+	}
+	// Vorverlegen → Hinweis und Nachholen ab 01.10.
+	c.get("/stripe")
+	_, body, _ := c.post("/stripe/settings", url.Values{"stripe_from": {"2026-10-01"}, "stripe_send_mail": {"1"}})
+	if !strings.Contains(body, "ab 01.10.2026 nachgeholt") {
+		t.Errorf("Hinweis fehlt: %s", flashOf(body))
+	}
+	c.get("/stripe")
+	c.post("/stripe/sync", nil)
+	old, err := st.StripeTx("txn_old")
+	if err != nil || old.Status != "done" || old.InvoiceID == 0 || !strings.Contains(old.Note, "nicht automatisch per E-Mail") {
+		t.Fatalf("nachgeholte Zahlung: %+v %v", old, err)
+	}
+	if inv, _ := st.Invoice(old.InvoiceID); inv == nil || inv.GrossCents != 1000 || inv.PaidAt != "2026-10-10" {
+		t.Errorf("nachgeholte Rechnung: %+v", inv)
+	}
+	if p, _ := st.StripeTx("txn_pold"); p.Type != "payout" || p.Status != "open" {
+		t.Errorf("nachgeholte Auszahlung: %+v", p)
+	}
+	select {
+	case m := <-mails:
+		t.Errorf("alte Rechnung per E-Mail verschickt: %.80s", m)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if s, _ := st.StripeState(); s.FetchedFrom != "2026-10-01" {
+		t.Errorf("FetchedFrom nach dem Nachholen: %q", s.FetchedFrom)
+	}
+	// EÜR Kleinunternehmer: 10,00 + 20,00 Einnahmen, 0,44 + 0,58 Gebühren
+	if e, _ := st.EUR("2026", true); e.IncomeTotal != 3000 || e.ExpenseTotal != 102 {
+		t.Errorf("EÜR %d / %d", e.IncomeTotal, e.ExpenseTotal)
+	}
+	// nächster Abruf: wieder nur ab 3 Tage vor dem letzten Abruf, nichts doppelt
+	c.get("/stripe")
+	_, body, _ = c.post("/stripe/sync", nil)
+	if !strings.Contains(body, "0 neue Stripe-Bewegung(en)") {
+		t.Errorf("dritter Abruf: %s", flashOf(body))
+	}
+	last := fake.since[len(fake.since)-1]
+	if since := time.Unix(last, 0); time.Since(since) > 4*24*time.Hour {
+		t.Errorf("dritter Abruf holt wieder ab %s", since)
+	}
+	// später als bisher: kein Nachholen
+	c.get("/stripe")
+	_, body, _ = c.post("/stripe/settings", url.Values{"stripe_from": {"2026-10-15"}})
+	if strings.Contains(body, "nachgeholt") {
+		t.Errorf("Hinweis bei späterem Datum: %s", flashOf(body))
+	}
+}
+
+// Bestehende Installation ohne gemerkten Zeitraum: einmal ab „Übernehmen ab“ holen, danach normal.
+func TestStripeBackfillLegacyState(t *testing.T) {
+	fake, st, c := stripeSetup(t, nil)
+	set, _ := st.Settings()
+	set.SmallBusiness, set.StripeFrom = true, "2026-10-01"
+	st.SaveSettings(set)
+	st.SetStripeState(store.StripeState{LastSyncAt: time.Now().UTC().Format(time.RFC3339)})
+	login(t, c)
+	fake.txs = []map[string]any{charge("txn_l", "ch_l", "pi_l", "2026-10-10", 1000, 44, "Alt Kunde", "DE", "Abo", "", "eur")}
+	c.get("/stripe")
+	c.post("/stripe/sync", nil)
+	if x, err := st.StripeTx("txn_l"); err != nil || x.Status != "done" {
+		t.Fatalf("nicht nachgeholt: %+v %v", x, err)
+	}
+	if s, _ := st.StripeState(); s.FetchedFrom != "2026-10-01" {
+		t.Errorf("FetchedFrom: %q", s.FetchedFrom)
 	}
 }

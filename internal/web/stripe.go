@@ -36,6 +36,7 @@ const stripeSource = "stripe"
 type stripeResult struct {
 	New, Invoices, Receipts, Refunds, Payouts, Manual int
 	send                                              []stripeSend // nach dem Abruf per E-Mail zu versenden
+	quietBefore                                       int64        // Zahlungen davor (Unix) werden nachgeholt: nie per E-Mail
 }
 
 type stripeSend struct {
@@ -72,26 +73,23 @@ func (s *Server) stripeSyncRes(ctx context.Context, actor string) (stripeResult,
 	if err != nil {
 		return none, err
 	}
-	since := time.Now().AddDate(0, 0, -90)
-	if t, err := time.ParseInLocation("2006-01-02", settings.StripeFrom, store.Loc); err == nil {
-		since = t
-	}
-	if t, err := time.Parse(time.RFC3339, state.LastSyncAt); err == nil && t.AddDate(0, 0, -3).After(since) {
-		since = t.AddDate(0, 0, -3) // Überlappung; bereits Verarbeitetes wird erkannt
-	}
+	since, quietBefore := stripeWindow(settings.StripeFrom, state, time.Now())
 	txs, err := s.cfg.Stripe.BalanceTransactions(ctx, since)
 	if err != nil {
 		s.st.SetStripeState(store.StripeState{LastSyncAt: state.LastSyncAt, LastError: err.Error()})
 		return none, err
 	}
 	s.procMu.Lock()
-	res, err := s.stripeProcess(txs, settings, actor)
+	res, err := s.stripeProcess(txs, settings, actor, quietBefore)
 	if err != nil {
 		s.procMu.Unlock()
 		s.st.SetStripeState(store.StripeState{LastSyncAt: state.LastSyncAt, LastError: err.Error()})
 		return none, err
 	}
 	s.st.SetStripeState(store.StripeState{LastSyncAt: time.Now().UTC().Format(time.RFC3339)})
+	if day := since.In(store.Loc).Format("2006-01-02"); state.FetchedFrom == "" || day < state.FetchedFrom {
+		s.st.SetStripeFetchedFrom(day)
+	}
 	s.matchStripePayouts(actor)
 	if res.New > 0 {
 		s.st.Audit(actor, "stripe-abruf", "", 0, res.String())
@@ -104,10 +102,39 @@ func (s *Server) stripeSyncRes(ctx context.Context, actor string) (stripeResult,
 	return res, nil
 }
 
+// stripeWindow bestimmt, ab wann abgerufen wird. Erster Abruf: ab „Übernehmen ab“ (leer: 90 Tage zurück).
+// Danach ab 3 Tage vor dem letzten Abruf (Überlappung; Verarbeitetes wird erkannt) – es sei denn, „Übernehmen ab“
+// liegt vor dem bisher frühesten abgerufenen Tag (oder der ist unbekannt): dann wird ab „Übernehmen ab“ nachgeholt.
+// quietBefore > 0: Zahlungen vor diesem Zeitpunkt sind nachgeholt und werden nicht per E-Mail verschickt.
+func stripeWindow(from string, state store.StripeState, now time.Time) (since time.Time, quietBefore int64) {
+	since = now.AddDate(0, 0, -90)
+	if t, err := time.ParseInLocation("2006-01-02", from, store.Loc); err == nil {
+		since = t
+	}
+	last, err := time.Parse(time.RFC3339, state.LastSyncAt)
+	if err != nil {
+		return since, 0 // erster Abruf
+	}
+	incremental := last.AddDate(0, 0, -3)
+	fetched, ferr := time.ParseInLocation("2006-01-02", state.FetchedFrom, store.Loc)
+	switch {
+	case ferr == nil && !since.Before(fetched):
+		// nichts nachzuholen
+	case ferr == nil:
+		return since, fetched.Unix()
+	default: // bisheriger Zeitraum unbekannt (ältere Version): einmal vollständig
+		return since, incremental.Unix()
+	}
+	if incremental.After(since) {
+		since = incremental
+	}
+	return since, 0
+}
+
 // stripeProcess verarbeitet Bewegungen, die noch nicht verarbeitet wurden.
 // Aufrufer hält procMu.
-func (s *Server) stripeProcess(txs []stripe.BalanceTx, settings store.Settings, actor string) (stripeResult, error) {
-	var res stripeResult
+func (s *Server) stripeProcess(txs []stripe.BalanceTx, settings store.Settings, actor string, quietBefore int64) (stripeResult, error) {
+	res := stripeResult{quietBefore: quietBefore}
 	sort.SliceStable(txs, func(a, b int) bool { return txs[a].Created < txs[b].Created })
 	months := map[string]bool{}
 	for i := range txs {
@@ -277,7 +304,12 @@ func (s *Server) stripeCharge(bt *stripe.BalanceTx, rec *store.StripeTx, setting
 			return nil
 		}
 		rec.Note = "Rechnung angelegt"
-		if settings.StripeSendMail {
+		switch {
+		case !settings.StripeSendMail:
+		case bt.Created < res.quietBefore:
+			// nachgeholte, womöglich Monate alte Zahlung: Kunden nicht unerwartet anschreiben
+			rec.Note += " (nachgeholt, nicht automatisch per E-Mail verschickt – bei Bedarf von Hand senden)"
+		default:
 			res.send = append(res.send, stripeSend{TxID: rec.ID, InvoiceID: inv.ID})
 		}
 	}
@@ -553,7 +585,12 @@ func (s *Server) stripeSettingsSave(w http.ResponseWriter, r *http.Request, rs *
 		return err
 	}
 	s.st.Audit(rs.user.Username, "stripe-einstellungen gespeichert", "", 0, "")
-	return s.redirect(w, r, rs, "/stripe", "Gespeichert.")
+	msg := "Gespeichert."
+	if state, err := s.st.StripeState(); err == nil && state.LastSyncAt != "" && st.StripeFrom != "" &&
+		(state.FetchedFrom == "" || st.StripeFrom < state.FetchedFrom) {
+		msg += " Beim nächsten Abruf werden die Bewegungen ab " + germanDay(st.StripeFrom) + " nachgeholt (schon Verarbeitetes wird erkannt; nachgeholte Rechnungen werden nicht per E-Mail verschickt)."
+	}
+	return s.redirect(w, r, rs, "/stripe", msg)
 }
 
 // stripeTxDone hakt eine zu prüfende Bewegung ab (nachdem sie von Hand erledigt wurde).

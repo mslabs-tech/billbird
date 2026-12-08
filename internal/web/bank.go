@@ -162,13 +162,31 @@ func (s *Server) bankList(w http.ResponseWriter, r *http.Request, rs *reqState) 
 		{"Key": "in", "Label": "Eingänge", "Href": b.href("/bank", b.Status, "in")},
 		{"Key": "out", "Label": "Abbuchungen", "Href": b.href("/bank", b.Status, "out")},
 	}
+	// Stripe-Auszahlungen von Hand zuordnen: je offener Bankbuchung die offenen Auszahlungen mit genau dem Betrag
+	stripeFor := map[int64][]store.StripeTx{}
+	if s.cfg.Stripe != nil {
+		payouts, err := s.st.OpenStripePayouts()
+		if err != nil {
+			return err
+		}
+		for _, tx := range txs {
+			if tx.Status != "new" {
+				continue
+			}
+			for _, p := range payouts {
+				if p.Type == "payout" && tx.AmountCents == -p.AmountCents {
+					stripeFor[tx.ID] = append(stripeFor[tx.ID], p)
+				}
+			}
+		}
+	}
 	var errMsg string
 	if len(bad) > 0 {
 		errMsg = "Nicht berücksichtigt (ungültig): " + strings.Join(bad, ", ") + "."
 	}
 	return s.render(w, rs, "bank", Page{Title: "Bankumsätze", Nav: "bank", Error: errMsg, Data: map[string]any{
 		"Txs": txs, "Status": b.Status, "Dir": b.Dir, "Tabs": tabs, "Dirs": dirs, "Open": open, "Refunds": refunds, "Unpaid": unpaid,
-		"Conns": conns, "BankOK": s.cfg.Bank != nil, "Suggest": suggest, "Filter": b, "Years": yearOptions(), "Totals": totals,
+		"Conns": conns, "BankOK": s.cfg.Bank != nil, "Suggest": suggest, "StripeFor": stripeFor, "Filter": b, "Years": yearOptions(), "Totals": totals,
 		"More": totals.Count > len(txs), "Limit": bankListLimit, "Ret": b.values(b.Status, b.Dir).Encode(),
 		"Export": b.href("/bank/export.csv", b.Status, b.Dir), "Reset": b.href("/bank", b.Status, b.Dir),
 	}})
@@ -304,6 +322,32 @@ func (s *Server) bankAssignReceipt(w http.ResponseWriter, r *http.Request, rs *r
 	}
 	s.st.Audit(rs.user.Username, "zahlung zugeordnet", "receipt", rc.ID, fmt.Sprintf("Buchung %d", tx.ID))
 	return s.redirect(w, r, rs, bankBack(r), msg)
+}
+
+// bankAssignStripePayout ordnet eine Bankbuchung von Hand einer offenen Stripe-Auszahlung (bzw. einem Einzug)
+// zu – für Fälle, in denen die automatische Zuordnung nicht greift. Der Betrag muss genau stimmen (Store prüft).
+func (s *Server) bankAssignStripePayout(w http.ResponseWriter, r *http.Request, rs *reqState) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	if s.cfg.Stripe == nil {
+		return badRequest("Stripe ist nicht eingerichtet")
+	}
+	payout := r.FormValue("payout")
+	if payout == "" || len(payout) > 100 {
+		return s.redirect(w, r, rs, bankBack(r), "Bitte eine Stripe-Auszahlung auswählen.")
+	}
+	s.procMu.Lock()
+	err = s.st.LinkStripePayout(payout, id)
+	s.procMu.Unlock()
+	if ve := (store.ValidationError{}); errors.As(err, &ve) {
+		return s.redirect(w, r, rs, bankBack(r), ve.Msg)
+	} else if err != nil {
+		return err
+	}
+	s.st.Audit(rs.user.Username, "stripe-auszahlung von hand zugeordnet", "bank_tx", id, payout)
+	return s.redirect(w, r, rs, bankBack(r), "Buchung der Stripe-Auszahlung zugeordnet (Geldtransit).")
 }
 
 func (s *Server) bankStatus(w http.ResponseWriter, r *http.Request, rs *reqState) error {

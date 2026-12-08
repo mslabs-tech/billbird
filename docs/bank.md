@@ -88,7 +88,9 @@ genau die Zahlung aus dieser Buchung; die Rechnung ist dann wieder (teilweise) o
 Rechnung lassen sich nicht mehr ändern, weil die Stornorechnung genau das Gezahlte erstattet.
 
 Ist [Stripe](stripe.md) eingerichtet, werden Buchungen mit „Stripe“ im Namen oder Zweck nie als Rechnungszahlung
-oder Beleg gedeutet, sondern der Stripe-Auszahlung zugeordnet (Geldtransit, keine Einnahme).
+oder Beleg gedeutet, sondern der Stripe-Auszahlung zugeordnet (Geldtransit, keine Einnahme). Klappt das nicht
+automatisch, bietet die Liste bei passendem Betrag *als Stripe-Auszahlung zuordnen* an
+(siehe [Stripe: Auszahlungen](stripe.md#auszahlungen-und-bankabgleich)).
 
 ## Regeln für Zahlungseingänge
 

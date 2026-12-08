@@ -224,6 +224,7 @@ func (s *Server) routes() http.Handler {
 	page("POST /bank/sync", s.bankSyncNow)
 	page("POST /bank/connections/{id}/delete", s.bankConnectionDelete)
 	page("POST /bank/{id}/assign-receipt", s.bankAssignReceipt)
+	page("POST /bank/{id}/stripe-payout", s.bankAssignStripePayout)
 
 	m.HandleFunc("POST /stripe/webhook", s.stripeWebhook) // ohne Sitzung: von Stripe signiert
 	page("GET /stripe", s.stripePage)

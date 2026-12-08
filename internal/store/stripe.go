@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"billbird/internal/money"
 )
 
 // StripeTx ist eine verarbeitete Bewegung des Stripe-Guthabens.
@@ -116,20 +118,43 @@ func (s *Store) ReceiptByExternalNo(source, no string) (*Receipt, error) {
 func (s *Store) OpenStripePayouts() ([]StripeTx, error) { return s.StripeTxs("open", 0) }
 
 // LinkStripePayout verknüpft eine Auszahlung mit der Bankbuchung (Geldtransit, keine Einnahme).
+// Geprüft wird in derselben Transaktion: die Auszahlung ist noch offen, die Bankbuchung noch nicht
+// zugeordnet und der Betrag stimmt genau (Auszahlung = Eingang, Einzug = Abbuchung). Sonst ValidationError.
 func (s *Store) LinkStripePayout(stripeID string, bankTxID int64) error {
 	return s.withTx(func(tx *sql.Tx) error {
-		if _, err := tx.Exec("UPDATE stripe_tx SET status='done', bank_tx_id=?, processed_at=? WHERE id=? AND status='open'", bankTxID, nowTS(), stripeID); err != nil {
+		var typ, status string
+		var amount int64
+		err := tx.QueryRow("SELECT type, status, amount_cents FROM stripe_tx WHERE id=?", stripeID).Scan(&typ, &status, &amount)
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && typ != "payout") {
+			return invalidf("Stripe-Auszahlung %s nicht gefunden", stripeID)
+		} else if err != nil {
 			return err
 		}
-		var amount int64
-		if err := tx.QueryRow("SELECT amount_cents FROM stripe_tx WHERE id=?", stripeID).Scan(&amount); err != nil {
+		if status != "open" {
+			return invalidf("Stripe-Auszahlung %s ist schon zugeordnet", stripeID)
+		}
+		var txStatus string
+		var txAmount int64
+		err = tx.QueryRow("SELECT status, amount_cents FROM bank_transactions WHERE id=?", bankTxID).Scan(&txStatus, &txAmount)
+		if errors.Is(err, sql.ErrNoRows) {
+			return invalidf("Bankbuchung nicht gefunden")
+		} else if err != nil {
+			return err
+		}
+		if txStatus != "new" {
+			return invalidf("Bankbuchung ist schon zugeordnet oder ignoriert – erst lösen bzw. wieder öffnen")
+		}
+		if txAmount != -amount {
+			return invalidf("Betrag passt nicht: Bankbuchung %s, Stripe %s", money.EUR(txAmount), money.EUR(-amount))
+		}
+		if _, err := tx.Exec("UPDATE stripe_tx SET status='done', bank_tx_id=?, processed_at=? WHERE id=?", bankTxID, nowTS(), stripeID); err != nil {
 			return err
 		}
 		note := "Stripe-Auszahlung " + stripeID + " (Geldtransit, keine Einnahme)"
 		if amount > 0 { // Stripe zieht ein negatives Guthaben vom Konto ein
 			note = "Stripe-Abbuchung " + stripeID + " (Ausgleich des Stripe-Guthabens, Geldtransit, keine Ausgabe)"
 		}
-		_, err := tx.Exec("UPDATE bank_transactions SET status='matched', note=?, invoice_id=NULL, receipt_id=NULL, rule_id=NULL WHERE id=?",
+		_, err = tx.Exec("UPDATE bank_transactions SET status='matched', note=?, invoice_id=NULL, receipt_id=NULL, rule_id=NULL WHERE id=?",
 			note, bankTxID)
 		return err
 	})
@@ -141,13 +166,22 @@ func (s *Store) UnlinkStripePayout(bankTxID int64) error {
 	return err
 }
 
-type StripeState struct{ LastSyncAt, LastError, LastWebhookAt, LastWebhookType string }
+type StripeState struct {
+	LastSyncAt, LastError, LastWebhookAt, LastWebhookType string
+	FetchedFrom                                           string // frühester abgerufener Tag (JJJJ-MM-TT), leer = unbekannt
+}
 
 func (s *Store) StripeState() (StripeState, error) {
 	var st StripeState
-	err := s.db.QueryRow("SELECT last_sync_at, last_error, last_webhook_at, last_webhook_type FROM stripe_state WHERE id = 1").
-		Scan(&st.LastSyncAt, &st.LastError, &st.LastWebhookAt, &st.LastWebhookType)
+	err := s.db.QueryRow("SELECT last_sync_at, last_error, last_webhook_at, last_webhook_type, fetched_from FROM stripe_state WHERE id = 1").
+		Scan(&st.LastSyncAt, &st.LastError, &st.LastWebhookAt, &st.LastWebhookType, &st.FetchedFrom)
 	return st, err
+}
+
+// SetStripeFetchedFrom merkt sich den frühesten abgerufenen Tag (nur nach einem erfolgreichen Abruf).
+func (s *Store) SetStripeFetchedFrom(day string) error {
+	_, err := s.db.Exec("UPDATE stripe_state SET fetched_from=? WHERE id = 1", day)
+	return err
 }
 
 // StripeWebhookSeen vermerkt die letzte gültige Benachrichtigung (zur Kontrolle der Einrichtung).
