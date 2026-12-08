@@ -404,3 +404,98 @@ func TestStripeWebhookNotConfigured(t *testing.T) {
 		t.Errorf("ohne Einrichtung: %d", resp.StatusCode)
 	}
 }
+
+// Gebührenbelege mehrerer Monate aus einem Abruf bekommen ihre Nummern in zeitlicher Reihenfolge
+// (früher zufällig, weil die Monate aus einer Map kamen). Go verdreht kleine Maps nur, deshalb vier Durchläufe
+// mit je sechs Monaten: zufällig richtig wäre das nur mit (1/6)^4.
+func TestStripeFeeReceiptsInOrder(t *testing.T) {
+	for run := 0; run < 4; run++ {
+		stripeFeeOrderRun(t)
+	}
+}
+
+func stripeFeeOrderRun(t *testing.T) {
+	t.Helper()
+	fake := &fakeStripe{}
+	ts := httptest.NewServer(fake)
+	defer ts.Close()
+	sc, _ := stripe.New("rk_test_ok")
+	sc.BaseURL = ts.URL
+	st, c := setupWith(t, func(cfg *Config) { cfg.Stripe, cfg.StripeSyncEvery = sc, time.Hour })
+	set, _ := st.Settings()
+	set.SmallBusiness, set.StripeFrom = true, "2026-01-01"
+	st.SaveSettings(set)
+	login(t, c)
+	for i, m := range []string{"01", "02", "03", "04", "05", "06"} {
+		fake.txs = append(fake.txs, map[string]any{"id": "txn_f" + m, "type": "stripe_fee", "amount": -int64(i + 1), "fee": 0,
+			"currency": "eur", "created": unixBerlin("2026-"+m+"-15", 9), "description": "Billing - Usage Fee", "source": nil})
+	}
+	c.get("/stripe")
+	c.post("/stripe/sync", nil)
+	list, _ := st.Receipts(store.ReceiptFilter{Kind: "expense"})
+	if len(list) != 6 {
+		t.Fatalf("Gebührenbelege: %d", len(list))
+	}
+	byDate := map[string]string{}
+	for _, r := range list {
+		byDate[r.Date] = r.Number
+	}
+	prev := ""
+	for i, m := range []string{"01", "02", "03", "04", "05", "06"} {
+		no := byDate["2026-"+m+"-15"]
+		if no == "" || no <= prev {
+			t.Fatalf("Monat %s: Nummer %q nach %q (nicht aufsteigend): %v", m, no, prev, byDate)
+		}
+		prev = no
+		if r, _ := st.Receipts(store.ReceiptFilter{Kind: "expense", Q: no}); len(r) != 1 || r[0].GrossCents != int64(i+1) {
+			t.Errorf("Monat %s: Betrag falsch", m)
+		}
+	}
+}
+
+// Negatives Stripe-Guthaben: Stripe zieht den Betrag vom Bankkonto ein (Auszahlung mit negativem Betrag).
+// Die Abbuchung auf dem Konto wird ihr zugeordnet – Geldtransit, keine Ausgabe.
+func TestStripeNegativePayoutDebit(t *testing.T) {
+	fake := &fakeStripe{}
+	ts := httptest.NewServer(fake)
+	defer ts.Close()
+	sc, _ := stripe.New("rk_test_ok")
+	sc.BaseURL = ts.URL
+	st, c := setupWith(t, func(cfg *Config) { cfg.Stripe, cfg.StripeSyncEvery = sc, time.Hour })
+	set, _ := st.Settings()
+	set.SmallBusiness, set.StripeFrom = true, "2026-01-01"
+	st.SaveSettings(set)
+	login(t, c)
+	// Zahlung 2,69 (Gebühr 0,33), volle Erstattung 2,69 → Guthaben −0,33 → Stripe zieht 0,33 ein
+	fake.txs = []map[string]any{
+		charge("txn_c", "ch_c", "pi_c", "2026-12-06", 269, 33, "Erika Muster", "DE", "Abo", "in_c", "eur"),
+		{"id": "txn_r", "type": "refund", "amount": -269, "fee": 0, "currency": "eur", "created": unixBerlin("2026-12-06", 12),
+			"source": map[string]any{"id": "re_c", "object": "refund", "amount": 269, "charge": "ch_c"}},
+		{"id": "txn_d", "type": "payout", "amount": 33, "fee": 0, "currency": "eur", "created": unixBerlin("2026-12-20", 9),
+			"source": map[string]any{"id": "po_d", "object": "payout", "amount": -33, "arrival_date": unixBerlin("2026-12-22", 1)}},
+	}
+	c.get("/stripe")
+	c.post("/stripe/sync", nil)
+	if d, _ := st.StripeTx("txn_d"); d.Status != "open" || !strings.Contains(d.Note, "Abbuchung") {
+		t.Fatalf("Abbuchung vor der Bankbuchung: %+v", d)
+	}
+	// Lockvogel mit gleichem Betrag, aber ohne „Stripe“ im Text
+	upload(t, c, "Buchungstag;Wert;Begünstigter / Auftraggeber;Verwendungszweck;IBAN / Kontonummer;Betrag;Währung\n"+
+		"21.12.2026;21.12.2026;Kiosk;Zeitung;DE00;-0,33;EUR\n"+
+		"22.12.2026;22.12.2026;STRIPE;STRIPE;NL00;-0,33;EUR\n")
+	d, _ := st.StripeTx("txn_d")
+	if d.Status != "done" || d.BankTxID == 0 {
+		t.Fatalf("Abbuchung nicht zugeordnet: %+v", d)
+	}
+	bt, _ := st.Transaction(d.BankTxID)
+	if bt.AmountCents != -33 || bt.Counterparty != "STRIPE" || bt.Status != "matched" || bt.ReceiptID != 0 || !strings.Contains(bt.Note, "keine Ausgabe") {
+		t.Errorf("Bankbuchung: %+v", bt)
+	}
+	if open, _ := st.FindTransactions(store.TxFilter{Status: "new"}); len(open) != 1 || open[0].Counterparty != "Kiosk" {
+		t.Errorf("offen sollte nur der Kiosk sein: %+v", open)
+	}
+	// EÜR: Einnahmen 2,69 − 2,69 = 0; Ausgaben nur die Gebühr 0,33 – die Abbuchung zählt nicht
+	if e, _ := st.EUR("2026", true); e.IncomeTotal != 0 || e.ExpenseTotal != 33 {
+		t.Errorf("EÜR %d / %d", e.IncomeTotal, e.ExpenseTotal)
+	}
+}

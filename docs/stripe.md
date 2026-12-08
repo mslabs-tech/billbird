@@ -136,6 +136,7 @@ einmal verarbeitet und mit ihrem Ergebnis gespeichert. Ein erneuter Abruf änder
 | **Teilerstattung** | Prüfliste (Rechnung stornieren und neu stellen oder Gutschrift von Hand) |
 | **Gebühr** (je Zahlung oder eigene Gebühr wie Radar) | ein Ausgabe-Beleg **je Monat** mit der Summe aller Gebühren des Monats, Datum = letzter Gebührentag |
 | **Auszahlung** aufs Bankkonto | offen, bis die Bankbuchung da ist, dann zugeordnet – Geldtransit, **keine** Einnahme |
+| **Einzug vom Bankkonto** (negatives Stripe-Guthaben, z. B. nach einer Erstattung) | offen, bis die Abbuchung da ist, dann zugeordnet – Geldtransit, **keine** Ausgabe |
 | **Fremdwährung** (nicht EUR) | Prüfliste |
 | **Rückbuchung, Anpassung, sonstige Arten** | Prüfliste |
 
@@ -148,6 +149,11 @@ Einnahmen sind schon mit den einzelnen Zahlungen erfasst. Billbird ordnet sie de
 - „Stripe“ im Namen oder Verwendungszweck der Bankbuchung steht und
 - die Buchung zwischen 5 Tagen vor und 10 Tagen nach der Auszahlung bei Stripe liegt.
 
+Dasselbe gilt in die Gegenrichtung: Ist dein Stripe-Guthaben negativ (etwa weil eine Erstattung höher war als die
+Einnahmen seit der letzten Auszahlung) und zieht Stripe den Betrag vom Bankkonto ein, wird diese Abbuchung dem Einzug
+zugeordnet. Sie ist ebenfalls Geldtransit, **keine** Ausgabe – Erstattung und Gebühren sind schon einzeln erfasst.
+Meist verrechnet Stripe ein negatives Guthaben aber einfach mit der nächsten Auszahlung.
+
 Solange Stripe eingerichtet ist, werden Bankbuchungen mit „Stripe“ im Text nie als Zahlung einer Rechnung oder als
 Beleg gedeutet. Setzt du eine zugeordnete Bankbuchung unter *Bank* zurück, ist die Auszahlung wieder offen.
 
@@ -155,7 +161,7 @@ Beleg gedeutet. Setzt du eine zugeordnete Bankbuchung unter *Bank* zurück, ist 
 
 Der Gebührenbeleg eines Monats heißt intern `stripe-gebuehren-JJJJ-MM` und wird bei jedem Abruf aus der Summe aller
 Gebühren des Monats **neu berechnet**. Spät eintreffende Gebühren ändern also den Betrag, es entsteht kein zweiter
-Beleg. Kategorie ist „Kontoführung, Zahlungsgebühren“ oder die unter *Einstellungen* gewählte. Erfasst wird ohne
+Beleg. Bringt ein Abruf Gebühren aus mehreren Monaten, bekommen die neuen Belege ihre Nummern in zeitlicher Reihenfolge. Kategorie ist „Kontoführung, Zahlungsgebühren“ oder die unter *Einstellungen* gewählte. Erfasst wird ohne
 Vorsteuer, siehe [Steuerliche Hinweise](#steuerliche-hinweise).
 
 ### Abrufzeitraum
@@ -247,7 +253,7 @@ an, welcher Modus aktiv ist.
 | Stripe meldet beim Webhook `404` | `ERP_STRIPE_WEBHOOK_SECRET_FILE` nicht gesetzt |
 | Stripe erreicht den Webhook nicht | Reverse Proxy gibt `/stripe/webhook` nicht frei oder Firewall |
 | Rechnung fehlt trotz Zahlung | Prüfliste ansehen; Zahlung vor *Übernehmen ab*?; *Jetzt abrufen* klicken |
-| Auszahlung bleibt offen | Bankbuchung noch nicht da, Betrag anders oder „Stripe“ fehlt im Buchungstext → unter *Bank* von Hand zuordnen |
+| Auszahlung oder Einzug bleibt offen | Bankbuchung noch nicht da, Betrag anders, „Stripe“ fehlt im Buchungstext oder mehr als 10 Tage Abstand. Eine Zuordnung von Hand gibt es noch nicht: Bankbuchung unter *Bank* mit Grund „Stripe-Auszahlung (Geldtransit)“ ignorieren; sie zählt dann weder als Einnahme noch als Ausgabe |
 | Rechnung nicht verschickt | E-Mail-Versand nicht eingerichtet oder keine E-Mail des Kunden → Hinweis auf der Prüfliste |
 
 Alle Abrufe, angelegten Rechnungen, Belege und Versände stehen im Änderungsprotokoll.

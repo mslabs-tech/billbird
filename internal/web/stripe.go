@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -127,9 +129,15 @@ func (s *Server) stripeProcess(txs []stripe.BalanceTx, settings store.Settings, 
 		case bt.Type == "refund" || bt.Type == "payment_refund":
 			err = s.stripeRefund(bt, rec, settings, actor, &res)
 		case bt.Type == "payout":
-			rec.Status, rec.Note = "open", "Auszahlung auf das Bankkonto – wartet auf die Bankbuchung"
+			// Negativer Betrag im Guthaben = Auszahlung aufs Konto; positiver = Stripe zieht ein negatives Guthaben
+			// vom Bankkonto ein. Beides ist Geldtransit.
+			what := "Auszahlung auf das Bankkonto"
+			if bt.Amount > 0 {
+				what = "Abbuchung vom Bankkonto (Ausgleich des negativen Stripe-Guthabens)"
+			}
+			rec.Status, rec.Note = "open", what+" – wartet auf die Bankbuchung"
 			if p, ok := bt.Payout(); ok && p.ArrivalDate > 0 {
-				rec.Note = "Auszahlung, erwartet am " + germanDay(stripeDate(p.ArrivalDate)) + " – wartet auf die Bankbuchung"
+				rec.Note = what + ", erwartet am " + germanDay(stripeDate(p.ArrivalDate)) + " – wartet auf die Bankbuchung"
 			}
 			res.Payouts++
 		case bt.Type == "stripe_fee" || bt.Type == "tax_fee":
@@ -155,7 +163,8 @@ func (s *Server) stripeProcess(txs []stripe.BalanceTx, settings store.Settings, 
 			return res, err
 		}
 	}
-	for m := range months {
+	// Monate in zeitlicher Reihenfolge, damit die Belegnummern aufsteigend zum Datum vergeben werden
+	for _, m := range slices.Sorted(maps.Keys(months)) {
 		if err := s.stripeFeeReceipt(m, settings, actor); err != nil {
 			return res, err
 		}
@@ -419,13 +428,14 @@ func isStripeTransfer(tx *store.BankTx) bool {
 
 // matchStripePayouts ordnet offene Auszahlungen neuen Bankbuchungen zu: gleicher
 // Betrag, „Stripe“ in Name oder Zweck, Buchung höchstens 5 Tage vor bzw. 10 Tage
-// nach dem Auszahlungstag. Aufrufer hält procMu.
+// nach dem Auszahlungstag. Gilt in beide Richtungen: Auszahlung = Eingang auf dem
+// Konto, Einzug eines negativen Stripe-Guthabens = Abbuchung. Aufrufer hält procMu.
 func (s *Server) matchStripePayouts(actor string) int {
 	open, err := s.st.OpenStripePayouts()
 	if err != nil || len(open) == 0 {
 		return 0
 	}
-	txs, err := s.st.FindTransactions(store.TxFilter{Status: "new", Direction: "in", Limit: 1000})
+	txs, err := s.st.FindTransactions(store.TxFilter{Status: "new", Limit: 1000})
 	if err != nil {
 		return 0
 	}

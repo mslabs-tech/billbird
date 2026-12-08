@@ -121,8 +121,16 @@ func (s *Store) LinkStripePayout(stripeID string, bankTxID int64) error {
 		if _, err := tx.Exec("UPDATE stripe_tx SET status='done', bank_tx_id=?, processed_at=? WHERE id=? AND status='open'", bankTxID, nowTS(), stripeID); err != nil {
 			return err
 		}
+		var amount int64
+		if err := tx.QueryRow("SELECT amount_cents FROM stripe_tx WHERE id=?", stripeID).Scan(&amount); err != nil {
+			return err
+		}
+		note := "Stripe-Auszahlung " + stripeID + " (Geldtransit, keine Einnahme)"
+		if amount > 0 { // Stripe zieht ein negatives Guthaben vom Konto ein
+			note = "Stripe-Abbuchung " + stripeID + " (Ausgleich des Stripe-Guthabens, Geldtransit, keine Ausgabe)"
+		}
 		_, err := tx.Exec("UPDATE bank_transactions SET status='matched', note=?, invoice_id=NULL, receipt_id=NULL, rule_id=NULL WHERE id=?",
-			"Stripe-Auszahlung "+stripeID+" (Geldtransit, keine Einnahme)", bankTxID)
+			note, bankTxID)
 		return err
 	})
 }
