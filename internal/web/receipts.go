@@ -115,7 +115,7 @@ func (s *Server) renderReceipt(w http.ResponseWriter, rs *reqState, rc *store.Re
 	if c, ok := s.st.Category(rc.Category); ok && c.Asset {
 		data["IsAsset"] = true
 		if rc.ID > 0 {
-			a := store.NewAsset(*rc, settings.SmallBusiness)
+			a := store.NewAsset(*rc, s.smallBusinessOn(rc.AcquisitionDate(), settings))
 			data["Asset"] = &a
 		}
 	}
@@ -180,6 +180,16 @@ func (s *Server) receiptShow(w http.ResponseWriter, r *http.Request, rs *reqStat
 		return err
 	}
 	return s.renderReceipt(w, rs, rc, nil, "")
+}
+
+// smallBusinessOn liefert den Kleinunternehmer-Status an einem Tag (Zeiträume aus den Einstellungen); bei einem
+// Lesefehler den heutigen.
+func (s *Server) smallBusinessOn(date string, settings store.Settings) bool {
+	v, err := s.st.SmallBusinessAt(date)
+	if err != nil {
+		return settings.SmallBusiness
+	}
+	return v
 }
 
 // amountsFromForm: Brutto ist Pflicht; Steuer entweder direkt oder über den Steuersatz.
@@ -622,7 +632,7 @@ func (s *Server) euerData(r *http.Request) (*store.EUR, store.Settings, error) {
 	if len(year) != 4 {
 		year = time.Now().In(store.Loc).Format("2006")
 	}
-	e, err := s.st.EUR(year, settings.SmallBusiness)
+	e, err := s.st.EUR(year)
 	return e, settings, err
 }
 
@@ -689,7 +699,7 @@ func (s *Server) assetData(r *http.Request) (*store.AssetRegister, store.Setting
 	if len(year) != 4 {
 		year = time.Now().In(store.Loc).Format("2006")
 	}
-	reg, err := s.st.AssetRegister(year, settings.SmallBusiness)
+	reg, err := s.st.AssetRegister(year)
 	return reg, settings, err
 }
 

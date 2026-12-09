@@ -241,7 +241,7 @@ func TestFlowReceiptsAndBank(t *testing.T) {
 	if rc.PaidAt != "2026-03-05" || rc.PaymentMethod != "bank" {
 		t.Fatalf("Beleg nach Zuordnung: %q %q", rc.PaidAt, rc.PaymentMethod)
 	}
-	e, _ := st.EUR("2026", false)
+	e, _ := st.EUR("2026")
 	if e.ExpenseTotal != 11900 { // 100 Software + 19 Vorsteuer
 		t.Errorf("EÜR-Ausgaben %d", e.ExpenseTotal)
 	}

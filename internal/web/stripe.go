@@ -328,7 +328,8 @@ func (s *Server) stripeIncomeReceipt(rec *store.StripeTx, gross int64, externalN
 		cat = store.PosRevenue
 	}
 	tax := int64(0)
-	if !settings.SmallBusiness {
+	small := s.smallBusinessOn(rec.Date, settings)
+	if !small {
 		r := settings.DefaultTaxRateBP
 		tax = money.RoundDiv(gross*r, 10000+r)
 	}
@@ -346,7 +347,7 @@ func (s *Server) stripeIncomeReceipt(rec *store.StripeTx, gross int64, externalN
 	rec.ReceiptID = rc.ID
 	res.Receipts++
 	rec.Note = "Rechnung von Stripe ausgestellt – als Einnahme erfasst"
-	if !settings.SmallBusiness {
+	if !small {
 		rec.Status, rec.Note = "manual", rec.Note+"; Umsatzsteuer mit "+money.Rate(settings.DefaultTaxRateBP)+" angenommen – mit der Stripe-Rechnung abgleichen"
 	}
 	s.st.Audit(actor, "einnahme aus stripe", "receipt", rc.ID, rec.ID)

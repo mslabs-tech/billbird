@@ -200,7 +200,7 @@ func TestEURDepreciation(t *testing.T) {
 	// GWG über 800 € netto: Hinweis
 	receipt(t, st, "expense", "2026-04-01", "2026-04-01", "gwg", 107100, 17100)
 
-	e, err := st.EUR("2026", false)
+	e, err := st.EUR("2026")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestEURDepreciation(t *testing.T) {
 		t.Errorf("Hinweis GWG fehlt: %v", e.AssetNotes)
 	}
 	// 2027: AfA 666,67 + 120, Vorsteuer 380 für das 2026 gelieferte Gerät
-	e27, _ := st.EUR("2027", false)
+	e27, _ := st.EUR("2027")
 	var afa, pool, vst int64
 	for _, l := range e27.Expenses {
 		switch l.Key {
@@ -263,7 +263,7 @@ func TestAssetPoolUniformNote(t *testing.T) {
 	assetReceipt(t, st, "2026-02-01", "", 59500, 9500, AssetPool, 0, "", "")
 	assetReceipt(t, st, "2026-03-01", "", 71400, 11400, AssetLinear, 3, "", "")
 	receipt(t, st, "expense", "2026-04-01", "2026-04-01", "gwg", 47600, 7600) // 400 € sofort
-	reg, err := st.AssetRegister("2026", false)
+	reg, err := st.AssetRegister("2026")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +274,7 @@ func TestAssetPoolUniformNote(t *testing.T) {
 		t.Errorf("Verzeichnis: %+v", reg.Total)
 	}
 	// ohne Sammelposten im Jahr: kein Hinweis
-	reg25, _ := st.AssetRegister("2025", false)
+	reg25, _ := st.AssetRegister("2025")
 	if len(reg25.Notes) != 0 || len(reg25.Rows) != 0 {
 		t.Errorf("2025: %+v", reg25)
 	}

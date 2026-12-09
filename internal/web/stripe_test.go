@@ -167,7 +167,7 @@ func TestStripeSync(t *testing.T) {
 
 	// EÜR März/2026: Einnahmen 59,50 (Shop) + 23,80 (Stripe-Rechnung); 119,05 und Storno heben sich auf.
 	// Ausgaben: Gebühren 4,59 + 5,00. Die Auszahlung zählt nicht.
-	e, _ := st.EUR("2026", false)
+	e, _ := st.EUR("2026")
 	if e.IncomeTotal != 5950+2380 || e.ExpenseTotal != 959 {
 		t.Errorf("EÜR: Einnahmen %d, Ausgaben %d", e.IncomeTotal, e.ExpenseTotal)
 	}
@@ -178,7 +178,7 @@ func TestStripeSync(t *testing.T) {
 	if !strings.Contains(body, "0 neue Stripe-Bewegung(en)") {
 		t.Errorf("zweiter Abruf: %s", flashOf(body))
 	}
-	if e2, _ := st.EUR("2026", false); e2.IncomeTotal != e.IncomeTotal || e2.ExpenseTotal != e.ExpenseTotal {
+	if e2, _ := st.EUR("2026"); e2.IncomeTotal != e.IncomeTotal || e2.ExpenseTotal != e.ExpenseTotal {
 		t.Error("zweiter Abruf hat Beträge verändert")
 	}
 	list, _ := st.Invoices(store.InvoiceFilter{})
@@ -287,7 +287,7 @@ func TestStripeSmallBusiness(t *testing.T) {
 		}
 	}
 	// Einnahmen 9,99 + 23,80 − 23,80; Gebühren 0,39 + 0,58 + 15,00 (Rückbuchungsgebühr)
-	e, _ := st.EUR("2026", true)
+	e, _ := st.EUR("2026")
 	if e.IncomeTotal != 999 || e.ExpenseTotal != 39+58+1500 {
 		t.Errorf("EÜR %d / %d", e.IncomeTotal, e.ExpenseTotal)
 	}
@@ -503,7 +503,7 @@ func TestStripeNegativePayoutDebit(t *testing.T) {
 		t.Errorf("offen sollte nur der Kiosk sein: %+v", open)
 	}
 	// EÜR: Einnahmen 2,69 − 2,69 = 0; Ausgaben nur die Gebühr 0,33 – die Abbuchung zählt nicht
-	if e, _ := st.EUR("2026", true); e.IncomeTotal != 0 || e.ExpenseTotal != 33 {
+	if e, _ := st.EUR("2026"); e.IncomeTotal != 0 || e.ExpenseTotal != 33 {
 		t.Errorf("EÜR %d / %d", e.IncomeTotal, e.ExpenseTotal)
 	}
 }
@@ -599,7 +599,7 @@ func TestStripePayoutManualAssign(t *testing.T) {
 		t.Errorf("doppelt: %s", flashOf(body))
 	}
 	// EÜR: nur die Zahlung 50,00 und die Gebühr 1,20, die Auszahlung zählt nicht
-	if e, _ := st.EUR("2026", true); e.IncomeTotal != 5000 || e.ExpenseTotal != 120 {
+	if e, _ := st.EUR("2026"); e.IncomeTotal != 5000 || e.ExpenseTotal != 120 {
 		t.Errorf("EÜR %d / %d", e.IncomeTotal, e.ExpenseTotal)
 	}
 	// lösen → wieder offen und wieder angeboten
@@ -666,7 +666,7 @@ func TestStripeBackfillEarlierFrom(t *testing.T) {
 		t.Errorf("FetchedFrom nach dem Nachholen: %q", s.FetchedFrom)
 	}
 	// EÜR Kleinunternehmer: 10,00 + 20,00 Einnahmen, 0,44 + 0,58 Gebühren
-	if e, _ := st.EUR("2026", true); e.IncomeTotal != 3000 || e.ExpenseTotal != 102 {
+	if e, _ := st.EUR("2026"); e.IncomeTotal != 3000 || e.ExpenseTotal != 102 {
 		t.Errorf("EÜR %d / %d", e.IncomeTotal, e.ExpenseTotal)
 	}
 	// nächster Abruf: wieder nur ab 3 Tage vor dem letzten Abruf, nichts doppelt

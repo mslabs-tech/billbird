@@ -54,13 +54,14 @@ func TestDashboardIncomeTile(t *testing.T) {
 		t.Error("Auswertungen zeigen andere Einnahmen")
 	}
 
-	// Kleinunternehmer: brutto (wie EÜR). Rechnungen bleiben festgeschrieben mit USt, gezählt wird der Zahlbetrag:
-	// 356,96 + 59,50 = 416,46
+	// Kleinunternehmer (hier ohne Wechsel-Datum, gilt also für alle Zeiträume): Belege brutto wie in der EÜR. Die
+	// Rechnung wurde aber mit Umsatzsteuer gestellt und zählt nach ihrem eigenen Kennzeichen netto:
+	// 299,97 + 59,50 = 359,47
 	set, _ := st.Settings()
 	set.SmallBusiness = true
 	st.SaveSettings(set)
 	_, body = c.get("/")
-	for _, want := range []string{"Einnahmen " + year + "</span>", "416,46 €", "davon 356,96 € aus Rechnungen"} {
+	for _, want := range []string{"Einnahmen " + year + "</span>", "359,47 €", "davon 299,97 € aus Rechnungen"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("Startseite Kleinunternehmer: %q fehlt", want)
 		}

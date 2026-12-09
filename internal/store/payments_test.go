@@ -63,7 +63,7 @@ func TestPartialPaymentsAcrossYears(t *testing.T) {
 		net, ust   int64
 		invoiceCnt int
 	}{{"2026", 4202, 798, 1}, {"2027", 5798, 1102, 1}} {
-		e, err := st.EUR(c.year, false)
+		e, err := st.EUR(c.year)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -80,13 +80,13 @@ func TestPartialPaymentsAcrossYears(t *testing.T) {
 			t.Errorf("EÜR %s: Erlöse %d, USt %d, Rechnungen %d", c.year, net, ust, e.InvoiceCount)
 		}
 	}
-	// Auswertung und Kleinunternehmer-Umsatz nach Zahlungstag (brutto)
-	flows, err := st.Flows("2026-01-01", "2026-12-31", false)
+	// Auswertung und Kleinunternehmer-Umsatz nach Zahlungstag; der Gesamtumsatz (§ 19 UStG) ohne Umsatzsteuer
+	flows, err := st.Flows("2026-01-01", "2026-12-31")
 	if err != nil || len(flows) != 1 || flows[0].Cents != 4202 || flows[0].Date != "2026-12-20" {
 		t.Errorf("Flows 2026: %v %+v", err, flows)
 	}
 	sb, err := st.SmallBusinessStatus(time.Date(2027, 3, 1, 12, 0, 0, 0, Loc))
-	if err != nil || sb.Revenue != 6900 || sb.PrevRevenue != 5000 {
+	if err != nil || sb.Revenue != 5798 || sb.PrevRevenue != 4202 {
 		t.Errorf("Umsatz: %v %+v", err, sb)
 	}
 }
@@ -265,7 +265,7 @@ func TestCancelPartlyPaid(t *testing.T) {
 	if sto.Status != "paid" || sto.PaidAt != "2026-03-10" {
 		t.Errorf("Storno nach Erstattung: %s %q", sto.Status, sto.PaidAt)
 	}
-	e, _ := st.EUR("2026", false)
+	e, _ := st.EUR("2026")
 	for _, l := range e.Income {
 		if (l.Key == PosRevenue || l.Key == "ust") && l.Cents != 0 {
 			t.Errorf("EÜR %s = %d, erwartet 0", l.Key, l.Cents)

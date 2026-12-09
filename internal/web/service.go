@@ -370,7 +370,7 @@ func (s *Server) matchExpense(tx *store.BankTx, unpaid []store.Receipt, used map
 		cat, _ := s.st.Category(rule.Category)
 		gross := -tx.AmountCents
 		rate := rule.RateBP
-		if cat.NoInputTax || settings.SmallBusiness {
+		if cat.NoInputTax || s.smallBusinessOn(tx.BookingDate, settings) {
 			rate = 0
 		}
 		net, _ := money.NetFromGross(gross, rate)
@@ -434,7 +434,7 @@ func (s *Server) receiptFromSuggestion(tx *store.BankTx, sg store.Suggestion, se
 		kind, gross = "income", tx.AmountCents
 	}
 	rate := sg.RateBP
-	if cat.NoInputTax || settings.SmallBusiness {
+	if cat.NoInputTax || s.smallBusinessOn(tx.BookingDate, settings) {
 		rate = 0
 	}
 	net, _ := money.NetFromGross(gross, rate)

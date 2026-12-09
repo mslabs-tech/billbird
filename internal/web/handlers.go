@@ -36,7 +36,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, rs *reqState)
 	// Einnahmen des Jahres bis heute wie in den Auswertungen bzw. der EÜR: nach Zahlungsdatum, aus Rechnungen und
 	// Einnahme-Belegen (Regelbesteuerung netto, Kleinunternehmer brutto)
 	_, _, yFrom, yTo := period(url.Values{}, now)
-	flows, err := s.st.Flows(yFrom.Format("2006-01-02"), yTo.Format("2006-01-02"), settings.SmallBusiness)
+	flows, err := s.st.Flows(yFrom.Format("2006-01-02"), yTo.Format("2006-01-02"))
 	if err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, rs *reqState)
 	data["YearIncome"], data["YearIncomeInvoices"] = income, fromInvoices
 	// Verlauf der letzten zwölf Monate (wie in den Auswertungen)
 	_, _, from, to := period(url.Values{"z": {"12m"}}, now)
-	if rep, err := s.st.BuildReport(from, to, settings.SmallBusiness); err == nil {
+	if rep, err := s.st.BuildReport(from, to); err == nil {
 		labels, long := make([]string, len(rep.Buckets)), make([]string, len(rep.Buckets))
 		inc, out := make([]int64, len(rep.Buckets)), make([]int64, len(rep.Buckets))
 		for i, b := range rep.Buckets {
@@ -970,7 +970,9 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request, rs *reqSta
 
 func (s *Server) settingsView(st store.Settings) map[string]any {
 	design, _ := s.st.DesignInfo()
-	return map[string]any{"S": st, "MailOK": s.cfg.Mail.Enabled(), "MailFrom": s.cfg.Mail.From, "Design": design}
+	tl, _ := s.st.SmallBusinessTimeline()
+	return map[string]any{"S": st, "MailOK": s.cfg.Mail.Enabled(), "MailFrom": s.cfg.Mail.From, "Design": design,
+		"SBPeriods": tl.Periods(), "SBChanges": tl.Changes}
 }
 
 func (s *Server) settingsSave(w http.ResponseWriter, r *http.Request, rs *reqState) error {
@@ -1008,7 +1010,13 @@ func (s *Server) settingsSave(w http.ResponseWriter, r *http.Request, rs *reqSta
 			return s.render(w, rs, "settings", Page{Title: "Einstellungen", Nav: "settings", Data: s.settingsView(st), Error: "Schrift: unbekannte Auswahl."})
 		}
 	}
-	st.SmallBusiness = r.FormValue("small_business") == "1"
+	// Kleinunternehmer-Status: Ein Wechsel wird mit Datum eingetragen (smallbusiness.go), erst nach allen Prüfungen
+	small, smallFrom := r.FormValue("small_business") == "1", f("small_business_from")
+	if smallFrom != "" && !validDate(smallFrom) {
+		return s.render(w, rs, "settings", Page{Title: "Einstellungen", Nav: "settings", Data: s.settingsView(st),
+			Error: "Kleinunternehmer: Das Datum „gilt ab“ ist ungültig."})
+	}
+	st.SmallBusiness = small // gilt so nur ohne eingetragene Wechsel (Ersteinrichtung), sonst setzt SaveSettings ihn aus ihnen
 	st.InvoicePrefix, st.CustomerPrefix = f("invoice_prefix"), f("customer_prefix")
 	if r.Form.Has("supplier_prefix") {
 		st.SupplierPrefix = f("supplier_prefix")
@@ -1079,11 +1087,43 @@ func (s *Server) settingsSave(w http.ResponseWriter, r *http.Request, rs *reqSta
 		return s.render(w, rs, "settings", Page{Title: "Einstellungen", Nav: "settings", Data: s.settingsView(st),
 			Error: "Das Rechnungsnummer-Präfix muss {JJJJ} enthalten, damit die Nummern je Jahr eindeutig bleiben."})
 	}
+	changed, err := s.st.SetSmallBusiness(small, smallFrom)
+	if err != nil {
+		var ve store.ValidationError
+		if errors.As(err, &ve) {
+			return s.render(w, rs, "settings", Page{Title: "Einstellungen", Nav: "settings", Data: s.settingsView(st), Error: "Kleinunternehmer: " + ve.Msg})
+		}
+		return err
+	}
 	if err := s.st.SaveSettings(st); err != nil {
 		return err
 	}
+	msg := "Einstellungen gespeichert."
+	if changed {
+		from := smallFrom
+		if from == "" {
+			from = store.Today()
+		}
+		what := map[bool]string{true: "Kleinunternehmer", false: "Regelbesteuerung (mit Umsatzsteuer)"}[small]
+		s.st.Audit(rs.user.Username, "kleinunternehmer-status gewechselt", "settings", 0, what+" ab "+from)
+		msg += " Ab " + germanDay(from) + " gilt: " + what + "."
+	}
 	s.st.Audit(rs.user.Username, "einstellungen gespeichert", "", 0, "")
-	return s.redirect(w, r, rs, "/settings", "Einstellungen gespeichert.")
+	return s.redirect(w, r, rs, "/settings", msg)
+}
+
+// smallBusinessDelete löscht den jüngsten Wechsel des Kleinunternehmer-Status.
+func (s *Server) smallBusinessDelete(w http.ResponseWriter, r *http.Request, rs *reqState) error {
+	c, err := s.st.DeleteLastSmallBusinessChange()
+	if err != nil {
+		var ve store.ValidationError
+		if errors.As(err, &ve) {
+			return s.redirect(w, r, rs, "/settings#steuer", ve.Msg)
+		}
+		return err
+	}
+	s.st.Audit(rs.user.Username, "kleinunternehmer-wechsel gelöscht", "settings", 0, "ab "+c.From)
+	return s.redirect(w, r, rs, "/settings#steuer", "Wechsel ab "+germanDay(c.From)+" gelöscht.")
 }
 
 func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, rs *reqState) error {

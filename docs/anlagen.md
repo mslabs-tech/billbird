@@ -26,7 +26,9 @@ Anlageverzeichnis unter „Bitte prüfen“. Am Beleg zeigt Billbird den komplet
 ## So wird gerechnet
 
 - **Anschaffungskosten** sind der Nettobetrag; die Vorsteuer wird wie bei jeder Ausgabe bei Zahlung abgezogen.
-  Als Kleinunternehmer gibt es keinen Vorsteuerabzug, dann ist der Bruttobetrag die Grundlage.
+  Als Kleinunternehmer gibt es keinen Vorsteuerabzug, dann ist der Bruttobetrag die Grundlage. Maßgeblich ist der
+  Status am Tag der Anschaffung – ein späterer Wechsel ändert die Abschreibung nicht
+  ([Wechsel mit Datum](rechtliches.md#kleinunternehmer--19-ustg)).
 - **Maßgeblich ist die Anschaffung, nicht die Zahlung.** Ein im Dezember geliefertes und im Januar bezahltes Gerät
   wird ab Dezember abgeschrieben.
 - **Linear, monatsgenau** (§ 7 Abs. 1 EStG): Im Anschaffungsjahr zählen die Monate ab dem Anschaffungsmonat

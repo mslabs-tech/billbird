@@ -182,7 +182,7 @@ Die Kennzahlen oben auf der Projektseite:
 | Kennzahl | Berechnung |
 |---|---|
 | **Umsatz** | Nettosumme der festgeschriebenen Rechnungen und Stornorechnungen des Projekts (Entwürfe zählen nicht); darunter bezahlt und offen (brutto) |
-| **Kosten** | Summe der zugeordneten **Ausgaben**-Belege – netto, als Kleinunternehmer brutto (ohne Vorsteuerabzug ist der Bruttobetrag die Ausgabe) |
+| **Kosten** | Summe der zugeordneten **Ausgaben**-Belege – netto, als Kleinunternehmer brutto (ohne Vorsteuerabzug ist der Bruttobetrag die Ausgabe); nach einem Wechsel je Beleg nach dem Status an seinem Datum |
 | **Ergebnis** | Umsatz − Kosten |
 | **Nicht abgerechnet** | offene, abrechenbare Zeit nach Abrechnungstakt; Wert ≈ Zeit × Stundensatz (netto, Schätzung) |
 | **Budget** | Umsatz + Wert der nicht abgerechneten Zeit, im Verhältnis zum Budget in Euro |

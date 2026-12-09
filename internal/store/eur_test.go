@@ -48,7 +48,7 @@ func TestEURRegular(t *testing.T) {
 	receipt(t, st, "expense", "2025-12-28", "2026-01-03", "software", 1190, 190)           // Beleg 2025, bezahlt 2026: zählt 2026
 	receipt(t, st, "expense", "2026-12-28", "2027-01-03", "software", 1190, 190)           // bezahlt 2027: zählt nicht
 
-	e, err := st.EUR("2026", false)
+	e, err := st.EUR("2026")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,11 +93,11 @@ func TestEURRegular(t *testing.T) {
 		t.Errorf("Prüfliste: Anlagen %d, unbezahlte Belege %d, Rechnungen %d, offen %d", len(e.AssetsMissing), len(e.UnpaidReceipts), e.InvoiceCount, e.UnpaidInvoices)
 	}
 	// Vorjahr und Folgejahr bekommen ihre Zahlungen
-	e25, _ := st.EUR("2025", false)
+	e25, _ := st.EUR("2025")
 	if line(e25.Income, PosRevenue) != 20000 || line(e25.Income, "ust") != 3800 {
 		t.Errorf("2025: %+v", e25.Income)
 	}
-	e27, _ := st.EUR("2027", false)
+	e27, _ := st.EUR("2027")
 	if line(e27.Income, PosRevenue) != 30000 || line(e27.Expenses, "software") != 1000 {
 		t.Errorf("2027: %+v %+v", e27.Income, e27.Expenses)
 	}
@@ -109,7 +109,7 @@ func TestEURSmallBusiness(t *testing.T) {
 	paidInvoice(t, st, true, "2026-03-01", "2026-03-05", 80000, 1900) // Steuersatz wird ignoriert
 	receipt(t, st, "expense", "2026-04-01", "2026-04-01", "software", 11900, 1900)
 	receipt(t, st, "expense", "2026-06-01", "2026-06-01", "bewirtung", 11900, 1900) // 70 % von 119 = 83,30
-	e, err := st.EUR("2026", true)
+	e, err := st.EUR("2026")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestEURCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	income := func(y string) (int64, int) {
-		e, err := st.EUR(y, false)
+		e, err := st.EUR(y)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -192,7 +192,7 @@ func TestEURCancellationUnpaid(t *testing.T) {
 	if err := st.SetPaid(sto.ID, "2026-03-05"); !errors.As(err, &ve) {
 		t.Errorf("Erstattung ohne Zahlung akzeptiert: %v", err)
 	}
-	e, _ := st.EUR("2026", false)
+	e, _ := st.EUR("2026")
 	if e.IncomeTotal != 0 || e.OpenRefunds != 0 || e.UnpaidInvoices != 0 {
 		t.Errorf("EÜR: %d, offene Erstattungen %d, offene Rechnungen %d", e.IncomeTotal, e.OpenRefunds, e.UnpaidInvoices)
 	}
@@ -203,7 +203,7 @@ func TestEURCancellationUnpaid(t *testing.T) {
 func TestEURModeMismatch(t *testing.T) {
 	st := invoiceStore(t, true)
 	paidInvoice(t, st, true, "2025-06-02", "2025-06-10", 50000, 1900)
-	e, _ := st.EUR("2025", true)
+	e, _ := st.EUR("2025")
 	if e.ModeMismatch != 0 {
 		t.Errorf("gleiche Einstellung: %d", e.ModeMismatch)
 	}
@@ -213,17 +213,17 @@ func TestEURModeMismatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	paidInvoice(t, st, false, "2026-01-05", "2026-01-10", 10000, 1900)
-	if e, _ := st.EUR("2025", false); e.ModeMismatch != 1 {
+	if e, _ := st.EUR("2025"); e.ModeMismatch != 1 {
 		t.Errorf("2025 nach Wechsel: %d", e.ModeMismatch)
 	}
-	if e, _ := st.EUR("2026", false); e.ModeMismatch != 0 {
+	if e, _ := st.EUR("2026"); e.ModeMismatch != 0 {
 		t.Errorf("2026: %d", e.ModeMismatch)
 	}
-	reg, err := st.AssetRegister("2025", false)
+	reg, err := st.AssetRegister("2025")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(reg.Notes) != 1 || !strings.Contains(reg.Notes[0], "anderer Kleinunternehmer-Einstellung") {
+	if len(reg.Notes) != 1 || !strings.Contains(reg.Notes[0], "passen nicht zu den eingetragenen Kleinunternehmer-Zeiträumen") {
 		t.Errorf("Anlageverzeichnis: %v", reg.Notes)
 	}
 }

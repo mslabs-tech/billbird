@@ -339,7 +339,7 @@ func TestFinalZeroIsSettled(t *testing.T) {
 	if err := st.SetPaid(fin.ID, "2026-05-05"); err == nil || !strings.Contains(err.Error(), "nichts zu zahlen") {
 		t.Errorf("Datum ändern: %v", err)
 	}
-	e, _ := st.EUR("2026", false)
+	e, _ := st.EUR("2026")
 	if e.IncomeTotal != 0 || e.InvoiceCount != 0 {
 		t.Errorf("EÜR: %d aus %d Rechnungen", e.IncomeTotal, e.InvoiceCount)
 	}
@@ -348,8 +348,14 @@ func TestFinalZeroIsSettled(t *testing.T) {
 	if _, err := st.db.Exec("UPDATE invoices SET status = 'open', paid_at = NULL WHERE id = ?", fin.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.db.Exec(migrations[len(migrations)-1]); err != nil {
-		t.Fatal(err)
+	var zeroMigration string
+	for _, m := range migrations {
+		if strings.Contains(m, "Festgeschriebene Rechnungen über 0 €") {
+			zeroMigration = m
+		}
+	}
+	if _, err := st.db.Exec(zeroMigration); zeroMigration == "" || err != nil {
+		t.Fatal("Migration für 0-€-Rechnungen:", err)
 	}
 	for _, id := range []int64{fin.ID, d1.ID, d2.ID} {
 		got, _ := st.Invoice(id)

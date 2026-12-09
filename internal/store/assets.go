@@ -64,6 +64,9 @@ func AssetBasis(r *Receipt, smallBusiness bool) int64 {
 	return r.NetCents
 }
 
+// AcquisitionDate ist der Tag der Anschaffung (Lieferung), ohne eigene Angabe das Belegdatum.
+func (r *Receipt) AcquisitionDate() string { return r.acquired() }
+
 func (r *Receipt) acquired() string {
 	if r.AcquiredOn != "" {
 		return r.AcquiredOn
@@ -183,8 +186,13 @@ func NewAsset(r Receipt, smallBusiness bool) Asset {
 	return a
 }
 
-// Assets liefert alle Anlagegüter (Belege in Kategorien der Position „anlage“).
-func (s *Store) Assets(smallBusiness bool) ([]Asset, error) {
+// Assets liefert alle Anlagegüter (Belege in Kategorien der Position „anlage“). Die Anschaffungskosten richten
+// sich nach dem Kleinunternehmer-Status am Tag der Anschaffung (ohne Vorsteuerabzug brutto).
+func (s *Store) Assets() ([]Asset, error) {
+	tl, err := s.SmallBusinessTimeline()
+	if err != nil {
+		return nil, err
+	}
 	cats, err := s.CategoryMap()
 	if err != nil {
 		return nil, err
@@ -199,7 +207,7 @@ func (s *Store) Assets(smallBusiness bool) ([]Asset, error) {
 		if !ok || !c.Asset {
 			continue
 		}
-		out = append(out, NewAsset(r, smallBusiness))
+		out = append(out, NewAsset(r, tl.At(r.acquired())))
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Acquired != out[j].Acquired {
@@ -226,12 +234,16 @@ type AssetRegisterRow struct {
 
 // AssetRegister erstellt das Verzeichnis für ein Jahr: alle Güter, die in dem
 // Jahr angeschafft wurden, noch einen Buchwert hatten oder ausgeschieden sind.
-func (s *Store) AssetRegister(year string, smallBusiness bool) (*AssetRegister, error) {
+func (s *Store) AssetRegister(year string) (*AssetRegister, error) {
 	y, err := strconv.Atoi(year)
 	if err != nil {
 		return nil, invalidf("Jahr ungültig")
 	}
-	assets, err := s.Assets(smallBusiness)
+	tl, err := s.SmallBusinessTimeline()
+	if err != nil {
+		return nil, err
+	}
+	assets, err := s.Assets()
 	if err != nil {
 		return nil, err
 	}
@@ -254,9 +266,13 @@ func (s *Store) AssetRegister(year string, smallBusiness bool) (*AssetRegister, 
 		reg.Total.Disposal += row.Disposal
 		reg.Total.Closing += row.Closing
 	}
-	reg.Notes = s.assetNotes(year, assets, smallBusiness)
-	if n := s.smallBusinessMismatch(year, smallBusiness); n > 0 {
-		reg.Notes = append(reg.Notes, fmt.Sprintf("%d Rechnung(en) aus %s wurden mit anderer Kleinunternehmer-Einstellung gestellt als der aktuellen. Die Anschaffungskosten werden mit der aktuellen Einstellung bewertet (%s) – hat sie sich seitdem geändert, stimmen die Abschreibungen nicht.", n, year, map[bool]string{true: "brutto", false: "netto"}[smallBusiness]))
+	reg.Notes = s.assetNotes(year, assets, tl)
+	n, err := s.smallBusinessMismatch(year, tl)
+	if err != nil {
+		return nil, err
+	}
+	if n > 0 {
+		reg.Notes = append(reg.Notes, fmt.Sprintf("%d Rechnung(en) aus %s passen nicht zu den eingetragenen Kleinunternehmer-Zeiträumen. Die Anschaffungskosten richten sich nach dem Status am Tag der Anschaffung (Kleinunternehmer brutto, sonst netto) – bitte den Wechsel in den Einstellungen nachtragen.", n, year))
 	}
 	return reg, nil
 }
@@ -264,7 +280,7 @@ func (s *Store) AssetRegister(year string, smallBusiness bool) (*AssetRegister, 
 // assetNotes prüft das Wahlrecht für geringwertige Wirtschaftsgüter: Der
 // Sammelposten gilt für alle Güter eines Jahres über 250 € bis 1.000 € einheitlich
 // (§ 6 Abs. 2a Satz 5 EStG); wer ihn nutzt, darf nur bis 250 € sofort abziehen.
-func (s *Store) assetNotes(year string, assets []Asset, smallBusiness bool) []string {
+func (s *Store) assetNotes(year string, assets []Asset, tl SmallBusinessTimeline) []string {
 	var notes []string
 	pool, linearInRange := 0, 0
 	for _, a := range assets {
@@ -294,7 +310,7 @@ func (s *Store) assetNotes(year string, assets []Asset, smallBusiness bool) []st
 		if !ok || c.PosKey != "gwg" {
 			continue
 		}
-		b := AssetBasis(&r, smallBusiness)
+		b := AssetBasis(&r, tl.At(r.Date))
 		if b > GWGMaxCents {
 			gwgOver++
 		} else if pool > 0 && b >= PoolMinCents {

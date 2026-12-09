@@ -404,6 +404,21 @@ func TestProjectFinance(t *testing.T) {
 	if f, _ := st.ProjectFinance(p.ID); f.CostCents != 11900 {
 		t.Errorf("Kleinunternehmer-Kosten: %d", f.CostCents)
 	}
+	// Wechsel zur Regelbesteuerung am 02.12.2026 nachgetragen: Beleg vom 03.12. wieder netto; ein zweiter Beleg vom
+	// 01.12. (noch Kleinunternehmer) brutto → 100,00 + 59,50
+	st.db.Exec("DELETE FROM small_business_changes")
+	if err := st.AddSmallBusinessChange("2026-12-02", false); err != nil {
+		t.Fatal(err)
+	}
+	r2 := &Receipt{Kind: "expense", Date: "2026-12-01", Supplier: "Druckerei", Category: "fremdleistungen", GrossCents: 5950, TaxCents: 950, NetCents: 5000}
+	if err := st.SaveReceipt(r2); err != nil {
+		t.Fatal(err)
+	}
+	st.SetDocProject("receipt", r2.ID, p.ID)
+	if f, _ := st.ProjectFinance(p.ID); f.CostCents != 15950 {
+		t.Errorf("Kosten über den Wechsel: %d", f.CostCents)
+	}
+	st.SetDocProject("receipt", r2.ID, 0)
 	// Zuordnung lösen
 	st.SetDocProject("receipt", r.ID, 0)
 	if f, _ := st.ProjectFinance(p.ID); f.CostCents != 0 {

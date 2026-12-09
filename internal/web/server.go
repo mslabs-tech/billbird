@@ -284,6 +284,7 @@ func (s *Server) routes() http.Handler {
 	page("GET /settings", s.settingsPage)
 	page("POST /settings", s.settingsSave)
 	page("POST /settings/testmail", s.settingsTestMail)
+	page("POST /settings/small-business/delete", s.smallBusinessDelete)
 	page("GET /settings/logo.png", s.logoImage)
 	page("POST /settings/logo", s.logoUpload)
 	page("POST /settings/logo/delete", s.logoDelete)

@@ -264,10 +264,6 @@ func (s *Store) ProjectFinance(id int64) (*ProjectFinance, error) {
 	if err != nil {
 		return nil, err
 	}
-	set, err := s.Settings()
-	if err != nil {
-		return nil, err
-	}
 	f := &ProjectFinance{}
 	invs, err := s.Invoices(InvoiceFilter{ProjectID: id, Limit: -1})
 	if err != nil {
@@ -281,12 +277,31 @@ func (s *Store) ProjectFinance(id int64) (*ProjectFinance, error) {
 		f.PaidCents += inv.PaidCents
 		f.OpenCents += inv.OpenCents()
 	}
-	cost := "r.net_cents"
-	if set.SmallBusiness {
-		cost = "r.gross_cents"
+	// Kosten netto, als Kleinunternehmer brutto (kein Vorsteuerabzug) – je Beleg nach dem Status an seinem Datum
+	tl, err := loadTimeline(s.db)
+	if err != nil {
+		return nil, err
 	}
-	if err := s.db.QueryRow(`SELECT COALESCE(SUM(`+cost+`), 0) FROM receipts r WHERE r.kind = 'expense'
-		AND r.id IN (SELECT doc_id FROM project_docs WHERE kind = 'receipt' AND project_id = ?)`, id).Scan(&f.CostCents); err != nil {
+	rows, err := s.db.Query(`SELECT r.receipt_date, r.net_cents, r.gross_cents FROM receipts r WHERE r.kind = 'expense'
+		AND r.id IN (SELECT doc_id FROM project_docs WHERE kind = 'receipt' AND project_id = ?)`, id)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var d string
+		var net, gross int64
+		if err := rows.Scan(&d, &net, &gross); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if tl.At(d) {
+			f.CostCents += gross
+		} else {
+			f.CostCents += net
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	if err := s.db.QueryRow(`SELECT COALESCE(SUM(q.net_cents), 0) FROM quotes q WHERE q.status IN ('open','accepted')

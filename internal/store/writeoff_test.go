@@ -33,7 +33,7 @@ func TestWriteOff(t *testing.T) {
 		t.Errorf("Rechnung: %s %s %d %d", got.Status, got.PaidAt, got.WrittenOffCents, got.OpenCents())
 	}
 	// keine Einnahme: in der EÜR zählt nur die Teilzahlung
-	e, err := st.EUR("2026", false)
+	e, err := st.EUR("2026")
 	if err != nil {
 		t.Fatal(err)
 	}

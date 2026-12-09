@@ -31,7 +31,7 @@ func (s *Server) renderTax(w http.ResponseWriter, r *http.Request, rs *reqState,
 	if err != nil {
 		return err
 	}
-	e, err := s.st.EUR(strconv.Itoa(year), settings.SmallBusiness)
+	e, err := s.st.EUR(strconv.Itoa(year))
 	if err != nil {
 		return err
 	}

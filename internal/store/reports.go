@@ -8,7 +8,8 @@ import (
 )
 
 // Auswertungen nach dem Zufluss-/Abflussprinzip wie die EÜR: maßgeblich ist das
-// Zahlungsdatum. Beträge netto, bei Kleinunternehmern brutto. Umsatzsteuer-
+// Zahlungsdatum. Beträge netto, als Kleinunternehmer brutto – je Vorgang wie in der EÜR (Rechnung nach ihrem
+// Kennzeichen, Beleg nach dem Status am Belegdatum). Umsatzsteuer-
 // Zahlungen/-Erstattungen und Anlagegüter (Abschreibung) bleiben außen vor.
 
 // Flow ist ein einzelner Zu- oder Abfluss.
@@ -23,9 +24,13 @@ type Flow struct {
 }
 
 // Flows liefert alle Zahlungen im Zeitraum [from, to] (jeweils YYYY-MM-DD).
-func (s *Store) Flows(from, to string, smallBusiness bool) ([]Flow, error) {
+func (s *Store) Flows(from, to string) ([]Flow, error) {
+	tl, err := s.SmallBusinessTimeline()
+	if err != nil {
+		return nil, err
+	}
 	var out []Flow
-	rows, err := s.db.Query(`SELECT i.id, p.paid_on, p.net_cents, p.amount_cents, i.category, i.cust_name
+	rows, err := s.db.Query(`SELECT i.id, p.paid_on, p.net_cents, p.amount_cents, i.category, i.cust_name, i.small_business
 		FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id
 		WHERE i.finalized_at IS NOT NULL AND p.paid_on BETWEEN ? AND ?`, from, to)
 	if err != nil {
@@ -34,7 +39,8 @@ func (s *Store) Flows(from, to string, smallBusiness bool) ([]Flow, error) {
 	for rows.Next() {
 		var f Flow
 		var net, gross int64
-		if err := rows.Scan(&f.ID, &f.Date, &net, &gross, &f.Category, &f.Party); err != nil {
+		var smallBusiness bool
+		if err := rows.Scan(&f.ID, &f.Date, &net, &gross, &f.Category, &f.Party, &smallBusiness); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -55,7 +61,7 @@ func (s *Store) Flows(from, to string, smallBusiness bool) ([]Flow, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err = s.db.Query(`SELECT id, paid_at, kind, net_cents, gross_cents, category, supplier FROM receipts
+	rows, err = s.db.Query(`SELECT id, paid_at, kind, net_cents, gross_cents, category, supplier, receipt_date FROM receipts
 		WHERE paid_at <> '' AND substr(paid_at,1,10) BETWEEN ? AND ?`, from, to)
 	if err != nil {
 		return nil, err
@@ -64,9 +70,11 @@ func (s *Store) Flows(from, to string, smallBusiness bool) ([]Flow, error) {
 	for rows.Next() {
 		var f Flow
 		var net, gross int64
-		if err := rows.Scan(&f.ID, &f.Date, &f.Kind, &net, &gross, &f.Category, &f.Party); err != nil {
+		var date string
+		if err := rows.Scan(&f.ID, &f.Date, &f.Kind, &net, &gross, &f.Category, &f.Party, &date); err != nil {
 			return nil, err
 		}
+		smallBusiness := tl.At(date)
 		c := cats[f.Category]
 		if c.Asset || c.PosKey == "ust_zahlung" || c.PosKey == "ust_erstattung" {
 			continue
@@ -127,15 +135,15 @@ var monthShort = []string{"Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug
 var monthLong = []string{"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"}
 
 // BuildReport wertet [from, to] aus und vergleicht mit demselben Zeitraum im Vorjahr.
-func (s *Store) BuildReport(from, to time.Time, smallBusiness bool) (*Report, error) {
+func (s *Store) BuildReport(from, to time.Time) (*Report, error) {
 	r := &Report{From: from.Format("2006-01-02"), To: to.Format("2006-01-02")}
 	pf, pt := shiftYears(from, -1, false), shiftYears(to, -1, true)
 	r.PrevFrom, r.PrevTo = pf.Format("2006-01-02"), pt.Format("2006-01-02")
-	flows, err := s.Flows(r.From, r.To, smallBusiness)
+	flows, err := s.Flows(r.From, r.To)
 	if err != nil {
 		return nil, err
 	}
-	prev, err := s.Flows(r.PrevFrom, r.PrevTo, smallBusiness)
+	prev, err := s.Flows(r.PrevFrom, r.PrevTo)
 	if err != nil {
 		return nil, err
 	}
@@ -366,9 +374,9 @@ type RecurringCost struct {
 
 // RecurringCosts erkennt Lieferanten, an die in mindestens drei verschiedenen der
 // letzten zwölf Monate gezahlt wurde.
-func (s *Store) RecurringCosts(asOf time.Time, smallBusiness bool) ([]RecurringCost, error) {
+func (s *Store) RecurringCosts(asOf time.Time) ([]RecurringCost, error) {
 	from := shiftYears(asOf, -1, false).AddDate(0, 0, 1) // zwölf volle Monate, auch ab einem 29.02.
-	flows, err := s.Flows(from.Format("2006-01-02"), asOf.Format("2006-01-02"), smallBusiness)
+	flows, err := s.Flows(from.Format("2006-01-02"), asOf.Format("2006-01-02"))
 	if err != nil {
 		return nil, err
 	}
@@ -440,15 +448,16 @@ type SmallBusinessCheck struct {
 func (s *Store) SmallBusinessStatus(now time.Time) (*SmallBusinessCheck, error) {
 	y := now.Year()
 	c := &SmallBusinessCheck{Year: y, Limit: 25_000_00, HardLimit: 100_000_00}
-	// Gesamtumsatz (vereinnahmt): Rechnungen inkl. Stornos und sonstige Einnahmen,
-	// ohne Erstattungen vom Finanzamt. Kleinunternehmer rechnen brutto = netto.
+	// Gesamtumsatz (vereinnahmt): Rechnungen inkl. Stornos und sonstige Einnahmen, ohne Erstattungen vom
+	// Finanzamt – ohne Umsatzsteuer (als Kleinunternehmer ist brutto = netto; nach einem Wechsel zählt die
+	// ausgewiesene Steuer nicht mit).
 	sum := func(from, to string) (int64, error) {
 		var inv, rec int64
-		err := s.db.QueryRow(`SELECT COALESCE(SUM(amount_cents),0) FROM invoice_payments WHERE paid_on BETWEEN ? AND ?`, from, to).Scan(&inv)
+		err := s.db.QueryRow(`SELECT COALESCE(SUM(net_cents),0) FROM invoice_payments WHERE paid_on BETWEEN ? AND ?`, from, to).Scan(&inv)
 		if err != nil {
 			return 0, err
 		}
-		err = s.db.QueryRow(`SELECT COALESCE(SUM(r.gross_cents),0) FROM receipts r JOIN categories c ON c.key = r.category
+		err = s.db.QueryRow(`SELECT COALESCE(SUM(r.net_cents),0) FROM receipts r JOIN categories c ON c.key = r.category
 			WHERE r.kind = 'income' AND c.position <> 'ust_erstattung' AND r.paid_at <> '' AND substr(r.paid_at,1,10) BETWEEN ? AND ?`, from, to).Scan(&rec)
 		return inv + rec, err
 	}
@@ -519,8 +528,8 @@ func (s *Store) ExpectedIncome(now time.Time) (*Expected, error) {
 }
 
 // CategoryFlows liefert alle Zahlungen einer Kategorie im Zeitraum (für die Detailseite).
-func (s *Store) CategoryFlows(key, from, to string, smallBusiness bool) ([]Flow, error) {
-	all, err := s.Flows(from, to, smallBusiness)
+func (s *Store) CategoryFlows(key, from, to string) ([]Flow, error) {
+	all, err := s.Flows(from, to)
 	if err != nil {
 		return nil, err
 	}

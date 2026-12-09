@@ -75,7 +75,7 @@ func TestFlowAssets(t *testing.T) {
 	if !strings.Contains(body, "Absetzung für Abnutzung") || !strings.Contains(body, "333,33 €") || !strings.Contains(body, "/reports/anlagen?jahr=2026") {
 		t.Errorf("EÜR ohne AfA")
 	}
-	e, _ := st.EUR("2026", false)
+	e, _ := st.EUR("2026")
 	if e.ExpenseTotal != 33333+38000 {
 		t.Errorf("Ausgaben 2026: %d", e.ExpenseTotal)
 	}
@@ -94,7 +94,7 @@ func TestFlowAssets(t *testing.T) {
 }
 
 // Prüfliste der EÜR: offene Rechnungen allein lösen den Kasten aus; Rechnungen mit anderer
-// Kleinunternehmer-Einstellung als der aktuellen werden angemahnt.
+// Kleinunternehmer-Kennzeichen, das nicht zum eingetragenen Zeitraum passt, werden angemahnt.
 func TestEURChecklistModeAndOpen(t *testing.T) {
 	st, c := setup(t)
 	login(t, c)
@@ -114,7 +114,7 @@ func TestEURChecklistModeAndOpen(t *testing.T) {
 	if !strings.Contains(body, "Vor dem Abschluss prüfen") || !strings.Contains(body, "1 Rechnung(en) aus 2025 sind noch offen") {
 		t.Error("offene Rechnung nicht in der Prüfliste")
 	}
-	if strings.Contains(body, "diese EÜR rechnet aber mit der aktuellen Einstellung") {
+	if strings.Contains(body, "passen nicht zu den eingetragenen Kleinunternehmer-Zeiträumen") {
 		t.Error("Hinweis auf Einstellung ohne Wechsel")
 	}
 	set.SmallBusiness = !set.SmallBusiness
@@ -122,10 +122,10 @@ func TestEURChecklistModeAndOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, body = c.get("/reports/euer?jahr=2025")
-	if !strings.Contains(body, "diese EÜR rechnet aber mit der aktuellen Einstellung") {
+	if !strings.Contains(body, "passen nicht zu den eingetragenen Kleinunternehmer-Zeiträumen") {
 		t.Error("Wechsel der Kleinunternehmer-Einstellung nicht angezeigt")
 	}
-	if _, body = c.get("/reports/anlagen?jahr=2025"); !strings.Contains(body, "anderer Kleinunternehmer-Einstellung") {
+	if _, body = c.get("/reports/anlagen?jahr=2025"); !strings.Contains(body, "passen nicht zu den eingetragenen Kleinunternehmer-Zeiträumen") {
 		t.Error("Anlageverzeichnis ohne Hinweis")
 	}
 }

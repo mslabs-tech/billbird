@@ -21,7 +21,8 @@ type EURLine struct {
 // maßgeblich ist das Zahlungsdatum, nicht das Rechnungsdatum.
 type EUR struct {
 	Year          string
-	SmallBusiness bool
+	SmallBusiness bool // im ganzen Jahr Kleinunternehmer (Beträge brutto, keine Umsatz-/Vorsteuer)
+	Mixed         bool // im Jahr gewechselt: Kleinunternehmer- und Regelbesteuerung (Zeiträume siehe Einstellungen)
 
 	Income      []EURLine
 	IncomeTotal int64
@@ -39,7 +40,7 @@ type EUR struct {
 	OpenBankTx     int       // nicht zugeordnete Buchungen im Jahr
 	UnpaidInvoices int       // offene Rechnungen mit Datum im Jahr (noch kein Zufluss)
 	OpenRefunds    int       // Stornos bezahlter Rechnungen ohne Erstattungsdatum (noch kein Abfluss)
-	ModeMismatch   int       // Rechnungen des Jahres mit anderer Kleinunternehmer-Einstellung als smallBusiness
+	ModeMismatch   int       // Rechnungen des Jahres, deren Kleinunternehmer-Kennzeichen nicht zum Zeitraum passt
 	ReceiptsNoFile int
 	InvoiceCount   int
 	ReceiptCount   int
@@ -89,10 +90,13 @@ func (b *eurBuilder) add(p Position, catKey, catLabel string, cents int64) {
 	d.Count++
 }
 
+// posRevenueSmall: Erlöse aus Rechnungen als Kleinunternehmer (Anlage EÜR: eigene Zeile, brutto).
+const posRevenueSmall = PosRevenue + "_ku"
+
 // lines liefert die Positionen in der Reihenfolge der Anlage, Details nach Betrag.
 func (b *eurBuilder) lines() []EURLine {
 	var out []EURLine
-	for _, p := range Positions {
+	for _, p := range append([]Position{{Key: posRevenueSmall}}, Positions...) {
 		l := b.pos[p.Key]
 		if l == nil {
 			continue
@@ -118,8 +122,16 @@ func abs64(v int64) int64 {
 	return v
 }
 
-func (s *Store) EUR(year string, smallBusiness bool) (*EUR, error) {
-	e := &EUR{Year: year, SmallBusiness: smallBusiness}
+// EUR rechnet ein Jahr. Der Kleinunternehmer-Status gilt je Vorgang: bei Zahlungen auf Rechnungen das Kennzeichen
+// der Rechnung (so wurde sie gestellt), bei Belegen der Status am Belegdatum, bei Anlagegütern am Tag der
+// Anschaffung (SmallBusinessTimeline).
+func (s *Store) EUR(year string) (*EUR, error) {
+	tl, err := s.SmallBusinessTimeline()
+	if err != nil {
+		return nil, err
+	}
+	small, regular := tl.InYear(year)
+	e := &EUR{Year: year, SmallBusiness: small && !regular, Mixed: small && regular}
 	cats, err := s.CategoryMap()
 	if err != nil {
 		return nil, err
@@ -145,24 +157,20 @@ func (s *Store) EUR(year string, smallBusiness bool) (*EUR, error) {
 	}
 	var invTax int64
 	revenue, _ := PositionByKey(PosRevenue)
-	if smallBusiness {
-		revenue.Label = "Betriebseinnahmen (Kleinunternehmer, brutto)"
-	} else {
-		revenue.Label = "Umsatzsteuerpflichtige Betriebseinnahmen (netto)"
-	}
+	revenue.Label = "Umsatzsteuerpflichtige Betriebseinnahmen (netto)"
+	revenueSmall := Position{Key: posRevenueSmall, Label: "Betriebseinnahmen als Kleinunternehmer (brutto)", Kind: "income", DeductiblePct: 100}
 	seen := map[int64]bool{}
 	for _, p := range pays {
 		c, _ := catOf(p.category, "income")
 		if p.category == "" {
 			c, _ = catOf(PosRevenue, "income")
 		}
-		amount := p.NetCents
-		if smallBusiness {
-			amount = p.AmountCents
+		if p.smallBusiness {
+			income.add(revenueSmall, c.Key, c.Label, p.AmountCents)
 		} else {
 			invTax += p.TaxCents
+			income.add(revenue, c.Key, c.Label, p.NetCents)
 		}
-		income.add(revenue, c.Key, c.Label, amount)
 		seen[p.InvoiceID] = true
 	}
 	e.InvoiceCount = len(seen)
@@ -187,6 +195,7 @@ func (s *Store) EUR(year string, smallBusiness bool) (*EUR, error) {
 			e.ReceiptsNoFile++
 		}
 		c, p := catOf(r.Category, r.Kind)
+		smallBusiness := tl.At(r.Date)
 		if r.Kind == "income" {
 			amount := r.NetCents
 			if p.NoInputTax || smallBusiness {
@@ -211,19 +220,40 @@ func (s *Store) EUR(year string, smallBusiness bool) (*EUR, error) {
 		expense.add(p, c.Key, c.Label, ded)
 	}
 	e.Income = income.lines()
-	if len(e.Income) == 0 || e.Income[0].Key != PosRevenue {
-		// Erlöszeile immer zeigen, auch ohne bezahlte Rechnungen
-		e.Income = append([]EURLine{{Key: PosRevenue, Label: revenue.Label}}, e.Income...)
+	// Erlöszeilen immer zeigen, auch ohne bezahlte Rechnungen: die des Status im Jahr, bei Wechsel beide
+	has := func(key string) bool {
+		for _, l := range e.Income {
+			if l.Key == key {
+				return true
+			}
+		}
+		return false
 	}
-	if !smallBusiness {
-		ust := EURLine{Key: "ust", Label: "Vereinnahmte Umsatzsteuer", Cents: invTax + otherIncomeTax}
-		e.Income = append(e.Income[:1], append([]EURLine{ust}, e.Income[1:]...)...)
+	vat := regular || invTax != 0 || otherIncomeTax != 0
+	if vat && !has(PosRevenue) {
+		at := 0
+		if has(posRevenueSmall) {
+			at = 1
+		}
+		e.Income = append(e.Income[:at], append([]EURLine{{Key: PosRevenue, Label: revenue.Label}}, e.Income[at:]...)...)
+	}
+	if !vat && !has(posRevenueSmall) {
+		e.Income = append([]EURLine{{Key: posRevenueSmall, Label: revenueSmall.Label}}, e.Income...)
+	}
+	if vat { // Umsatzsteuer direkt hinter den umsatzsteuerpflichtigen Erlösen
+		for i, l := range e.Income {
+			if l.Key == PosRevenue {
+				ust := EURLine{Key: "ust", Label: "Vereinnahmte Umsatzsteuer", Cents: invTax + otherIncomeTax}
+				e.Income = append(e.Income[:i+1], append([]EURLine{ust}, e.Income[i+1:]...)...)
+				break
+			}
+		}
 	}
 	e.Expenses = expense.lines()
-	if err := s.addDepreciation(e, smallBusiness); err != nil {
+	if err := s.addDepreciation(e); err != nil {
 		return nil, err
 	}
-	if !smallBusiness {
+	if regular || inputTax != 0 {
 		e.Expenses = append(e.Expenses, EURLine{Key: "vorsteuer", Label: "Gezahlte Vorsteuerbeträge", Cents: inputTax})
 	}
 	for _, l := range e.Income {
@@ -239,9 +269,12 @@ func (s *Store) EUR(year string, smallBusiness bool) (*EUR, error) {
 	}
 	s.db.QueryRow("SELECT COUNT(*) FROM bank_transactions WHERE status = 'new' AND substr(booking_date,1,4) = ?", year).Scan(&e.OpenBankTx)
 	s.db.QueryRow("SELECT COUNT(*) FROM invoices WHERE status = 'open' AND kind = 'invoice' AND substr(issue_date,1,4) = ?", year).Scan(&e.UnpaidInvoices)
-	// Die EÜR rechnet mit der aktuellen Kleinunternehmer-Einstellung. Wurde im Jahr anders fakturiert, hat sie
-	// sich seitdem geändert – dann stimmen Vorsteuer und AfA-Basis nicht (Hinweis statt stiller Abweichung).
-	e.ModeMismatch = s.smallBusinessMismatch(year, smallBusiness)
+	// Rechnungen, die nicht zum eingetragenen Status ihres Zeitraums passen: Fehlt ein Wechsel in den
+	// Einstellungen, stimmen Vorsteuer und AfA-Basis der Belege nicht (Hinweis statt stiller Abweichung).
+	e.ModeMismatch, err = s.smallBusinessMismatch(year, tl)
+	if err != nil {
+		return nil, err
+	}
 	// offene Erstattungen ab dem Jahr, in dem die stornierte Rechnung bezahlt wurde
 	s.db.QueryRow(`SELECT COUNT(*) FROM invoices i JOIN invoices o ON o.id = i.cancels_id
 		WHERE i.status = 'open' AND i.kind = 'cancellation'
@@ -249,24 +282,39 @@ func (s *Store) EUR(year string, smallBusiness bool) (*EUR, error) {
 	return e, nil
 }
 
-// smallBusinessMismatch zählt die festgeschriebenen Rechnungen (ohne Stornos) mit Rechnungsdatum im Jahr, die
-// mit anderer Kleinunternehmer-Einstellung als smallBusiness gestellt wurden.
-func (s *Store) smallBusinessMismatch(year string, smallBusiness bool) int {
-	var n int
-	s.db.QueryRow(`SELECT COUNT(*) FROM invoices WHERE finalized_at IS NOT NULL AND kind = 'invoice'
-		AND substr(issue_date,1,4) = ? AND small_business <> ?`, year, smallBusiness).Scan(&n)
-	return n
+// smallBusinessMismatch zählt die festgeschriebenen Rechnungen (ohne Stornos) mit Rechnungsdatum im Jahr, deren
+// Kleinunternehmer-Kennzeichen nicht zum eingetragenen Status am Rechnungsdatum passt.
+func (s *Store) smallBusinessMismatch(year string, tl SmallBusinessTimeline) (int, error) {
+	rows, err := s.db.Query(`SELECT issue_date, small_business FROM invoices WHERE finalized_at IS NOT NULL AND kind = 'invoice'
+		AND substr(issue_date,1,4) = ?`, year)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var d string
+		var small bool
+		if err := rows.Scan(&d, &small); err != nil {
+			return 0, err
+		}
+		if tl.At(d) != small {
+			n++
+		}
+	}
+	return n, rows.Err()
 }
 
 type eurPayment struct {
 	Payment
-	category string
+	category      string
+	smallBusiness bool // Kennzeichen der Rechnung
 }
 
 // paymentsInYear liefert die Zahlungen zu Rechnungen, die in der EÜR des Jahres zählen.
 // Ein abweichendes EÜR-Jahr (10-Tage-Regel) gilt für die Zahlung am Tag der vollständigen Zahlung.
 func (s *Store) paymentsInYear(year string) ([]eurPayment, error) {
-	rows, err := s.db.Query(`SELECT p.id, p.invoice_id, p.paid_on, p.amount_cents, p.net_cents, p.tax_cents, i.category
+	rows, err := s.db.Query(`SELECT p.id, p.invoice_id, p.paid_on, p.amount_cents, p.net_cents, p.tax_cents, i.category, i.small_business
 		FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id
 		WHERE i.finalized_at IS NOT NULL AND (CASE WHEN i.eur_year <> '' AND p.paid_on = substr(COALESCE(i.paid_at,''),1,10)
 			THEN i.eur_year ELSE substr(p.paid_on,1,4) END) = ?
@@ -278,7 +326,7 @@ func (s *Store) paymentsInYear(year string) ([]eurPayment, error) {
 	var out []eurPayment
 	for rows.Next() {
 		var p eurPayment
-		if err := rows.Scan(&p.ID, &p.InvoiceID, &p.PaidOn, &p.AmountCents, &p.NetCents, &p.TaxCents, &p.category); err != nil {
+		if err := rows.Scan(&p.ID, &p.InvoiceID, &p.PaidOn, &p.AmountCents, &p.NetCents, &p.TaxCents, &p.category, &p.smallBusiness); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -288,8 +336,8 @@ func (s *Store) paymentsInYear(year string) ([]eurPayment, error) {
 
 // addDepreciation ergänzt AfA, Auflösung der Sammelposten und Restbuchwerte
 // ausgeschiedener Anlagegüter. Maßgeblich ist die Anschaffung, nicht die Zahlung.
-func (s *Store) addDepreciation(e *EUR, smallBusiness bool) error {
-	reg, err := s.AssetRegister(e.Year, smallBusiness)
+func (s *Store) addDepreciation(e *EUR) error {
+	reg, err := s.AssetRegister(e.Year)
 	if err != nil {
 		return err
 	}

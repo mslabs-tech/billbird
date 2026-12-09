@@ -1,5 +1,5 @@
 {{define "content"}}
-{{$s := .Data.S}}
+{{$s := .Data.S}}{{$sb := .Data}}
 <h1>Einstellungen</h1>
 <nav class="tabs settings-tabs" aria-label="Bereiche der Einstellungen">
   <a href="#firma">Firma</a>
@@ -64,7 +64,22 @@
         <label>USt-IdNr.<input name="vat_id" value="{{$s.VatID}}"></label>
         <label class="span2">Handelsregister (falls eingetragen)<input name="register" value="{{$s.Register}}" placeholder="Amtsgericht …, HRB …"></label>
         <label class="inline span4 toggle"><input type="checkbox" name="small_business" value="1" {{if $s.SmallBusiness}}checked{{end}}> Kleinunternehmer nach § 19 UStG (keine Umsatzsteuer)</label>
+        <label>Wechsel gilt ab<input type="date" name="small_business_from" value=""></label>
+        <p class="span3 muted"><small>Nur bei einem Wechsel: Ab diesem Tag gilt die Auswahl oben, davor die bisherige. Leer = ab heute.
+          Ein früherer Wechsel lässt sich so nachtragen (z. B. „mit Umsatzsteuer ab 01.01.“). EÜR, Anlageverzeichnis und
+          Auswertungen rechnen jeden Zeitraum mit seinem Status; festgeschriebene Rechnungen bleiben, wie sie sind.</small></p>
       </div>
+      {{with $sb.SBChanges}}
+      <h3>Kleinunternehmer-Zeiträume</h3>
+      <table class="list">
+        <thead><tr><th>Von</th><th>Bis</th><th>Status</th></tr></thead>
+        <tbody>
+        {{range $sb.SBPeriods}}<tr><td>{{if .From}}{{date .From}}{{else}}–{{end}}</td><td>{{if .To}}{{date .To}}{{else}}–{{end}}</td><td>{{if .SmallBusiness}}Kleinunternehmer (§ 19 UStG){{else}}mit Umsatzsteuer{{end}}</td></tr>
+        {{end}}
+        </tbody>
+      </table>
+      <p><button class="danger" form="sb-delete" data-confirm="Den letzten Wechsel löschen? Auswertungen früherer Zeiträume rechnen danach anders.">Letzten Wechsel löschen</button></p>
+      {{end}}
       <h3>Umsatzsteuer</h3>
       <div class="grid">
         <label>Standard-Steuersatz %<input name="default_tax_rate" inputmode="decimal" value="{{inRate $s.DefaultTaxRateBP}}"></label>
@@ -303,6 +318,11 @@
 </form>
 <form method="post" action="/settings/design/{{$n}}/delete" id="design-delete-{{$n}}">
   <input type="hidden" name="csrf" value="{{$.CSRF}}">
+</form>
+{{end}}
+{{if $sb.SBChanges}}
+<form method="post" action="/settings/small-business/delete" id="sb-delete">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
 </form>
 {{end}}
 {{if .Data.MailOK}}

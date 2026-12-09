@@ -233,7 +233,7 @@ func TestFeatures(t *testing.T) {
 	}
 
 	// ---------- EÜR ----------
-	e, err := st.EUR(year, false)
+	e, err := st.EUR(year)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -44,7 +44,7 @@ func TestEURTenDayRule(t *testing.T) {
 	once := receipt(t, st, "expense", "2026-12-28", "2026-12-28", "software", 11900, 1900) // einmalig: kein Hinweis
 
 	ust := func(year string) int64 {
-		e, err := st.EUR(year, false)
+		e, err := st.EUR(year)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -58,7 +58,7 @@ func TestEURTenDayRule(t *testing.T) {
 	if ust("2026") != 50000 || ust("2027") != 50000 {
 		t.Fatalf("vorher: %d / %d", ust("2026"), ust("2027"))
 	}
-	e, _ := st.EUR("2026", false)
+	e, _ := st.EUR("2026")
 	if len(e.TenDay) != 1 || e.TenDay[0].ID != dec.ID || e.TenDay[0].Year != "2027" || e.TenDay[0].Other != "2026" || e.TenDay[0].Assigned {
 		t.Fatalf("Hinweis 2026: %+v", e.TenDay)
 	}
@@ -71,7 +71,7 @@ func TestEURTenDayRule(t *testing.T) {
 	if ust("2026") != 80000 || ust("2027") != 20000 {
 		t.Fatalf("nachher: %d / %d", ust("2026"), ust("2027"))
 	}
-	e, _ = st.EUR("2027", false)
+	e, _ = st.EUR("2027")
 	if len(e.TenDay) != 1 || !e.TenDay[0].Assigned || e.TenDay[0].Year != "2026" || e.TenDay[0].Other != "2027" {
 		t.Fatalf("Hinweis 2027: %+v", e.TenDay)
 	}
@@ -100,8 +100,8 @@ func TestEURTenDayRuleInvoice(t *testing.T) {
 	if err := st.SetInvoiceEURYear(inv.ID, "2026"); err != nil {
 		t.Fatal(err)
 	}
-	e26, _ := st.EUR("2026", false)
-	e27, _ := st.EUR("2027", false)
+	e26, _ := st.EUR("2026")
+	e27, _ := st.EUR("2027")
 	if e26.IncomeTotal != 119000 || e27.IncomeTotal != 0 {
 		t.Errorf("Einnahmen 2026 %d, 2027 %d", e26.IncomeTotal, e27.IncomeTotal)
 	}
@@ -177,7 +177,7 @@ func TestTenDayCasesOnlyPayments(t *testing.T) {
 	if _, err := st.WriteOff(bad.ID, "2025-12-28", "Insolvenz"); err != nil {
 		t.Fatal(err)
 	}
-	e, err := st.EUR("2025", false)
+	e, err := st.EUR("2025")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestTenDayCasesOnlyPayments(t *testing.T) {
 	if err := st.SetInvoiceEURYear(part.ID, "2025"); err != nil {
 		t.Fatal(err)
 	}
-	e26, _ := st.EUR("2026", false)
+	e26, _ := st.EUR("2026")
 	if e26.IncomeTotal != 0 {
 		t.Errorf("2026: %d", e26.IncomeTotal)
 	}

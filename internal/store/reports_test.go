@@ -26,7 +26,7 @@ func TestBuildReport(t *testing.T) {
 	receipt(t, st, "expense", "2026-02-10", "2026-02-10", "ust_zahlung", 50000, 0)
 	receipt(t, st, "expense", "2025-04-01", "2025-04-01", "software", 5950, 950) // Vorjahr
 
-	r, err := st.BuildReport(day("2026-01-01"), day("2026-12-31"), false)
+	r, err := st.BuildReport(day("2026-01-01"), day("2026-12-31"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestBuildReportWeekly(t *testing.T) {
 	st := invoiceStore(t, false)
 	receipt(t, st, "expense", "2026-01-01", "2026-01-01", "software", 1190, 190) // Donnerstag, KW 1
 	receipt(t, st, "expense", "2026-01-31", "2026-01-31", "software", 2380, 380) // Samstag, KW 5
-	r, err := st.BuildReport(day("2026-01-01"), day("2026-01-31"), false)
+	r, err := st.BuildReport(day("2026-01-01"), day("2026-01-31"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestRecurringCosts(t *testing.T) {
 	}
 	r := receipt(t, st, "expense", "2026-03-10", "2026-03-10", "software", 5000, 0) // einmalig
 	st.db.Exec("UPDATE receipts SET supplier = 'Einmal GmbH' WHERE id = ?", r.ID)
-	list, err := st.RecurringCosts(day("2026-03-31"), true)
+	list, err := st.RecurringCosts(day("2026-03-31"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestBuildReportLeapYear(t *testing.T) {
 	st := invoiceStore(t, false)
 	paidInvoice(t, st, false, "2027-02-10", "2027-02-28", 10000, 1900) // im Vergleichsmonat
 	paidInvoice(t, st, false, "2027-02-10", "2027-03-01", 20000, 1900) // schon März
-	r, err := st.BuildReport(day("2028-02-01"), day("2028-02-29"), false)
+	r, err := st.BuildReport(day("2028-02-01"), day("2028-02-29"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestBuildReportLeapYear(t *testing.T) {
 
 	st = invoiceStore(t, false)
 	paidInvoice(t, st, false, "2024-02-10", "2024-02-29", 30000, 1900)
-	r, err = st.BuildReport(day("2025-02-01"), day("2025-02-28"), false)
+	r, err = st.BuildReport(day("2025-02-01"), day("2025-02-28"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestBuildReportLeapYear(t *testing.T) {
 		t.Errorf("Vergleich Feb 2025: bis %s, %d", r.PrevTo, r.PrevIncome)
 	}
 	// im Jahresbericht landet der 29.02. des Vorjahres im Februar, nicht im März
-	r, err = st.BuildReport(day("2025-01-01"), day("2025-12-31"), false)
+	r, err = st.BuildReport(day("2025-01-01"), day("2025-12-31"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestPayStatsIgnoreWriteOff(t *testing.T) {
 	if _, err := st.WriteOff(bad.ID, "2026-03-04", "Insolvenz"); err != nil {
 		t.Fatal(err)
 	}
-	r, err := st.BuildReport(day("2026-01-01"), day("2026-12-31"), false)
+	r, err := st.BuildReport(day("2026-01-01"), day("2026-12-31"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1129,6 +1129,14 @@ BEGIN SELECT RAISE(ABORT, 'festgeschriebene Rechnungen sind unveränderlich'); E
 UPDATE invoices SET status = 'paid', paid_at = issue_date
 	WHERE finalized_at IS NOT NULL AND kind = 'invoice' AND status = 'open' AND gross_cents = 0
 	AND NOT EXISTS (SELECT 1 FROM invoice_payments p WHERE p.invoice_id = invoices.id);
+`, `
+-- Kleinunternehmer-Status je Zeitraum: Wechsel „ab valid_from gilt small_business“ (smallbusiness.go). Ohne Eintrag
+-- gilt die Einstellung für alle Zeiträume.
+CREATE TABLE small_business_changes (
+	valid_from TEXT PRIMARY KEY CHECK (valid_from GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+	small_business INTEGER NOT NULL CHECK (small_business IN (0, 1)),
+	created_at TEXT NOT NULL
+);
 `}
 
 // ValidationError ist ein Eingabefehler, den der Nutzer beheben kann (HTTP 400).

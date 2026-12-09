@@ -246,13 +246,21 @@ func loadSettings(q interface {
 		return st, err
 	}
 	st.fill()
+	if v, ok := statusToday(q); ok { // Kleinunternehmer-Status von heute aus den eingetragenen Wechseln
+		st.SmallBusiness = v
+	}
 	st.Logo, err = loadLogo(q)
 	return st, err
 }
 
 func (s *Store) Settings() (Settings, error) { return loadSettings(s.db) }
 
+// SaveSettings speichert die Einstellungen. Sind Kleinunternehmer-Wechsel eingetragen, bestimmen sie den Status;
+// ändern lässt er sich dann nur über SetSmallBusiness bzw. AddSmallBusinessChange.
 func (s *Store) SaveSettings(st Settings) error {
+	if v, ok := statusToday(s.db); ok {
+		st.SmallBusiness = v
+	}
 	b, err := json.Marshal(st)
 	if err != nil {
 		return err

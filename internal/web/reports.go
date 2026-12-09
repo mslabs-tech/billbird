@@ -108,7 +108,7 @@ func (s *Server) reportsPage(w http.ResponseWriter, r *http.Request, rs *reqStat
 	}
 	now := time.Now().In(store.Loc)
 	key, label, from, to := period(r.URL.Query(), now)
-	rep, err := s.st.BuildReport(from, to, settings.SmallBusiness)
+	rep, err := s.st.BuildReport(from, to)
 	if err != nil {
 		return err
 	}
@@ -116,7 +116,7 @@ func (s *Server) reportsPage(w http.ResponseWriter, r *http.Request, rs *reqStat
 	if err != nil {
 		return err
 	}
-	recurring, err := s.st.RecurringCosts(now, settings.SmallBusiness)
+	recurring, err := s.st.RecurringCosts(now)
 	if err != nil {
 		return err
 	}
@@ -170,10 +170,6 @@ func (s *Server) reportsPage(w http.ResponseWriter, r *http.Request, rs *reqStat
 
 // categoryReport zeigt eine Kategorie im Detail: Verlauf und alle Buchungen.
 func (s *Server) categoryReport(w http.ResponseWriter, r *http.Request, rs *reqState) error {
-	settings, err := s.st.Settings()
-	if err != nil {
-		return err
-	}
 	q := r.URL.Query()
 	cat, ok := s.st.Category(q.Get("k"))
 	if !ok {
@@ -187,11 +183,11 @@ func (s *Server) categoryReport(w http.ResponseWriter, r *http.Request, rs *reqS
 	}
 	now := time.Now().In(store.Loc)
 	key, label, from, to := period(q, now)
-	flows, err := s.st.CategoryFlows(cat.Key, from.Format("2006-01-02"), to.Format("2006-01-02"), settings.SmallBusiness)
+	flows, err := s.st.CategoryFlows(cat.Key, from.Format("2006-01-02"), to.Format("2006-01-02"))
 	if err != nil {
 		return err
 	}
-	rep, err := s.st.BuildReport(from, to, settings.SmallBusiness)
+	rep, err := s.st.BuildReport(from, to)
 	if err != nil {
 		return err
 	}

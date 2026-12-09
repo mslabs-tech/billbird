@@ -113,7 +113,7 @@ func TestApplySkonto(t *testing.T) {
 		t.Errorf("doppelt: %v", err)
 	}
 	// EÜR: nur die Zahlung ist Einnahme (Zuflussprinzip), das Skonto nicht
-	e, err := st.EUR("2026", false)
+	e, err := st.EUR("2026")
 	if err != nil || e.IncomeTotal != 31262 {
 		t.Errorf("EÜR: %v %d", err, e.IncomeTotal)
 	}

@@ -48,8 +48,30 @@ eine Position 0 % hat; ohne ihn lässt sich die Rechnung nicht festschreiben (es
 ### Kleinunternehmer (§ 19 UStG)
 
 In den Einstellungen umschaltbar. Rechnungen enthalten dann keine Umsatzsteuer, aber den Hinweis auf die
-Steuerbefreiung. Die Auswertungen zeigen die Umsatzgrenzen mit Hochrechnung. Der Status wird beim Festschreiben in
-der Rechnung gespeichert; ein späterer Wechsel ändert alte Rechnungen nicht.
+Steuerbefreiung. Die Auswertungen zeigen die Umsatzgrenzen mit Hochrechnung; gezählt wird der vereinnahmte
+Gesamtumsatz ohne Umsatzsteuer. Der Status wird beim Festschreiben in der Rechnung gespeichert; ein späterer Wechsel
+ändert alte Rechnungen nicht.
+
+**Wechsel mit Datum.** Der Status gilt je Zeitraum: zum Jahreswechsel, wenn im Vorjahr die Grenze von 25.000 €
+überschritten wurde, oder mitten im Jahr beim Überschreiten von 100.000 €. In den Einstellungen (Reiter *Steuer*)
+das Häkchen setzen bzw. entfernen und unter **Wechsel gilt ab** den ersten Tag mit dem neuen Status eintragen (leer =
+ab heute). Ein Wechsel in der Zukunft greift erst an dem Tag – bis dahin entstehen Rechnungen noch mit dem
+bisherigen Status. Auch ein früherer Wechsel lässt sich so nachtragen: Ist noch keiner eingetragen, gilt ab dem Datum
+die Auswahl und davor das Gegenteil. Die Zeiträume stehen darunter in einer Tabelle; korrigieren lässt sich nur der
+letzte Wechsel (**Letzten Wechsel löschen**, danach neu eintragen). Ohne eingetragenen Wechsel gilt die Einstellung
+für alle Zeiträume.
+
+Was jeweils zählt:
+
+| Vorgang | Status |
+|---|---|
+| Zahlung auf eine Rechnung | wie die Rechnung gestellt wurde (Kennzeichen beim Festschreiben) |
+| Beleg (Ausgabe, sonstige Einnahme) | am Belegdatum: als Kleinunternehmer brutto ohne Vorsteuer, sonst netto mit Vorsteuer |
+| Anlagegut | am Tag der Anschaffung: Anschaffungskosten brutto bzw. netto, für die ganze Abschreibung |
+| Beleg aus Bankregel oder Stripe | am Buchungstag (Aufteilung in Netto und Steuer) |
+
+Eine Ersteinrichtung ohne festgeschriebene Rechnungen und Belege ändert die Einstellung einfach, ohne Wechsel.
+Die rechtliche Beurteilung, ab wann die Regelung gilt, nimmt Billbird nicht ab – Hilfe, keine Steuerberatung.
 
 ### Netto- und Bruttopreise
 
@@ -141,10 +163,12 @@ Siehe [Datensicherung](datensicherung.md).
   dem sie wirtschaftlich gehören. Bei einer Rechnung gilt das für die Zahlung(en) am Tag der vollständigen Zahlung;
   die Prüfliste nennt genau diesen Betrag. Ausbuchungen (Forderungsausfall) erscheinen dort nicht – es ist nichts
   geflossen.
-- **Kleinunternehmer-Einstellung:** Die EÜR rechnet mit der aktuellen Einstellung (Kleinunternehmer: brutto, sonst
-  netto mit Umsatz- und Vorsteuer). Wurden Rechnungen des Jahres mit der anderen Einstellung gestellt – etwa weil zum
-  Jahreswechsel die Kleinunternehmerregelung weggefallen ist –, warnt die Prüfliste der EÜR und das
-  Anlageverzeichnis: Vorsteuer und Anschaffungskosten der Anlagegüter wären für dieses Jahr dann falsch bewertet.
+- **Kleinunternehmer-Status:** Jedes Jahr wird mit dem Status seiner Zeiträume gerechnet (siehe
+  [Kleinunternehmer](#kleinunternehmer--19-ustg)), auch nach einem späteren Wechsel. Zahlungen auf Rechnungen als
+  Kleinunternehmer stehen brutto in der Zeile *Betriebseinnahmen als Kleinunternehmer*, die übrigen netto unter
+  *Umsatzsteuerpflichtige Betriebseinnahmen* mit eigener Zeile für die Umsatzsteuer; in einem Jahr mit Wechsel gibt
+  es beide. Passen Rechnungen des Jahres nicht zu den eingetragenen Zeiträumen (z. B. weil ein Wechsel fehlt), warnen
+  die Prüfliste der EÜR und das Anlageverzeichnis.
 - **Anlagegüter** zählen über die Abschreibung (linear monatsgenau oder Sammelposten) ab der Anschaffung, nicht bei
   Zahlung; Restbuchwerte bei Abgang. Das Anlageverzeichnis führt Billbird mit, siehe [Anlagegüter](anlagen.md).
 - **Bewirtung:** der nicht abziehbare Anteil (30 %) wird herausgerechnet.
