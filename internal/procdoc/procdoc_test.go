@@ -96,3 +96,30 @@ func TestBlocksAndPDF(t *testing.T) {
 		t.Fatalf("PDF: %v", err)
 	}
 }
+
+// Die Verfahrensdokumentation nennt die laufende Programmversion und seit wann welche Release-Version läuft.
+func TestBuildVersions(t *testing.T) {
+	env := Env{Version: "0.2.0", Released: true, Versions: []store.AppVersion{
+		{Version: "0.1.0", FirstStartedAt: "2026-12-31T23:30:00Z"}, // in Berlin schon der 1.1.2027
+		{Version: "0.2.0", FirstStartedAt: "2027-03-01T08:00:00Z"},
+	}}
+	doc := Build(answers(), settings(true), store.ProcDocFacts{}, env)
+	for _, want := range []string{
+		"Eingesetzte Programmversion beim Erstellen dieser Dokumentation: Billbird 0.2.0.", "CHANGELOG.md",
+		"- Version 0.1.0 seit 01.01.2027\n- Version 0.2.0 seit 01.03.2027\n",
+	} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("fehlt: %q", want)
+		}
+	}
+	dev := Build(answers(), settings(true), store.ProcDocFacts{}, Env{Version: "dev (1a2b3c4)"})
+	if !strings.Contains(dev, "Billbird dev (1a2b3c4) – ein Entwicklungsstand") || strings.Contains(dev, "seit ") {
+		t.Errorf("Entwicklungsstand:\n%s", dev)
+	}
+	// Absätze und Liste bleiben getrennte Blöcke
+	for _, bl := range Blocks(doc) {
+		if strings.Contains(bl.Text, "Version 0.1.0 seit") && strings.Contains(bl.Text, "vermerkt") {
+			t.Errorf("Liste mit Absatz verschmolzen: %+v", bl)
+		}
+	}
+}

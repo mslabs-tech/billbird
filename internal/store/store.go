@@ -1137,6 +1137,17 @@ CREATE TABLE small_business_changes (
 	small_business INTEGER NOT NULL CHECK (small_business IN (0, 1)),
 	created_at TEXT NOT NULL
 );
+`, `
+-- Programmversionen: wann welche Release-Version zum ersten Mal gestartet wurde (Verfahrensdokumentation; GoBD:
+-- Änderungen am eingesetzten Programm nachvollziehbar). Einträge werden nie geändert oder gelöscht.
+CREATE TABLE app_versions (
+	version TEXT PRIMARY KEY,
+	first_started_at TEXT NOT NULL
+);
+CREATE TRIGGER app_versions_no_update BEFORE UPDATE ON app_versions
+BEGIN SELECT RAISE(ABORT, 'Programmversionen sind unveränderlich'); END;
+CREATE TRIGGER app_versions_no_delete BEFORE DELETE ON app_versions
+BEGIN SELECT RAISE(ABORT, 'Programmversionen sind unveränderlich'); END;
 `}
 
 // ValidationError ist ein Eingabefehler, den der Nutzer beheben kann (HTTP 400).

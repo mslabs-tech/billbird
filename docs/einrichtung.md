@@ -97,7 +97,7 @@ Prüfen, ob die Ports belegt sind: `sudo ss -tlnp | grep -E ':(80|443) '` – ke
 ### Variante A: mitgelieferter Caddy
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d
 docker compose -f docker-compose.yml -f docker-compose.caddy.yml logs -f caddy   # warten auf „certificate obtained successfully“, dann Strg+C
 ```
 
@@ -117,7 +117,7 @@ erneuert; HTTP wird auf HTTPS umgeleitet.
 Billbird ohne Caddy starten:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 curl -s http://127.0.0.1:8080/healthz     # muss „ok“ liefern
 ```
 

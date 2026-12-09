@@ -19,6 +19,7 @@ import (
 	"golang.org/x/term"
 
 	"billbird/internal/auth"
+	"billbird/internal/buildinfo"
 	"billbird/internal/mail"
 	"billbird/internal/psd2"
 	"billbird/internal/store"
@@ -51,6 +52,7 @@ Befehle:
   billbird restore <datei.db.gz>      Backup einspielen (ersetzt ALLE Daten; der
                                  bisherige Stand wird vorher unter backups/ gesichert)
   billbird healthcheck                prüft, ob der Server antwortet (für Docker)
+  billbird version                    Programmversion anzeigen
 
 Umgebungsvariablen:
   ERP_ADDR             Adresse (Standard :8080)
@@ -81,6 +83,8 @@ func main() {
 		err = restoreCmd(args)
 	case "healthcheck":
 		err = healthcheck()
+	case "version", "--version":
+		fmt.Println("Billbird", buildinfo.String())
 	case "help", "-h", "--help":
 		usage()
 	default:
@@ -107,6 +111,10 @@ func serve() error {
 		return err
 	}
 	defer st.Close()
+	// Für die Verfahrensdokumentation: seit wann welche Release-Version läuft.
+	if err := st.RecordVersion(buildinfo.Version); err != nil {
+		return fmt.Errorf("Programmversion speichern: %w", err)
+	}
 
 	if n, _ := st.CountUsers(); n == 0 {
 		user, pw := os.Getenv("ERP_ADMIN_USER"), os.Getenv("ERP_ADMIN_PASSWORD")
@@ -201,7 +209,7 @@ func serve() error {
 		defer cancel()
 		hs.Shutdown(sctx)
 	}()
-	slog.Info("Billbird läuft", "addr", hs.Addr)
+	slog.Info("Billbird läuft", "version", buildinfo.String(), "addr", hs.Addr)
 	if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

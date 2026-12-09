@@ -87,6 +87,43 @@ unter *Settings → Security and quality* „Private vulnerability reporting“ 
 ins Leere), Secret Scanning mit Push Protection und Dependabot-Warnungen einschalten; unter *Settings → Rules* für
 `main` eine Regel anlegen, die die Pipeline („Tests“) vor dem Zusammenführen verlangt.
 
+## Releases
+
+Versionsnummern nach [Semantic Versioning](https://semver.org/lang/de/): `0.MINOR.PATCH`, solange Datenbank und API
+noch nicht als stabil gelten. **Patch** (0.1.1) nur für Fehler- und Sicherheitskorrekturen, **Minor** (0.2.0) für
+neue Funktionen, Migrationen und alles, was beim Update Aufmerksamkeit braucht. Ab 1.0.0 steigt die Major-Version
+nur, wenn Betreiber oder API-Nutzer etwas anpassen müssen.
+
+Die Version wird beim Bauen gesetzt (`-ldflags "-X billbird/internal/buildinfo.Version=0.1.0"`, im Dockerfile über
+`--build-arg VERSION=…`, lokal mit `make build VERSION=0.1.0`); ohne Angabe heißt sie `dev`. Beim Start trägt
+`serve` jede neue Release-Version in die Tabelle `app_versions` ein (unveränderlich), die Verfahrensdokumentation
+führt sie auf.
+
+**Änderungsprotokoll:** [`CHANGELOG.md`](../CHANGELOG.md) auf Deutsch, für Betreiber und Nutzer geschrieben (nicht
+die Commit-Messages). Jede Änderung, die man im Betrieb merkt, kommt im selben Commit unter „Unveröffentlicht“ –
+in die Abschnitte Neu, Geändert, Behoben, Sicherheit und, wenn beim Update etwas zu tun ist, Hinweise zum Update.
+
+**Release veröffentlichen:**
+
+1. In `CHANGELOG.md` „Unveröffentlicht“ in `## [0.2.0] – JJJJ-MM-TT` umbenennen und darüber ein neues, leeres
+   „Unveröffentlicht“ anlegen.
+2. In `docker-compose.yml` die Standardversion anheben: `${BILLBIRD_VERSION:-0.2.0}`.
+3. Prüfen: `.github/release-check.sh 0.2.0` (zeigt den Text des Releases) und `make test`
+   (`TestComposeVersionInChangelog` prüft, dass beides zusammenpasst). Committen und pushen.
+4. Taggen und pushen: `git tag -a v0.2.0 -m "Billbird 0.2.0" && git push origin v0.2.0`.
+
+Der Tag startet `.github/workflows/release.yml`: alle Tests wie in `test.yml`, dann `release-check.sh`, dann das
+Docker-Image für amd64 und arm64 mit SBOM und Herkunftsnachweis (`gh attestation verify
+oci://ghcr.io/mslabs-tech/billbird:0.2.0 --repo mslabs-tech/billbird`), Tags `0.2.0`, `0.2` und `latest`
+(Vorabversionen wie `0.2.0-rc.1` nur mit ihrer eigenen Nummer), zuletzt das GitHub-Release mit dem Abschnitt aus
+dem Änderungsprotokoll. Scheitert ein Schritt, wird nichts veröffentlicht, was danach kommt; nach der Korrektur das
+Tag löschen und neu setzen, solange noch kein Release erschienen ist – ein veröffentlichtes Release nie ändern,
+sondern eine neue Patch-Version herausgeben.
+
+**Einmalig auf GitHub:** Nach dem ersten Release das Paket unter *Packages → billbird → Package settings* auf
+**Public** stellen (sonst kann niemand das Image ohne Anmeldung laden) und *Settings → General → Releases →
+Enable release immutability* einschalten.
+
 ## Dokumentation
 
 Jede Änderung, die Nutzer oder Betreiber betrifft, wird im selben Commit dokumentiert:

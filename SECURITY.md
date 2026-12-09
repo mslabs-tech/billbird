@@ -19,8 +19,9 @@ Sicherheitshinweis.
 
 ## Unterstützte Versionen
 
-Es gibt noch keine Versionsnummern. Korrekturen erscheinen auf dem Zweig `main`; bitte immer den aktuellen Stand
-betreiben ([Aktualisieren](docs/installation.md#aktualisieren)).
+Sicherheitskorrekturen erscheinen als neue Version für die jeweils neueste Minor-Version (z. B. 0.1.1 für 0.1.x),
+mit Hinweis im [Änderungsprotokoll](CHANGELOG.md) unter **Sicherheit**. Bitte immer die neueste Version betreiben
+([Aktualisieren](docs/installation.md#aktualisieren)); ältere Versionen erhalten keine Korrekturen.
 
 ## Was dazugehört
 

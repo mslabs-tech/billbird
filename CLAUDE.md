@@ -30,6 +30,9 @@ Es geht um Geld und Steuern – Fehler sind nicht erlaubt. Für jede Änderung g
   Ereignissen und Antwortcodes; jede Umgebungsvariable in `docs/konfiguration.md` (`cmd/billbird/docs_test.go` prüft das
   und alle Links). Die Doku beschreibt das tatsächliche Verhalten – nach dem Schreiben gegen den Code prüfen.
   README bleibt kurz und verweist ins Handbuch. Regeln im Detail: `docs/entwicklung.md`.
+- **Änderungsprotokoll** (`CHANGELOG.md`, im selben Commit): Alles, was Betreiber oder Nutzer merken, unter
+  „Unveröffentlicht“ eintragen (Neu/Geändert/Behoben/Sicherheit, ggf. Hinweise zum Update). Releases nur über ein
+  Tag `vX.Y.Z` nach dem Ablauf in `docs/entwicklung.md#releases`.
 - **Funktionsübersicht immer aktuell halten** (`docs/funktionsuebersicht.md`, im selben Commit): Sie ist die
   vollständige Liste dessen, was umgesetzt ist und was noch fehlt (Stand ✅/🟡/❌/➖, Wichtigkeit, Aufwand, Notiz).
   Jede neue oder geänderte Funktion dort eintragen bzw. den Stand anpassen; Teilumsetzungen als 🟡 mit dem, was

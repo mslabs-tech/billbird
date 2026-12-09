@@ -5,8 +5,10 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 ARG TARGETOS TARGETARCH
+# Versionsnummer für Releases (z. B. 0.1.0), gesetzt von der Release-Pipeline; selbst gebaut: "dev"
+ARG VERSION=dev
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags="-s -w" -o /out/billbird ./cmd/billbird \
+    go build -trimpath -ldflags="-s -w -X billbird/internal/buildinfo.Version=${VERSION}" -o /out/billbird ./cmd/billbird \
  && mkdir -p /out/data
 
 # Minimales Image: nur das statische Binary, keine Shell, läuft nicht als root.

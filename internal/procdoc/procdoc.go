@@ -66,6 +66,9 @@ type Env struct {
 	BankAPI     bool
 	BankSyncH   int
 	Stripe      bool
+	Version     string             // laufende Programmversion, z. B. "0.1.0" oder "dev (1a2b3c4)"
+	Released    bool               // Version ist eine Release-Version
+	Versions    []store.AppVersion // eingesetzte Release-Versionen mit erstem Start
 }
 
 // Build erzeugt den Text. Format: "# " Titel, "## " Abschnitt, "### " Unterabschnitt,
@@ -153,6 +156,24 @@ func Build(a Answers, s store.Settings, f store.ProcDocFacts, env Env) string {
 	p(`Rechnungen, Belege, Bankumsätze und die Einnahmen-Überschuss-Rechnung werden mit Billbird geführt, einer selbst
 		betriebenen Webanwendung. Alle Daten einschließlich der Rechnungsdokumente (PDF und E-Rechnung) und der Belegdateien
 		liegen in einer einzigen SQLite-Datenbank; neben der Datenbank werden keine Dateien abgelegt.`)
+	if env.Released {
+		p("Eingesetzte Programmversion beim Erstellen dieser Dokumentation: Billbird %s. Die Änderungen je Version "+
+			"beschreibt das Änderungsprotokoll (CHANGELOG.md) im Quelltext von Billbird.", env.Version)
+	} else if env.Version != "" {
+		p("Eingesetzte Programmversion beim Erstellen dieser Dokumentation: Billbird %s – ein Entwicklungsstand "+
+			"ohne Versionsnummer, kein veröffentlichtes Release.", env.Version)
+	}
+	if len(env.Versions) > 0 {
+		p("Billbird vermerkt beim Start jede neue Release-Version mit dem Zeitpunkt ihres ersten Starts (nicht änderbar):")
+		for _, v := range env.Versions {
+			started := v.FirstStartedAt
+			if t, err := time.Parse(time.RFC3339, v.FirstStartedAt); err == nil {
+				started = t.In(store.Loc).Format("02.01.2006")
+			}
+			li("Version %s seit %s", v.Version, started)
+		}
+		b.WriteString("\n")
+	}
 	h(3, "2.2 Betrieb")
 	user(a.Hosting)
 	h(3, "2.3 Zugriffsschutz")

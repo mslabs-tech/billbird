@@ -76,9 +76,12 @@ zeigt. Billbird bringt Caddy mit, der das HTTPS-Zertifikat von Let's Encrypt sel
 ```bash
 git clone https://github.com/mslabs-tech/billbird.git billbird && cd billbird
 cp .env.example .env           # ERP_BASE_URL und BILLBIRD_DOMAIN eintragen
-docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d
 docker compose exec billbird billbird user add admin
 ```
+
+`docker compose` lädt das fertige Image `ghcr.io/mslabs-tech/billbird` in der Version, die zum ausgecheckten Stand
+gehört. Was sich je Version ändert, steht im [Änderungsprotokoll](CHANGELOG.md).
 
 Dann `https://billbird.example.de` öffnen, anmelden und die Zwei-Faktor-Anmeldung einrichten.
 

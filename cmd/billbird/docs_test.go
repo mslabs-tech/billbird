@@ -38,7 +38,7 @@ func TestEnvVarsDocumented(t *testing.T) {
 // Links zwischen den Doku-Seiten müssen auf vorhandene Dateien und Überschriften zeigen.
 func TestDocLinks(t *testing.T) {
 	pages, _ := filepath.Glob("../../docs/*.md")
-	pages = append(pages, "../../README.md", "../../SECURITY.md", "../../CONTRIBUTING.md")
+	pages = append(pages, "../../README.md", "../../SECURITY.md", "../../CONTRIBUTING.md", "../../CHANGELOG.md")
 	link := regexp.MustCompile(`\]\(([^)\s]+)\)`)
 	for _, p := range pages {
 		src, err := os.ReadFile(p)
@@ -125,5 +125,29 @@ func TestComposePassesEnvVars(t *testing.T) {
 		if !regexp.MustCompile(`(?m)^\s+` + v + `: \$\{` + v + `:-`).Match(compose) {
 			t.Errorf("docker-compose.yml reicht %s nicht aus der .env durch (Zeile „%s: ${%s:-}“ fehlt)", v, v, v)
 		}
+	}
+}
+
+// Die Version, die docker-compose.yml standardmäßig lädt, muss im Änderungsprotokoll stehen (sonst scheitert das
+// Release, siehe .github/release-check.sh).
+func TestComposeVersionInChangelog(t *testing.T) {
+	compose, err := os.ReadFile("../../docker-compose.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`ghcr\.io/mslabs-tech/billbird:\$\{BILLBIRD_VERSION:-([0-9A-Za-z.-]+)\}`).FindSubmatch(compose)
+	if m == nil {
+		t.Fatal("docker-compose.yml: Image mit ${BILLBIRD_VERSION:-<version>} fehlt")
+	}
+	changelog, err := os.ReadFile("../../CHANGELOG.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	head := regexp.MustCompile(`(?m)^## \[` + regexp.QuoteMeta(string(m[1])) + `\] – \d{4}-\d{2}-\d{2}$`)
+	if !head.Match(changelog) {
+		t.Errorf("CHANGELOG.md: Abschnitt für Version %s fehlt", m[1])
+	}
+	if !strings.Contains(string(changelog), "## [Unveröffentlicht]") {
+		t.Error("CHANGELOG.md: Abschnitt „Unveröffentlicht“ fehlt")
 	}
 }

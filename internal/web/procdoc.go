@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"billbird/internal/buildinfo"
 	"billbird/internal/procdoc"
 	"billbird/internal/store"
 )
@@ -19,6 +20,8 @@ func (s *Server) procdocEnv() procdoc.Env {
 		MailEnabled: s.cfg.Mail.Enabled(),
 		BankAPI:     s.cfg.Bank != nil,
 		BankSyncH:   int(s.cfg.BankSyncEvery.Hours()),
+		Version:     buildinfo.String(),
+		Released:    buildinfo.Released(),
 	}
 }
 
@@ -31,7 +34,11 @@ func (s *Server) procdocBuild(a procdoc.Answers) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return procdoc.Build(a, settings, facts, s.procdocEnv()), nil
+	env := s.procdocEnv()
+	if env.Versions, err = s.st.Versions(); err != nil {
+		return "", err
+	}
+	return procdoc.Build(a, settings, facts, env), nil
 }
 
 func (s *Server) procdocPage(w http.ResponseWriter, r *http.Request, rs *reqState) error {

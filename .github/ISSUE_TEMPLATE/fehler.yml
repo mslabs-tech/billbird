@@ -35,7 +35,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Commit oder Datum des Standes, z. B. aus `git log -1 --format='%h %cs'`
+      description: Anzeige unter **Konto** oder `docker compose exec billbird billbird version`, z. B. 0.1.0
     validations:
       required: true
   - type: dropdown

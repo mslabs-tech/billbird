@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"billbird/internal/buildinfo"
 	"billbird/internal/invoice"
 	"billbird/internal/mail"
 	"billbird/internal/money"
@@ -689,6 +690,7 @@ func (s *Server) parseTemplates() error {
 		"ints":         func(v ...int) []int { return v },
 		"bytes":        humanBytes,
 		"assetVersion": func() string { return assetVersion },
+		"appVersion":   buildinfo.String,
 		// pct: Anteil a an b als „23 %“
 		"pct": func(a, b int64) string {
 			if b == 0 {

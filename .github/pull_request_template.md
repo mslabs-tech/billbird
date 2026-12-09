@@ -11,4 +11,5 @@ Regeln im Detail: [docs/entwicklung.md](https://github.com/mslabs-tech/billbird/
 - [ ] Schemaänderungen nur als neue Migration am Ende von `migrations`
 - [ ] Neue Seiten/Formulare mit Login- und CSRF-Prüfung; kein Inline-JS/-CSS; keine Inhalte von fremden Servern
 - [ ] Handbuch in `docs/` und `docs/funktionsuebersicht.md` im selben Pull Request angepasst
+- [ ] `CHANGELOG.md` unter „Unveröffentlicht“ ergänzt (alles, was Betreiber oder Nutzer merken; mit Hinweisen zum Update, falls nötig)
 - [ ] Keine echten Daten oder Geheimnisse im Diff (Namen, Adressen, IBANs, Steuernummern, Exporte, Schlüssel)

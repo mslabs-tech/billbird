@@ -9,6 +9,7 @@ on:
   schedule:
     - cron: "17 5 * * 1" # wöchentlich: neue Schwachstellen in unveränderten Abhängigkeiten finden
   workflow_dispatch:
+  workflow_call: # von der Release-Pipeline vor dem Veröffentlichen
 
 permissions:
   contents: read

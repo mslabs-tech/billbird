@@ -135,6 +135,10 @@ Die GoBD verlangen eine Beschreibung, wie die Buchhaltung organisiert ist. Billb
   ergänzt du im Formular. Pflichtfelder sind markiert.
 - Jede gespeicherte Fassung ist eine eigene, unveränderliche **Version** mit Gültigkeitsdatum und als PDF abrufbar.
   Ändert sich etwas (neuer Server, Stripe angebunden), eine neue Fassung speichern.
+- Die eingesetzte **Programmversion** von Billbird steht im Abschnitt „Eingesetzte Systeme“, zusammen mit allen
+  Versionen, die seit dem Einsatz liefen, und dem Datum ihres ersten Starts (Billbird vermerkt das beim Start,
+  unveränderlich). Nach einem Update deshalb eine neue Fassung speichern; was sich geändert hat, steht im
+  [Änderungsprotokoll](../CHANGELOG.md).
 
 Die Angaben stehen nur in deiner Datenbank. Aufbewahrung: 10 Jahre.
 

@@ -9,7 +9,7 @@ Caddy oder einem vorhandenen nginx/Apache, Prüfen, Fehlersuche – steht unter
 ```bash
 git clone https://github.com/mslabs-tech/billbird.git billbird && cd billbird
 cp .env.example .env          # ERP_BASE_URL und BILLBIRD_DOMAIN eintragen
-docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d --build   # mit automatischem HTTPS
+docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d   # mit automatischem HTTPS
 docker compose exec billbird billbird user add admin       # Passwort wird abgefragt (mindestens 12 Zeichen)
 ```
 
@@ -87,21 +87,57 @@ Im Container aufrufen mit `docker compose exec billbird billbird <befehl>`:
 | `backup <datei.db.gz>` | Backup schreiben, siehe [Datensicherung](datensicherung.md) |
 | `restore <datei.db.gz>` | Backup einspielen |
 | `healthcheck` | prüft, ob der Server antwortet (für den Docker-Healthcheck) |
+| `version` | Programmversion anzeigen (auch unter **Konto** in der Oberfläche) |
+
+## Versionen
+
+Billbird hat Versionsnummern nach dem Muster `0.1.0`. Jede Version gibt es als fertiges Docker-Image
+`ghcr.io/mslabs-tech/billbird:<version>` für amd64 und arm64, mit Herkunftsnachweis von GitHub. Was sich je Version
+ändert und was beim Update zu beachten ist, steht im [Änderungsprotokoll](../CHANGELOG.md); neue Versionen erscheinen
+unter *Releases* auf GitHub (Benachrichtigung: *Watch → Custom → Releases*). Billbird selbst fragt nicht nach
+Updates – es lädt keine Daten von fremden Servern.
+
+Die laufende Version zeigen **Konto** und `docker compose exec billbird billbird version`. Beim Start vermerkt
+Billbird jede neue Version mit Datum; die [Verfahrensdokumentation](rechtliches.md#verfahrensdokumentation) führt sie
+auf.
+
+`docker-compose.yml` lädt standardmäßig die Version, die zum ausgecheckten Stand gehört – nach `git pull` also die
+neueste. Um bei einer Version zu bleiben, sie in der `.env` festhalten (siehe [Konfiguration](konfiguration.md)):
+
+```bash
+BILLBIRD_VERSION=0.1.0
+```
 
 ## Aktualisieren
 
+1. Im [Änderungsprotokoll](../CHANGELOG.md) die **Hinweise zum Update** aller Versionen seit der laufenden lesen.
+2. Backup anlegen, neuen Stand holen und neu starten:
+
 ```bash
 docker compose exec billbird billbird backup /data/backups/vor-update-$(date +%F).db.gz
-git pull
-docker compose up -d --build      # mit Caddy: dieselben -f-Angaben wie beim Start (oder COMPOSE_FILE in der .env)
+git pull                          # bzw. BILLBIRD_VERSION in der .env anheben
+docker compose pull
+docker compose up -d              # mit Caddy: dieselben -f-Angaben wie beim Start (oder COMPOSE_FILE in der .env)
+docker compose exec billbird billbird version
 ```
 
 Änderungen am Datenbankschema werden beim Start automatisch nachgezogen. Festgeschriebene Rechnungen, PDFs und
-E-Rechnungen bleiben dabei unverändert.
+E-Rechnungen bleiben dabei unverändert. Eine ältere Version lässt sich danach nicht mehr mit derselben Datenbank
+starten – zurück geht es nur mit dem Backup von vor dem Update ([Datensicherung](datensicherung.md)).
+
+**Selbst bauen statt das fertige Image laden** (z. B. mit eigenen Änderungen): `docker-compose.build.yml` dazunehmen.
+Die Version heißt dann `dev`.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+**Vor Version 0.1.0 wurde immer selbst gebaut** (`up -d --build`). Mit dem ersten `git pull` danach lädt
+`docker compose up -d` das fertige Image; das Datenvolume bleibt dasselbe.
 
 **Von einer Version vor der Umbenennung in Billbird:** Dienst und Container heißen jetzt `billbird` statt `erp`
 bzw. `my-erp`, das Programm im Container `billbird`. Datenbankdatei (`erp.db`), Volume (`erp-data`) und die
-Umgebungsvariablen (`ERP_…`) heißen unverändert. Beim Aktualisieren `docker compose up -d --build --remove-orphans`
+Umgebungsvariablen (`ERP_…`) heißen unverändert. Beim Aktualisieren `docker compose up -d --remove-orphans`
 verwenden, damit der alte Container entfernt wird, und das Verzeichnis mit der `docker-compose.yml` nicht umbenennen –
 Docker Compose leitet den Namen des Volumes davon ab. Sitzungen und API-Schlüssel bleiben gültig.
 
