@@ -72,7 +72,9 @@ Aufstellung zeigt nur Beträge.
   mindern); Positionsrabatte gehen. Hat das Angebot einen Gesamtrabatt, wird er in der Schlussrechnung als Rabatt je
   Position übernommen – dabei können sich gegenüber dem Angebot Rundungscents ergeben. Haben die Positionen schon
   eigene Rabatte, lässt sich die Schlussrechnung nicht automatisch erzeugen; dann von Hand anlegen.
-- Die Abzüge dürfen den Betrag der Schlussrechnung nicht übersteigen; ein Zahlbetrag von 0,00 € ist möglich.
+- Die Abzüge dürfen den Betrag der Schlussrechnung nicht übersteigen; ein Zahlbetrag von 0,00 € ist möglich. Eine
+  Schlussrechnung über 0,00 € ist mit dem Festschreiben erledigt (Status *bezahlt* zum Rechnungsdatum, ohne Zahlung
+  und ohne Zahlungsvermerk auf dem Beleg); sie wird weder überfällig noch gemahnt.
 - **Stornieren:** Eine abgezogene Abschlagsrechnung lässt sich erst stornieren, wenn die Schlussrechnung storniert
   ist. Das Storno der Schlussrechnung kehrt auch die Abzugspositionen um; die Abschläge sind danach wieder frei für
   eine neue Schlussrechnung.

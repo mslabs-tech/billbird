@@ -684,6 +684,12 @@ func finalizeTx(tx *sql.Tx, inv *Invoice, render Renderer, out **Invoice) error 
 	}
 	snap, _ := json.Marshal(seller)
 	inv.SellerSnapshot = string(snap)
+	// Nichts zu zahlen (z. B. Schlussrechnung, deren Abschläge alles abdecken): erledigt am Rechnungsdatum –
+	// sonst bliebe sie für immer offen, würde überfällig und gemahnt. Erst nach dem Rendern, damit der Beleg
+	// keinen Zahlungsvermerk trägt.
+	if inv.Kind == "invoice" && inv.GrossCents == 0 && inv.PaidAt == "" {
+		inv.PaidAt = inv.IssueDate
+	}
 	inv.Status = "open"
 	if inv.PaidAt != "" || inv.Kind == "cancellation" {
 		inv.Status = "paid"
@@ -827,6 +833,9 @@ func (s *Store) SetPaid(id int64, date string) error {
 		var n int
 		var pid int64
 		tx.QueryRow("SELECT COUNT(*), COALESCE(MAX(id),0) FROM invoice_payments WHERE invoice_id = ?", id).Scan(&n, &pid)
+		if n == 0 {
+			return invalidf("auf diese Rechnung ist nichts zu zahlen")
+		}
 		if n != 1 {
 			return invalidf("die Rechnung wurde in mehreren Teilen bezahlt – bitte die einzelnen Zahlungen ändern")
 		}

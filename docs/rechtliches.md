@@ -138,7 +138,13 @@ Siehe [Datensicherung](datensicherung.md).
 - **Forderungsausfall:** Ein uneinbringlicher Rest wird ausgebucht, ist aber nie geflossen und ändert die EÜR
   nicht; die Umsatzsteuer darauf wird nach § 17 Abs. 2 Nr. 1 UStG berichtigt (siehe [Forderungsausfall](forderungsausfall.md)).
 - **10-Tage-Regel:** Regelmäßig wiederkehrende Zahlungen vom 22.12. bis 10.01. lassen sich dem Jahr zuordnen, zu
-  dem sie wirtschaftlich gehören.
+  dem sie wirtschaftlich gehören. Bei einer Rechnung gilt das für die Zahlung(en) am Tag der vollständigen Zahlung;
+  die Prüfliste nennt genau diesen Betrag. Ausbuchungen (Forderungsausfall) erscheinen dort nicht – es ist nichts
+  geflossen.
+- **Kleinunternehmer-Einstellung:** Die EÜR rechnet mit der aktuellen Einstellung (Kleinunternehmer: brutto, sonst
+  netto mit Umsatz- und Vorsteuer). Wurden Rechnungen des Jahres mit der anderen Einstellung gestellt – etwa weil zum
+  Jahreswechsel die Kleinunternehmerregelung weggefallen ist –, warnt die Prüfliste der EÜR und das
+  Anlageverzeichnis: Vorsteuer und Anschaffungskosten der Anlagegüter wären für dieses Jahr dann falsch bewertet.
 - **Anlagegüter** zählen über die Abschreibung (linear monatsgenau oder Sammelposten) ab der Anschaffung, nicht bei
   Zahlung; Restbuchwerte bei Abgang. Das Anlageverzeichnis führt Billbird mit, siehe [Anlagegüter](anlagen.md).
 - **Bewirtung:** der nicht abziehbare Anteil (30 %) wird herausgerechnet.

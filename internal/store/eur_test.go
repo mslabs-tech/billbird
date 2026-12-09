@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -194,5 +195,35 @@ func TestEURCancellationUnpaid(t *testing.T) {
 	e, _ := st.EUR("2026", false)
 	if e.IncomeTotal != 0 || e.OpenRefunds != 0 || e.UnpaidInvoices != 0 {
 		t.Errorf("EÜR: %d, offene Erstattungen %d, offene Rechnungen %d", e.IncomeTotal, e.OpenRefunds, e.UnpaidInvoices)
+	}
+}
+
+// Wechsel von Kleinunternehmer zu Regelbesteuerung zum Jahreswechsel: Die EÜR des Vorjahres wird mit der
+// aktuellen Einstellung gerechnet – das muss als Hinweis sichtbar sein, nicht still abweichen.
+func TestEURModeMismatch(t *testing.T) {
+	st := invoiceStore(t, true)
+	paidInvoice(t, st, true, "2025-06-02", "2025-06-10", 50000, 1900)
+	e, _ := st.EUR("2025", true)
+	if e.ModeMismatch != 0 {
+		t.Errorf("gleiche Einstellung: %d", e.ModeMismatch)
+	}
+	set, _ := st.Settings()
+	set.SmallBusiness = false
+	if err := st.SaveSettings(set); err != nil {
+		t.Fatal(err)
+	}
+	paidInvoice(t, st, false, "2026-01-05", "2026-01-10", 10000, 1900)
+	if e, _ := st.EUR("2025", false); e.ModeMismatch != 1 {
+		t.Errorf("2025 nach Wechsel: %d", e.ModeMismatch)
+	}
+	if e, _ := st.EUR("2026", false); e.ModeMismatch != 0 {
+		t.Errorf("2026: %d", e.ModeMismatch)
+	}
+	reg, err := st.AssetRegister("2025", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reg.Notes) != 1 || !strings.Contains(reg.Notes[0], "anderer Kleinunternehmer-Einstellung") {
+		t.Errorf("Anlageverzeichnis: %v", reg.Notes)
 	}
 }

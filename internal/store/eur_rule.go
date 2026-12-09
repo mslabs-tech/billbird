@@ -98,18 +98,23 @@ func (s *Store) tenDayCases(year string, receipts []Receipt, cats map[string]Cat
 	type inv struct {
 		id                       int64
 		number, name, paid, eurY string
-		gross, net               int64
+		amount                   int64
 		recurring                bool
 	}
 	var invs []inv
-	rows, err := s.db.Query(`SELECT id, number, cust_name, paid_at, eur_year, gross_cents, net_cents, recurring_id IS NOT NULL FROM invoices
-		WHERE finalized_at IS NOT NULL AND paid_at IS NOT NULL AND kind = 'invoice'`)
+	// Betrag: die Zahlungen am Tag der vollständigen Zahlung – nur für sie gilt ein abweichendes EÜR-Jahr
+	// (paymentsInYear). Ohne Zahlung an diesem Tag (Forderungsausfall, Skonto-Abzug, 0-€-Rechnung) ist
+	// dort nichts geflossen, also auch nichts zuzuordnen.
+	rows, err := s.db.Query(`SELECT * FROM (SELECT i.id, i.number, i.cust_name, i.paid_at, i.eur_year,
+		COALESCE((SELECT SUM(p.amount_cents) FROM invoice_payments p WHERE p.invoice_id = i.id AND p.paid_on = substr(i.paid_at,1,10)), 0) AS amount,
+		i.recurring_id IS NOT NULL FROM invoices i
+		WHERE i.finalized_at IS NOT NULL AND i.paid_at IS NOT NULL AND i.kind = 'invoice') WHERE amount <> 0`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var i inv
-		if err := rows.Scan(&i.id, &i.number, &i.name, &i.paid, &i.eurY, &i.gross, &i.net, &i.recurring); err != nil {
+		if err := rows.Scan(&i.id, &i.number, &i.name, &i.paid, &i.eurY, &i.amount, &i.recurring); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -155,7 +160,7 @@ func (s *Store) tenDayCases(year string, receipts []Receipt, cats map[string]Cat
 		if !ok || !(i.recurring || regular("i:"+learnName(i.name))) {
 			continue
 		}
-		c.Kind, c.ID, c.Label, c.Cents = "invoice", i.id, i.number+" "+i.name, i.gross
+		c.Kind, c.ID, c.Label, c.Cents = "invoice", i.id, i.number+" "+i.name, i.amount
 		out = append(out, c)
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].PaidAt < out[b].PaidAt })

@@ -39,6 +39,7 @@ type EUR struct {
 	OpenBankTx     int       // nicht zugeordnete Buchungen im Jahr
 	UnpaidInvoices int       // offene Rechnungen mit Datum im Jahr (noch kein Zufluss)
 	OpenRefunds    int       // Stornos bezahlter Rechnungen ohne Erstattungsdatum (noch kein Abfluss)
+	ModeMismatch   int       // Rechnungen des Jahres mit anderer Kleinunternehmer-Einstellung als smallBusiness
 	ReceiptsNoFile int
 	InvoiceCount   int
 	ReceiptCount   int
@@ -238,11 +239,23 @@ func (s *Store) EUR(year string, smallBusiness bool) (*EUR, error) {
 	}
 	s.db.QueryRow("SELECT COUNT(*) FROM bank_transactions WHERE status = 'new' AND substr(booking_date,1,4) = ?", year).Scan(&e.OpenBankTx)
 	s.db.QueryRow("SELECT COUNT(*) FROM invoices WHERE status = 'open' AND kind = 'invoice' AND substr(issue_date,1,4) = ?", year).Scan(&e.UnpaidInvoices)
+	// Die EÜR rechnet mit der aktuellen Kleinunternehmer-Einstellung. Wurde im Jahr anders fakturiert, hat sie
+	// sich seitdem geändert – dann stimmen Vorsteuer und AfA-Basis nicht (Hinweis statt stiller Abweichung).
+	e.ModeMismatch = s.smallBusinessMismatch(year, smallBusiness)
 	// offene Erstattungen ab dem Jahr, in dem die stornierte Rechnung bezahlt wurde
 	s.db.QueryRow(`SELECT COUNT(*) FROM invoices i JOIN invoices o ON o.id = i.cancels_id
 		WHERE i.status = 'open' AND i.kind = 'cancellation'
 		AND substr((SELECT MIN(p.paid_on) FROM invoice_payments p WHERE p.invoice_id = o.id),1,4) <= ?`, year).Scan(&e.OpenRefunds)
 	return e, nil
+}
+
+// smallBusinessMismatch zählt die festgeschriebenen Rechnungen (ohne Stornos) mit Rechnungsdatum im Jahr, die
+// mit anderer Kleinunternehmer-Einstellung als smallBusiness gestellt wurden.
+func (s *Store) smallBusinessMismatch(year string, smallBusiness bool) int {
+	var n int
+	s.db.QueryRow(`SELECT COUNT(*) FROM invoices WHERE finalized_at IS NOT NULL AND kind = 'invoice'
+		AND substr(issue_date,1,4) = ? AND small_business <> ?`, year, smallBusiness).Scan(&n)
+	return n
 }
 
 type eurPayment struct {

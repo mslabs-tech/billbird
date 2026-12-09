@@ -1,6 +1,9 @@
 package money
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestParse(t *testing.T) {
 	cases := map[string]int64{
@@ -283,5 +286,49 @@ func TestTotalsGrossDiscount(t *testing.T) {
 	// ohne Rabatt unverändert wie bisher
 	if n, tx, _, _ := TotalsGross([]Line{{1000, 11905, 1900, 0}}, false, 0); n != 10004 || tx != 1901 {
 		t.Errorf("ohne Rabatt: %d/%d", n, tx)
+	}
+}
+
+// API-Eingaben ohne Rundung: lange Zahlen dürfen nicht intern überlaufen und dann als
+// falscher Betrag oder mit irreführender Meldung enden.
+func TestParseDecimalExactLimits(t *testing.T) {
+	for in, want := range map[string]int64{
+		"12.30": 1230, "-0.01": -1, "0.10000": 10, "999999999999999.99": 99999999999999999, "007.5": 750,
+		"100000000000": 10000000000000, // lief früher intern über („zu viele Nachkommastellen“)
+	} {
+		if got, err := ParseDecimalExact(in, 2); err != nil || got != want {
+			t.Errorf("ParseDecimalExact(%q) = %d, %v; erwartet %d", in, got, err, want)
+		}
+	}
+	if _, err := ParseDecimalExact("1.005", 2); !errors.Is(err, ErrPrecision) {
+		t.Errorf("1.005: %v, erwartet ErrPrecision", err)
+	}
+	// mehr als 15 Stellen vor dem Komma: ungültig statt übergelaufen
+	for _, bad := range []string{"99999999999999999", "100000000000000000.5", "92233720368547758.07"} {
+		if v, err := ParseDecimalExact(bad, 2); !errors.Is(err, ErrInvalid) {
+			t.Errorf("ParseDecimalExact(%q) = %d, %v; erwartet ErrInvalid", bad, v, err)
+		}
+	}
+	// Mengen (3 Nachkommastellen): 15 Stellen davor gehen, 16 nicht
+	if v, err := ParseDecimalExact("123456789012345.678", 3); err != nil || v != 123456789012345678 {
+		t.Errorf("Menge: %d, %v", v, err)
+	}
+	if _, err := ParseDecimalExact("1234567890123456", 3); !errors.Is(err, ErrInvalid) {
+		t.Errorf("Menge zu lang: %v", err)
+	}
+}
+
+// Doppeltes Minus („-12,00-“) ist kein Betrag, sondern ein Tippfehler.
+func TestParseDoubleSign(t *testing.T) {
+	for _, bad := range []string{"-12,00-", "-5-"} {
+		if v, err := Parse(bad, 2); err == nil {
+			t.Errorf("Parse(%q) = %d, sollte fehlschlagen", bad, v)
+		}
+		if v, err := ParseGerman(bad, 2); err == nil {
+			t.Errorf("ParseGerman(%q) = %d, sollte fehlschlagen", bad, v)
+		}
+	}
+	if v, err := ParseGerman("12,00-", 2); err != nil || v != -1200 {
+		t.Errorf("12,00-: %d, %v", v, err)
 	}
 }

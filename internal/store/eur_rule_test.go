@@ -161,3 +161,35 @@ func TestReceiptValidate(t *testing.T) {
 		t.Errorf("gespeichert: %d", len(rs))
 	}
 }
+
+// Hinweise zur 10-Tage-Regel nennen nur tatsächlich geflossene Beträge: bei Teilzahlung nur die Zahlung am Tag
+// der vollständigen Zahlung (nur sie wird verschoben), Ausbuchungen (nichts geflossen) gar nicht.
+func TestTenDayCasesOnlyPayments(t *testing.T) {
+	st := invoiceStore(t, false)
+	// derselbe Kunde in drei Monaten → regelmäßig
+	for _, d := range []string{"2025-09-01", "2025-10-01", "2025-11-02"} {
+		paidInvoice(t, st, false, d, d, 10000, 1900)
+	}
+	part := paidInvoice(t, st, false, "2025-12-01", "", 100000, 1900) // 1.190,00
+	pay(t, st, part.ID, "2025-12-10", 90000)
+	pay(t, st, part.ID, "2026-01-04", 29000)
+	bad := paidInvoice(t, st, false, "2025-12-01", "", 10000, 1900)
+	if _, err := st.WriteOff(bad.ID, "2025-12-28", "Insolvenz"); err != nil {
+		t.Fatal(err)
+	}
+	e, err := st.EUR("2025", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(e.TenDay) != 1 || e.TenDay[0].ID != part.ID || e.TenDay[0].Cents != 29000 || e.TenDay[0].PaidAt != "2026-01-04" {
+		t.Fatalf("Hinweise: %+v", e.TenDay)
+	}
+	// Zuordnung zu 2025 verschiebt genau diese 290,00 (netto 243,70 + USt 46,30)
+	if err := st.SetInvoiceEURYear(part.ID, "2025"); err != nil {
+		t.Fatal(err)
+	}
+	e26, _ := st.EUR("2026", false)
+	if e26.IncomeTotal != 0 {
+		t.Errorf("2026: %d", e26.IncomeTotal)
+	}
+}

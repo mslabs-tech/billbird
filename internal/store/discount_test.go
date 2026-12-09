@@ -102,3 +102,33 @@ func TestRecurringDiscount(t *testing.T) {
 		t.Error("Vorlage mit 100,01 %")
 	}
 }
+
+// Vorlagen werden beim Speichern wie Rechnungen geprüft: Was später keine gültige Rechnung ergäbe, wird gleich
+// abgelehnt statt beim monatlichen Lauf still zu scheitern.
+func TestRecurringValidatesItems(t *testing.T) {
+	st := invoiceStore(t, false)
+	c := &Customer{Name: "Kunde GmbH"}
+	if err := st.CreateCustomer(c); err != nil {
+		t.Fatal(err)
+	}
+	for name, it := range map[string]Item{
+		"Menge 0":       {Description: "A", QtyMilli: 0, PriceCents: 100, RateBP: 1900},
+		"Preis zu groß": {Description: "A", QtyMilli: 1000, PriceCents: MaxPriceCents + 1, RateBP: 1900},
+		"Menge zu groß": {Description: "A", QtyMilli: MaxQtyMilli + 1, PriceCents: 1, RateBP: 1900},
+		"negativ":       {Description: "A", QtyMilli: 1000, PriceCents: -100, RateBP: 1900},
+		"Steuersatz":    {Description: "A", QtyMilli: 1000, PriceCents: 100, RateBP: 10001},
+		"ohne Leistung": {Description: " ", QtyMilli: 1000, PriceCents: 100, RateBP: 1900},
+	} {
+		r := &Recurring{Name: "Wartung", Active: true, CustomerID: c.ID, IntervalMonths: 1, NextDate: "2027-01-01", Period: "none",
+			Items: []Item{it}}
+		if err := st.SaveRecurring(r); err == nil {
+			t.Errorf("%s: gespeichert", name)
+		}
+	}
+	// Gutschrift-Position in einer insgesamt positiven Vorlage ist in Ordnung
+	r := &Recurring{Name: "Wartung", Active: true, CustomerID: c.ID, IntervalMonths: 1, NextDate: "2027-01-01", Period: "none",
+		Items: []Item{{Description: "Wartung", QtyMilli: 1000, PriceCents: 10000, RateBP: 1900}, {Description: "Treuerabatt", QtyMilli: 1000, PriceCents: -1000, RateBP: 1900}}}
+	if err := st.SaveRecurring(r); err != nil {
+		t.Errorf("gültige Vorlage: %v", err)
+	}
+}

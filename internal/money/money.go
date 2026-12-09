@@ -219,6 +219,9 @@ func parseHuman(s string, decimals int, german, exact bool) (int64, error) {
 		s = s[1:]
 	}
 	if strings.HasSuffix(s, "-") { // manche Banken: "12,00-"
+		if neg {
+			return 0, ErrInvalid // "-12,00-"
+		}
 		neg, s = true, strings.TrimSuffix(s, "-")
 	}
 	switch {
@@ -244,7 +247,13 @@ func parseHuman(s string, decimals int, german, exact bool) (int64, error) {
 
 // ParseDecimal liest maschinenlesbare Zahlen ("1234.56", "-0.5", "100.000"):
 // Punkt als Dezimaltrenner, keine Tausendertrennzeichen.
-func ParseDecimal(s string, decimals int) (int64, error) {
+func ParseDecimal(s string, decimals int) (int64, error) { return parseDecimal(s, decimals, false) }
+
+// ParseDecimalExact wie ParseDecimal, aber ohne Rundung: mehr Nachkommastellen
+// als decimals (außer Nullen) ergeben ErrPrecision. Für Eingaben über die API.
+func ParseDecimalExact(s string, decimals int) (int64, error) { return parseDecimal(s, decimals, true) }
+
+func parseDecimal(s string, decimals int, exact bool) (int64, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return 0, ErrInvalid
@@ -259,21 +268,7 @@ func ParseDecimal(s string, decimals int) (int64, error) {
 	if strings.Count(s, ".") > 1 {
 		return 0, ErrInvalid
 	}
-	return parsePlain(s, decimals, neg, false)
-}
-
-// ParseDecimalExact wie ParseDecimal, aber ohne Rundung: mehr Nachkommastellen
-// als decimals (außer Nullen) ergeben ErrPrecision. Für Eingaben über die API.
-func ParseDecimalExact(s string, decimals int) (int64, error) {
-	v, err := ParseDecimal(s, decimals+6)
-	if err != nil {
-		return 0, err
-	}
-	p := pow10(6)
-	if v%p != 0 {
-		return 0, ErrPrecision
-	}
-	return v / p, nil
+	return parsePlain(s, decimals, neg, exact)
 }
 
 // grouped prüft Tausendergruppen: "1.234.567" ja, "12.34" nein.
@@ -295,10 +290,12 @@ func parsePlain(s string, decimals int, neg, exact bool) (int64, error) {
 	if ip == "" && fp == "" {
 		return 0, ErrInvalid // nur Vorzeichen oder Trennzeichen
 	}
+	ip = strings.TrimLeft(ip, "0")
 	if ip == "" {
 		ip = "0"
 	}
-	if !digits(ip) || !digits(fp) || len(ip) > 15 {
+	// höchstens 18 Stellen insgesamt: 10^18 passt sicher in int64, mehr liefe beim Ausrechnen über
+	if !digits(ip) || !digits(fp) || len(ip) > 15 || len(ip)+decimals > 18 {
 		return 0, ErrInvalid
 	}
 	roundUp := false

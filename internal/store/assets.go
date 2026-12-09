@@ -255,6 +255,9 @@ func (s *Store) AssetRegister(year string, smallBusiness bool) (*AssetRegister, 
 		reg.Total.Closing += row.Closing
 	}
 	reg.Notes = s.assetNotes(year, assets, smallBusiness)
+	if n := s.smallBusinessMismatch(year, smallBusiness); n > 0 {
+		reg.Notes = append(reg.Notes, fmt.Sprintf("%d Rechnung(en) aus %s wurden mit anderer Kleinunternehmer-Einstellung gestellt als der aktuellen. Die Anschaffungskosten werden mit der aktuellen Einstellung bewertet (%s) – hat sie sich seitdem geändert, stimmen die Abschreibungen nicht.", n, year, map[bool]string{true: "brutto", false: "netto"}[smallBusiness]))
+	}
 	return reg, nil
 }
 

@@ -1123,6 +1123,12 @@ WHEN OLD.finalized_at IS NOT NULL AND (
 	NEW.finalized_at IS NOT OLD.finalized_at OR NEW.created_at IS NOT OLD.created_at OR
 	NEW.doc_type IS NOT OLD.doc_type OR NEW.quote_id IS NOT OLD.quote_id)
 BEGIN SELECT RAISE(ABORT, 'festgeschriebene Rechnungen sind unveränderlich'); END;
+`, `
+-- Festgeschriebene Rechnungen über 0 € (z. B. Schlussrechnung, deren Abschläge alles abdecken) sind erledigt:
+-- Sie blieben sonst für immer offen und würden überfällig. Neue werden beim Festschreiben so gesetzt.
+UPDATE invoices SET status = 'paid', paid_at = issue_date
+	WHERE finalized_at IS NOT NULL AND kind = 'invoice' AND status = 'open' AND gross_cents = 0
+	AND NOT EXISTS (SELECT 1 FROM invoice_payments p WHERE p.invoice_id = invoices.id);
 `}
 
 // ValidationError ist ein Eingabefehler, den der Nutzer beheben kann (HTTP 400).

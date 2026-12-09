@@ -19,10 +19,11 @@
 <p class="muted">Nach dem Zufluss-/Abflussprinzip (§ 11 EStG): Es zählt das Zahlungsdatum, nicht das Rechnungsdatum. {{if $e.SmallBusiness}}Kleinunternehmer: Beträge brutto.{{else}}Umsatzsteuer und Vorsteuer sind als eigene Positionen enthalten, ebenso Zahlungen an bzw. Erstattungen vom Finanzamt.{{end}}
   {{if $d.Detail}}Unter jeder Position stehen deine Kategorien mit ihrem Anteil an der Position.{{else}}Die Positionen entsprechen der Gliederung der Anlage EÜR.{{end}} Eine Hilfe für die Anlage EÜR – keine Steuerberatung.</p>
 
-{{if or $e.UnpaidReceipts $e.OpenBankTx $e.ReceiptsNoFile $e.AssetsMissing $e.AssetNotes $e.TenDay $e.OpenRefunds}}
+{{if or $e.UnpaidReceipts $e.OpenBankTx $e.ReceiptsNoFile $e.AssetsMissing $e.AssetNotes $e.TenDay $e.OpenRefunds $e.UnpaidInvoices $e.ModeMismatch}}
 <div class="card">
   <h3>Vor dem Abschluss prüfen</h3>
   <ul>
+    {{with $e.ModeMismatch}}<li><strong>{{.}} Rechnung(en) aus {{$e.Year}} wurden {{if $e.SmallBusiness}}mit Umsatzsteuer (ohne Kleinunternehmerregelung){{else}}als Kleinunternehmer{{end}} gestellt</strong>, diese EÜR rechnet aber mit der aktuellen Einstellung ({{if $e.SmallBusiness}}Kleinunternehmer{{else}}mit Umsatzsteuer{{end}}). Hat sich die Einstellung seitdem geändert, stimmen Vorsteuer und Abschreibungen für dieses Jahr nicht – bitte mit der Steuerberatung abstimmen.</li>{{end}}
     {{with $e.OpenBankTx}}<li><a href="/bank?status=new">{{.}} Bankbuchung(en)</a> aus {{$e.Year}} sind noch nicht zugeordnet – fehlen Belege oder Rechnungen?</li>{{end}}
     {{with $e.UnpaidReceipts}}<li><a href="/receipts?status=unpaid&amp;jahr={{$e.Year}}">{{len .}} Beleg(e)</a> ohne Zahlungsdatum – zählen erst, wenn sie bezahlt sind.</li>{{end}}
     {{with $e.ReceiptsNoFile}}<li><a href="/receipts?status=nofile&amp;jahr={{$e.Year}}">{{.}} Ausgabe(n)</a> ohne Belegdatei.</li>{{end}}

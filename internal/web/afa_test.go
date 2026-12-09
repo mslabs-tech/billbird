@@ -92,3 +92,40 @@ func TestFlowAssets(t *testing.T) {
 		t.Errorf("Belege: %d", len(rs))
 	}
 }
+
+// Prüfliste der EÜR: offene Rechnungen allein lösen den Kasten aus; Rechnungen mit anderer
+// Kleinunternehmer-Einstellung als der aktuellen werden angemahnt.
+func TestEURChecklistModeAndOpen(t *testing.T) {
+	st, c := setup(t)
+	login(t, c)
+	set, _ := st.Settings()
+	render := func(inv *store.Invoice, _ store.Settings) ([]byte, []byte, error) {
+		return []byte("%PDF"), []byte("<x/>"), nil
+	}
+	inv := &store.Invoice{CustName: "Kunde GmbH", CustStreet: "Weg 1", CustZip: "54321", CustCity: "Köln", IssueDate: "2025-06-02",
+		SmallBusiness: set.SmallBusiness, Items: []store.Item{{Description: "Leistung", QtyMilli: 1000, PriceCents: 10000, RateBP: 1900}}}
+	if err := st.CreateDraft(inv); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Finalize(inv.ID, render); err != nil {
+		t.Fatal(err)
+	}
+	_, body := c.get("/reports/euer?jahr=2025")
+	if !strings.Contains(body, "Vor dem Abschluss prüfen") || !strings.Contains(body, "1 Rechnung(en) aus 2025 sind noch offen") {
+		t.Error("offene Rechnung nicht in der Prüfliste")
+	}
+	if strings.Contains(body, "diese EÜR rechnet aber mit der aktuellen Einstellung") {
+		t.Error("Hinweis auf Einstellung ohne Wechsel")
+	}
+	set.SmallBusiness = !set.SmallBusiness
+	if err := st.SaveSettings(set); err != nil {
+		t.Fatal(err)
+	}
+	_, body = c.get("/reports/euer?jahr=2025")
+	if !strings.Contains(body, "diese EÜR rechnet aber mit der aktuellen Einstellung") {
+		t.Error("Wechsel der Kleinunternehmer-Einstellung nicht angezeigt")
+	}
+	if _, body = c.get("/reports/anlagen?jahr=2025"); !strings.Contains(body, "anderer Kleinunternehmer-Einstellung") {
+		t.Error("Anlageverzeichnis ohne Hinweis")
+	}
+}

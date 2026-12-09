@@ -62,6 +62,11 @@ func (r *Recurring) Validate() error {
 			return fmt.Errorf("Position %d: Rabatt muss zwischen 0 und 100 %% liegen", k+1)
 		}
 	}
+	// dieselben Regeln wie für die Rechnung selbst (Menge ≠ 0, Grenzen, kein negativer Betrag) – sonst fiele
+	// der Fehler erst beim Lauf auf und die Rechnung bliebe aus
+	if err := (&Invoice{Items: r.Items, DiscountBP: r.DiscountBP}).Validate(); err != nil {
+		return err
+	}
 	if r.AutoSend && !r.AutoFinalize {
 		return errors.New("automatischer Versand setzt automatisches Festschreiben voraus")
 	}

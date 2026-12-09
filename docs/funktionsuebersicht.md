@@ -4,7 +4,7 @@ Was Lösungen für Rechnungen und Buchhaltung kleiner Firmen typischerweise biet
 abdeckt. Alles mit ❌ oder 🟡 ist ein offenes To-do bzw. eine Idee. Die Liste dient der Planung: Bei jeder Funktion stehen der Stand, die Wichtigkeit
 (für eine kleine Firma bzw. Selbstständige mit einem Benutzer, selbst gehostet) und eine grobe Aufwandsschätzung.
 
-Stand: 8. Dezember 2026
+Stand: 9. Dezember 2026
 
 ## Legende
 
@@ -181,9 +181,10 @@ Stand: 8. Dezember 2026
 | Funktion | Stand | Wichtigkeit | Aufwand | Notiz |
 |---|---|---|---|---|
 | Kleinunternehmerregelung schaltbar | ✅ | hoch | – | inkl. Grenze mit Hochrechnung |
+| Kleinunternehmer-Status je Zeitraum (Wechsel zum Jahreswechsel bzw. bei Überschreiten der Grenze im Jahr) | 🟡 | hoch | M | Die Einstellung gilt für alle Jahre: EÜR und Anlageverzeichnis eines früheren Jahres rechnen nach einem Wechsel mit der neuen Einstellung (Vorsteuer, AfA-Basis). Vorhanden: Warnung in der EÜR-Prüfliste und im Anlageverzeichnis, wenn Rechnungen des Jahres mit der anderen Einstellung gestellt wurden. Fehlt: Status mit Gültigkeitsdatum speichern und je Beleg/Jahr anwenden |
 | Ist-Versteuerung | ✅ | hoch | – | Auswertungen nach Zahlungsdatum |
-| EÜR (Anlage EÜR) | ✅ | hoch | – | Finanzamt-Ansicht und ausführlich, CSV, Prüfliste |
-| 10-Tage-Regel für regelmäßige Zahlungen um den Jahreswechsel | ✅ | mittel | – | Hinweis in der Prüfliste, Zuordnung zum Jahr |
+| EÜR (Anlage EÜR) | ✅ | hoch | – | Finanzamt-Ansicht und ausführlich, CSV, Prüfliste (auch: offene Rechnungen, abweichende Kleinunternehmer-Einstellung) |
+| 10-Tage-Regel für regelmäßige Zahlungen um den Jahreswechsel | ✅ | mittel | – | Hinweis in der Prüfliste mit dem tatsächlich verschobenen Betrag (ohne Ausbuchungen), Zuordnung zum Jahr |
 | Laufende Schätzung der Steuerlast (Einkommensteuer auf den bisherigen Gewinn) | ✅ | mittel | – | Hochrechnung aufs Jahr, Tarif § 32a EStG 2025/2026 (Splitting), Soli mit Milderungszone, Kirchensteuer vereinfacht; eigene Angaben je Jahr; als Orientierung gekennzeichnet. Tarif jedes Jahr nach Verkündung nachtragen ([Handbuch](steuerschaetzung.md)) |
 | Vorbereitung der Einkommensteuererklärung (Zahlen für die Anlagen zusammenstellen) | ❌ | niedrig | M | EÜR-Werte sind die Hauptsache; Rest liegt außerhalb der Firmenbuchhaltung |
 | Übergabe der EÜR an ein Steuererklärungsprogramm (Datei) | ❌ | niedrig | M | CSV vorhanden; kein Standardformat dafür |
@@ -244,10 +245,11 @@ Gewichtet nach Nutzen und rechtlicher Notwendigkeit im Verhältnis zum Aufwand:
 
 | # | Paket | Aufwand | Warum |
 |---|---|---|---|
-| 1 | **Export für die Steuerberatung** (Buchungsstapel mit SKR03/04) | L | lohnt sich, sobald eine Steuerberatung beteiligt ist |
-| 2 | **Englische Rechnungen** | M | bei ausländischen Kunden |
-| 3 | **Beleg-Posteingang per E-Mail**, Texterkennung aus PDFs | L | spart Arbeit, aber nicht dringend |
-| 4 | **Kassenbuch** | M | nur bei Bargeschäft |
+| 1 | **Kleinunternehmer-Status je Zeitraum** | M | sonst stimmt die EÜR des Vorjahres nach dem Wegfall der Kleinunternehmerregelung nicht (bisher nur Warnung) |
+| 2 | **Export für die Steuerberatung** (Buchungsstapel mit SKR03/04) | L | lohnt sich, sobald eine Steuerberatung beteiligt ist |
+| 3 | **Englische Rechnungen** | M | bei ausländischen Kunden |
+| 4 | **Beleg-Posteingang per E-Mail**, Texterkennung aus PDFs | L | spart Arbeit, aber nicht dringend |
+| 5 | **Kassenbuch** | M | nur bei Bargeschäft |
 
 **Zurückgestellt** – der Schwerpunkt liegt vorerst auf Kleinunternehmern (§ 19 UStG) mit Kunden im Inland; wieder
 aufnehmen, sobald der jeweilige Anlass eintritt:

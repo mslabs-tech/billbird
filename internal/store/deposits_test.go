@@ -292,3 +292,76 @@ func TestDepositSmallBusiness(t *testing.T) {
 		t.Error("Abzug in normaler Rechnung")
 	}
 }
+
+// Abschläge 60 % + 40 % decken die ganze Leistung ab: Die Schlussrechnung lautet auf 0,00 € und ist damit
+// erledigt – nicht offen, nicht überfällig, nicht zu mahnen. Der Beleg selbst trägt keinen Zahlungsvermerk.
+func TestFinalZeroIsSettled(t *testing.T) {
+	st := invoiceStore(t, false)
+	q, _ := depositQuote(t, st, false, 0, Item{Description: "Montage", QtyMilli: 1000, PriceCents: 100_000, RateBP: 1900})
+	d1 := finalizeDeposit(t, st, q.ID, 6000, "2026-03-10") // 600,00 + 114,00
+	d2 := finalizeDeposit(t, st, q.ID, 4000, "2026-04-10") // 400,00 + 76,00
+	if totals(d1) != (cents{60_000, 11_400, 71_400}) || totals(d2) != (cents{40_000, 7_600, 47_600}) {
+		t.Fatalf("Abschläge: %+v %+v", totals(d1), totals(d2))
+	}
+	fin, err := st.QuoteToInvoice(q.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fin.IssueDate = "2026-05-04"
+	if err := st.UpdateDraft(fin); err != nil {
+		t.Fatal(err)
+	}
+	var paidWhileRendering string
+	render := func(inv *Invoice, s Settings) ([]byte, []byte, error) {
+		paidWhileRendering = inv.PaidAt
+		return fakeRender(inv, s)
+	}
+	fin, err = st.Finalize(fin.ID, render)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if totals(fin) != (cents{0, 0, 0}) {
+		t.Fatalf("Schlussrechnung: %+v", totals(fin))
+	}
+	if paidWhileRendering != "" {
+		t.Errorf("Beleg mit Zahlungsvermerk %q gerendert", paidWhileRendering)
+	}
+	got, _ := st.Invoice(fin.ID)
+	if got.Status != "paid" || got.PaidAt != "2026-05-04" || got.PaidCents != 0 || got.OpenCents() != 0 || got.Overdue() {
+		t.Errorf("Status %s, bezahlt %q, Zahlungen %d, offen %d", got.Status, got.PaidAt, got.PaidCents, got.OpenCents())
+	}
+	if ps, _ := st.Payments(fin.ID); len(ps) != 0 {
+		t.Errorf("Zahlungen: %+v", ps)
+	}
+	if od, _ := st.Overdue("2027-01-01"); len(od) != 2 { // nur die beiden unbezahlten Abschläge
+		t.Errorf("überfällig: %d", len(od))
+	}
+	if err := st.SetPaid(fin.ID, "2026-05-05"); err == nil || !strings.Contains(err.Error(), "nichts zu zahlen") {
+		t.Errorf("Datum ändern: %v", err)
+	}
+	e, _ := st.EUR("2026", false)
+	if e.IncomeTotal != 0 || e.InvoiceCount != 0 {
+		t.Errorf("EÜR: %d aus %d Rechnungen", e.IncomeTotal, e.InvoiceCount)
+	}
+
+	// Altbestand: vor der Korrektur offen festgeschrieben → die Migration erledigt sie
+	if _, err := st.db.Exec("UPDATE invoices SET status = 'open', paid_at = NULL WHERE id = ?", fin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.db.Exec(migrations[len(migrations)-1]); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{fin.ID, d1.ID, d2.ID} {
+		got, _ := st.Invoice(id)
+		want := "open"
+		if id == fin.ID {
+			want = "paid"
+		}
+		if got.Status != want {
+			t.Errorf("nach Migration %s: %s", got.Number, got.Status)
+		}
+	}
+	if got, _ := st.Invoice(fin.ID); got.PaidAt != "2026-05-04" {
+		t.Errorf("Migration: bezahlt am %q", got.PaidAt)
+	}
+}

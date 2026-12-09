@@ -129,7 +129,7 @@ var monthLong = []string{"Januar", "Februar", "März", "April", "Mai", "Juni", "
 // BuildReport wertet [from, to] aus und vergleicht mit demselben Zeitraum im Vorjahr.
 func (s *Store) BuildReport(from, to time.Time, smallBusiness bool) (*Report, error) {
 	r := &Report{From: from.Format("2006-01-02"), To: to.Format("2006-01-02")}
-	pf, pt := from.AddDate(-1, 0, 0), to.AddDate(-1, 0, 0)
+	pf, pt := shiftYears(from, -1, false), shiftYears(to, -1, true)
 	r.PrevFrom, r.PrevTo = pf.Format("2006-01-02"), pt.Format("2006-01-02")
 	flows, err := s.Flows(r.From, r.To, smallBusiness)
 	if err != nil {
@@ -162,7 +162,7 @@ func (s *Store) BuildReport(from, to time.Time, smallBusiness bool) (*Report, er
 		if err != nil {
 			return -1
 		}
-		t = t.AddDate(offsetYears, 0, 0)
+		t = shiftYears(t, offsetYears, false)
 		for i := len(starts) - 1; i >= 0; i-- {
 			if !t.Before(starts[i]) {
 				return i
@@ -260,10 +260,12 @@ func (s *Store) BuildReport(from, to time.Time, smallBusiness bool) (*Report, er
 	r.ByCustomer = shares(cust, r.Income, 8)
 	r.BySupplier = shares(supp, r.Expense, 8)
 
-	// Zahlungsverhalten der Kunden
+	// Zahlungsverhalten der Kunden: nur tatsächlich bezahlte Rechnungen – ohne Forderungsausfall (nie gezahlt)
+	// und ohne Rechnungen über 0 € (nichts zu zahlen)
 	var days, onTime int
-	rows, err := s.db.Query(`SELECT issue_date, due_date, paid_at FROM invoices WHERE kind = 'invoice' AND finalized_at IS NOT NULL
-		AND paid_at IS NOT NULL AND substr(paid_at,1,10) BETWEEN ? AND ? AND source <> 'bank'`, r.From, r.To)
+	rows, err := s.db.Query(`SELECT issue_date, due_date, paid_at FROM invoices i WHERE kind = 'invoice' AND finalized_at IS NOT NULL
+		AND paid_at IS NOT NULL AND substr(paid_at,1,10) BETWEEN ? AND ? AND source <> 'bank' AND gross_cents > 0
+		AND NOT EXISTS (SELECT 1 FROM invoice_deductions d WHERE d.invoice_id = i.id AND d.kind = 'bad_debt')`, r.From, r.To)
 	if err != nil {
 		return nil, err
 	}
@@ -287,6 +289,20 @@ func (s *Store) BuildReport(from, to time.Time, smallBusiness bool) (*Report, er
 		r.PaidOnTimePct = onTime * 100 / r.InvoicesPaid
 	}
 	return r, rows.Err()
+}
+
+// shiftYears verschiebt um years Jahre, ohne in den Folgemonat zu rutschen: Der 29.02. wird im Nicht-Schaltjahr
+// zum 28.02. (AddDate machte daraus den 01.03.). Mit monthEnd bleibt ein Monatsletzter ein Monatsletzter
+// (28.02.2027 → 29.02.2028), damit Vergleichszeiträume ganze Monate umfassen.
+func shiftYears(t time.Time, years int, monthEnd bool) time.Time {
+	y, m, d := t.Date()
+	last := func(y int) int { return time.Date(y, m+1, 0, 0, 0, 0, 0, time.UTC).Day() }
+	if monthEnd && d == last(y) {
+		d = 31
+	}
+	y += years
+	d = min(d, last(y))
+	return time.Date(y, m, d, t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), t.Location())
 }
 
 // shares sortiert absteigend; mit limit > 0 wird der Rest zu „Sonstige“.
@@ -351,7 +367,7 @@ type RecurringCost struct {
 // RecurringCosts erkennt Lieferanten, an die in mindestens drei verschiedenen der
 // letzten zwölf Monate gezahlt wurde.
 func (s *Store) RecurringCosts(asOf time.Time, smallBusiness bool) ([]RecurringCost, error) {
-	from := asOf.AddDate(-1, 0, 1)
+	from := shiftYears(asOf, -1, false).AddDate(0, 0, 1) // zwölf volle Monate, auch ab einem 29.02.
 	flows, err := s.Flows(from.Format("2006-01-02"), asOf.Format("2006-01-02"), smallBusiness)
 	if err != nil {
 		return nil, err

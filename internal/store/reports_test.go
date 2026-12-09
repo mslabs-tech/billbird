@@ -159,3 +159,76 @@ func TestRecurringCosts(t *testing.T) {
 		t.Fatalf("%+v", list)
 	}
 }
+
+func TestShiftYears(t *testing.T) {
+	for _, c := range []struct {
+		in       string
+		years    int
+		monthEnd bool
+		want     string
+	}{
+		{"2028-02-29", -1, false, "2027-02-28"}, // nicht in den März rutschen
+		{"2028-02-29", -1, true, "2027-02-28"},
+		{"2027-02-28", 1, true, "2028-02-29"}, // Monatsletzter bleibt Monatsletzter
+		{"2027-02-28", 1, false, "2028-02-28"},
+		{"2024-02-29", 1, false, "2025-02-28"},
+		{"2026-03-31", -1, true, "2025-03-31"},
+		{"2026-04-30", -1, true, "2025-04-30"},
+		{"2026-12-31", -1, false, "2025-12-31"},
+		{"2026-06-15", -1, true, "2025-06-15"},
+	} {
+		if got := shiftYears(day(c.in), c.years, c.monthEnd).Format("2006-01-02"); got != c.want {
+			t.Errorf("shiftYears(%s, %d, %v) = %s, erwartet %s", c.in, c.years, c.monthEnd, got, c.want)
+		}
+	}
+}
+
+// Februar im Schaltjahr gegen Februar im Vorjahr: Der 01.03. des Vorjahres gehört nicht dazu, der 29.02.
+// umgekehrt schon (Februar 2025 gegen Februar 2024).
+func TestBuildReportLeapYear(t *testing.T) {
+	st := invoiceStore(t, false)
+	paidInvoice(t, st, false, "2027-02-10", "2027-02-28", 10000, 1900) // im Vergleichsmonat
+	paidInvoice(t, st, false, "2027-02-10", "2027-03-01", 20000, 1900) // schon März
+	r, err := st.BuildReport(day("2028-02-01"), day("2028-02-29"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.PrevFrom != "2027-02-01" || r.PrevTo != "2027-02-28" || r.PrevIncome != 10000 {
+		t.Errorf("Vergleich Feb 2028: %s–%s, %d", r.PrevFrom, r.PrevTo, r.PrevIncome)
+	}
+
+	st = invoiceStore(t, false)
+	paidInvoice(t, st, false, "2024-02-10", "2024-02-29", 30000, 1900)
+	r, err = st.BuildReport(day("2025-02-01"), day("2025-02-28"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.PrevTo != "2024-02-29" || r.PrevIncome != 30000 {
+		t.Errorf("Vergleich Feb 2025: bis %s, %d", r.PrevTo, r.PrevIncome)
+	}
+	// im Jahresbericht landet der 29.02. des Vorjahres im Februar, nicht im März
+	r, err = st.BuildReport(day("2025-01-01"), day("2025-12-31"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.PrevIncome != 30000 || r.Buckets[1].PrevCum != 30000 || r.Buckets[0].PrevCum != 0 {
+		t.Errorf("Jahr 2025, Vorjahr: %d, Jan %d, Feb %d", r.PrevIncome, r.Buckets[0].PrevCum, r.Buckets[1].PrevCum)
+	}
+}
+
+// Zahlungsdauer zählt nur echte Zahlungen: Ausgebuchte Rechnungen (Forderungsausfall) wurden nie bezahlt.
+func TestPayStatsIgnoreWriteOff(t *testing.T) {
+	st := invoiceStore(t, false)
+	paidInvoice(t, st, false, "2026-03-02", "2026-03-12", 10000, 1900) // 10 Tage, fällig nach 14 → pünktlich
+	bad := paidInvoice(t, st, false, "2026-03-02", "", 10000, 1900)
+	if _, err := st.WriteOff(bad.ID, "2026-03-04", "Insolvenz"); err != nil {
+		t.Fatal(err)
+	}
+	r, err := st.BuildReport(day("2026-01-01"), day("2026-12-31"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.InvoicesPaid != 1 || r.AvgPayDays != 10 || r.PaidOnTimePct != 100 {
+		t.Errorf("Zahlungsdauer: %d Rechnungen, Ø %d Tage, %d %% pünktlich", r.InvoicesPaid, r.AvgPayDays, r.PaidOnTimePct)
+	}
+}
