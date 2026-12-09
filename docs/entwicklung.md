@@ -10,6 +10,7 @@ Die Regeln für Beiträge (Geld als Ganzzahl, Unveränderbarkeit, Sicherheit, Al
 make run          # lokal auf :8080, Anmeldung ohne HTTPS, Daten in ./data, liest .env
 make test         # go vet + alle Tests (inkl. Ende-zu-Ende über HTTP)
 go test -race ./...                                    # zusätzlich auf Datenrennen prüfen
+go test -run='^$' -fuzz=FuzzParse -fuzztime=2m ./internal/bank/   # ein Fuzz-Test gezielt (je Aufruf genau einer)
 go test -coverpkg=./internal/... -coverprofile=c.out ./... && go tool cover -func=c.out | tail -1
 ERP_SAMPLE_DIR=/tmp go test ./internal/invoice/        # schreibt sample.pdf/sample.xml zum Ansehen
 ```
@@ -40,6 +41,21 @@ Erstattung, lückenlose Nummern (auch parallel und über den Jahreswechsel), Unv
 Kleinunternehmer, Bewirtung, Anlagegüter, 10-Tage-Regel), Auswertungen, Pflichtangaben im PDF, E-Rechnung
 gegengelesen mit dem eigenen Parser, Bankimport, Stripe (mit nachgebautem Stripe-Server), sowie Sicherheit
 (Login auf jeder Seite, CSRF/Herkunft, Sperre nach Fehlversuchen, TOTP, API-Token, Webhook-Signatur).
+
+**Fuzz-Tests** (`fuzz_test.go`) prüfen Eigenschaften, die für jede Eingabe gelten müssen, statt einzelner Beispiele:
+
+| Paket | Fuzz-Test | Geprüft |
+|---|---|---|
+| `internal/money` | `FuzzParse` | alle Zahlenparser: kein Absturz, Ergebnis höchstens ±10¹⁸, eigene Ausgaben (`Format`, `Input`, `Plain`) werden genau zurückgelesen |
+| | `FuzzTotals`, `FuzzTotalsGross` | Rechnungssummen netto/brutto innerhalb der Grenzen von `store.Invoice.Validate`: Summen der Gruppen, Steuer und Rabatt auf ½ Cent genau, Netto + Steuer = Brutto, Kleinunternehmer ohne Steuer, Storno exakt negativ |
+| | `FuzzNetFromGross`, `FuzzMulDiv` | Rückrechnung brutto → netto höchstens 1 Cent daneben; `MulDiv` rundet wie `RoundDiv` |
+| `internal/bank` | `FuzzParse` | CSV/CAMT: Fehler oder gültige Buchungen (echtes Datum, Währung, normalisierte IBAN), eindeutige und beim erneuten Einlesen gleiche Schlüssel |
+| `internal/textextract` | `FuzzText` | beliebige PDF/XML: kein Absturz, kein Hängenbleiben, gültiges UTF-8, höchstens `MaxRunes` Zeichen |
+
+Die Startwerte laufen bei jedem `make test` mit; gezielt gefuzzt wird von Hand (oben). Findet Go einen Fehler, legt
+es die Eingabe unter `testdata/fuzz/<Name>/` ab: diese Datei wird mit der Korrektur eingecheckt und läuft dann immer
+mit. Startwerte und gefundene Eingaben müssen erfunden sein (öffentliches Repo, keine echten Exporte). Ein Fund wird
+zusätzlich als gewöhnlicher Test mit festen Erwartungswerten festgehalten (Beispiel: `TestParseCAMTBadDateFails`).
 
 ## Dokumentation
 

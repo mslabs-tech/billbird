@@ -141,3 +141,28 @@ func TestParseCSVBadAmountFails(t *testing.T) {
 		t.Fatal("CAMT mit unlesbarem Betrag muss abbrechen")
 	}
 }
+
+// Ein ungültiges Datum in CAMT darf nicht ungeprüft gespeichert werden (gefunden mit FuzzParse): Es würde in
+// keinem Jahr der EÜR auftauchen. Wie beim Betrag bricht der Import ab, statt die Buchung wegzulassen.
+func TestParseCAMTBadDateFails(t *testing.T) {
+	entry := func(book, val string) []byte {
+		return []byte(`<?xml version="1.0"?><Document><BkToCstmrStmt><Stmt><Ntry><Amt Ccy="EUR">12.50</Amt><CdtDbtInd>CRDT</CdtDbtInd>` +
+			`<BookgDt>` + book + `</BookgDt><ValDt>` + val + `</ValDt></Ntry></Stmt></BkToCstmrStmt></Document>`)
+	}
+	for _, c := range []struct{ book, val string }{
+		{"<Dt>2026-02-29</Dt>", ""},              // kein Schaltjahr
+		{"<Dt>2026-13-01</Dt>", ""},              // Monat 13
+		{"<Dt>gestern</Dt>", ""},                 // kein Datum
+		{"<DtTm>2026-04-31T10:00:00</DtTm>", ""}, // 31. April
+		{"<Dt>2026-01-02</Dt>", "<Dt>2026-02-30</Dt>"},
+	} {
+		if txs, err := ParseCAMT(entry(c.book, c.val)); err == nil {
+			t.Errorf("%s / %s: Fehler erwartet, bekommen %+v", c.book, c.val, txs)
+		}
+	}
+	// gültig: Schalttag 2028, Datum mit Uhrzeit und Leerraum um das Datum
+	txs, err := ParseCAMT(entry("<Dt> 2028-02-29 </Dt>", "<DtTm>2028-03-01T00:00:00+01:00</DtTm>"))
+	if err != nil || len(txs) != 1 || txs[0].BookingDate != "2028-02-29" || txs[0].ValueDate != "2028-03-01" {
+		t.Fatalf("%+v, %v", txs, err)
+	}
+}

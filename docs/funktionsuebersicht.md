@@ -226,6 +226,8 @@ Stand: 9. Dezember 2026
 | GoBD: Unveränderbarkeit, lückenlose Nummern, Protokoll | ✅ | hoch | – | |
 | Verfahrensdokumentation (GoBD) | ✅ | hoch | – | aus eigenen Angaben erzeugt, jede Fassung unveränderlich mit PDF |
 | Mehrere Firmen (Mandanten) in einer Installation | ➖ | niedrig | L | einfacher: je Firma ein eigener Container mit eigener Datenbank |
+| Fuzz-Tests für Parser und Rechnungssummen | ✅ | mittel | – | `money` (Zahlen lesen, Summen netto/brutto, Storno), Bank-Import (CSV/CAMT), Textauszug aus PDF/XML; fand ungeprüfte CAMT-Datumsangaben ([Entwicklung](entwicklung.md#tests)) |
+| Fuzz-Tests für weitere Eingaben von außen | ❌ | niedrig | S | Kontakt- und Artikel-CSV, PSD2-Antworten, Stripe-Webhook-Signatur, EPC-QR-Code, E-Rechnung lesen |
 | Handbuch (Installation, Konfiguration, Anbindungen, API, Rechtliches) | ✅ | hoch | – | `docs/`, Vollständigkeit der Umgebungsvariablen und Links per Test geprüft |
 | Einrichtung auf einem Server mit Subdomain und HTTPS | ✅ | hoch | – | Schritt-für-Schritt-Anleitung; Caddy mit automatischem Let's-Encrypt-Zertifikat als optionale Compose-Datei, Beispiele für nginx und Apache ([Handbuch](einrichtung.md)) |
 | Handbuchseite für wiederkehrende Rechnungen | ❌ | mittel | XS | Funktion vorhanden, bisher nur in README und E-Mail-Kapitel beschrieben |

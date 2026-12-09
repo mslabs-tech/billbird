@@ -33,6 +33,11 @@ Verwendungszweck, IBAN), die Zeichenkodierung (UTF-8 oder Latin-1) und das Trenn
 echten FYRST-Export, bei dem runde Beträge ohne „,00“ stehen. Klappt der Import einer Bank nicht, bitte ein
 Beispiel mit erfundenen Werten als Fehlerbericht einreichen.
 
+Ist ein Betrag nicht lesbar oder steht in einer CAMT-Datei ein ungültiges Datum (z. B. 29.02. in einem Jahr ohne
+Schalttag), bricht der Import mit einer Meldung ab und übernimmt keine Buchung der Datei – lieber gar nichts als
+eine fehlende oder falsch datierte Buchung. In CSV-Dateien gelten Zeilen ohne lesbares Datum als Leer-, Summen- oder
+Saldozeilen und werden übersprungen.
+
 ## Keine Doppelungen
 
 - Jede Buchung erhält je Quelle einen festen Schlüssel: beim CSV-Import aus Datum, Betrag, IBAN, Name und Zweck,

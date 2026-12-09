@@ -9,7 +9,7 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
-func samplePDF(t *testing.T, lines ...string) []byte {
+func samplePDF(t testing.TB, lines ...string) []byte {
 	t.Helper()
 	p := fpdf.New("P", "mm", "A4", "")
 	p.AddUTF8FontFromBytes("Sans", "", goregular.TTF)

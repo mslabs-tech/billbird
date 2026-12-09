@@ -315,14 +315,24 @@ type camtDate struct {
 	DtTm string `xml:"DtTm"`
 }
 
-func (d camtDate) date() string {
-	if d.Dt != "" {
-		return d.Dt
+// date liefert das Datum als JJJJ-MM-TT, "" wenn keins angegeben ist. ok ist false, wenn ein angegebenes
+// Datum ungültig ist (z. B. 2026-02-29): Es darf nicht ungeprüft gespeichert werden.
+func (d camtDate) date() (string, bool) {
+	s := strings.TrimSpace(d.Dt)
+	if s == "" {
+		s = strings.TrimSpace(d.DtTm)
+		if len(s) > 10 {
+			s = s[:10]
+		}
 	}
-	if len(d.DtTm) >= 10 {
-		return d.DtTm[:10]
+	if s == "" {
+		return "", true
 	}
-	return ""
+	t, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return "", false
+	}
+	return t.Format("2006-01-02"), true
 }
 
 type camtParty struct {
@@ -363,17 +373,22 @@ func ParseCAMT(data []byte) ([]Transaction, error) {
 	var out []Transaction
 	for _, st := range append(doc.Stmts, doc.Rpts...) {
 		for _, e := range st.Entries {
+			book, okBook := e.BookgDt.date()
+			val, okVal := e.ValDt.date()
+			if !okBook || !okVal {
+				return nil, fmt.Errorf("Buchung über %q: Datum %q nicht lesbar", e.Amt.Value, strings.TrimSpace(e.BookgDt.Dt+e.BookgDt.DtTm+" "+e.ValDt.Dt+e.ValDt.DtTm))
+			}
 			amt, err := money.ParseDecimal(e.Amt.Value, 2)
 			if err != nil {
-				return nil, fmt.Errorf("Buchung vom %s: Betrag %q nicht lesbar", e.BookgDt.date(), e.Amt.Value)
+				return nil, fmt.Errorf("Buchung vom %s: Betrag %q nicht lesbar", book, e.Amt.Value)
 			}
 			credit := e.CdtDbtInd == "CRDT"
 			if !credit {
 				amt = -abs(amt)
 			}
 			t := Transaction{
-				BookingDate: e.BookgDt.date(),
-				ValueDate:   e.ValDt.date(),
+				BookingDate: book,
+				ValueDate:   val,
 				AmountCents: amt,
 				Currency:    strings.ToUpper(e.Amt.Ccy),
 			}
