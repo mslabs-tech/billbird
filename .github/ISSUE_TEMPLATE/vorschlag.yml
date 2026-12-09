@@ -1,0 +1,25 @@
+name: Vorschlag
+description: Eine Funktion fehlt oder könnte besser sein.
+labels: [vorschlag]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bitte vorher in der [Funktionsübersicht](https://github.com/mslabs-tech/billbird/blob/main/docs/funktionsuebersicht.md)
+        nachsehen – dort steht, was fertig ist und was geplant ist.
+  - type: textarea
+    id: wozu
+    attributes:
+      label: Wozu?
+      description: Welche Aufgabe willst du erledigen, und was hindert dich bisher daran?
+    validations:
+      required: true
+  - type: textarea
+    id: vorschlag
+    attributes:
+      label: Vorschlag
+  - type: textarea
+    id: recht
+    attributes:
+      label: Rechtliche Grundlage (falls es um Steuern oder Pflichten geht)
+      description: z. B. Paragraf, BMF-Schreiben oder Norm mit Fundstelle

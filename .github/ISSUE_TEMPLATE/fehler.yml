@@ -1,0 +1,54 @@
+name: Fehler melden
+description: Etwas funktioniert nicht oder rechnet falsch.
+labels: [fehler]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Bitte keine echten Daten:** keine echten Namen, Adressen, E-Mail-Adressen, IBANs, Steuernummern,
+        Rechnungen, Belege, Kontoauszüge, Datenbanken oder Backups anhängen – Issues sind öffentlich.
+        Werte durch erfundene ersetzen (z. B. `Muster GmbH`, `kunde@example.com`, IBAN `DE89370400440532013000`).
+        Sicherheitslücken bitte vertraulich melden, siehe [SECURITY.md](https://github.com/mslabs-tech/billbird/blob/main/SECURITY.md).
+  - type: textarea
+    id: was
+    attributes:
+      label: Was passiert?
+      description: Was hast du getan, was ist passiert, was hättest du erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: |
+        1. Rechnung mit zwei Positionen zu 19 % und 7 % anlegen
+        2. Festschreiben
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: beträge
+    attributes:
+      label: Beträge (bei Rechenfehlern)
+      description: Erwarteter und angezeigter Betrag, mit erfundenen Positionen, die den Fehler zeigen.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Commit oder Datum des Standes, z. B. aus `git log -1 --format='%h %cs'`
+    validations:
+      required: true
+  - type: dropdown
+    id: betrieb
+    attributes:
+      label: Betrieb
+      options:
+        - Docker
+        - selbst gebaut (go build)
+        - lokal (make run)
+  - type: textarea
+    id: log
+    attributes:
+      label: Auszug aus dem Log
+      description: Vorher auf persönliche Daten und Zugangsdaten durchsehen.
+      render: text

@@ -57,6 +57,33 @@ es die Eingabe unter `testdata/fuzz/<Name>/` ab: diese Datei wird mit der Korrek
 mit. Startwerte und gefundene Eingaben müssen erfunden sein (öffentliches Repo, keine echten Exporte). Ein Fund wird
 zusätzlich als gewöhnlicher Test mit festen Erwartungswerten festgehalten (Beispiel: `TestParseCAMTBadDateFails`).
 
+## Pipeline und GitHub
+
+Die Pipeline `.github/workflows/test.yml` läuft bei jedem Push auf `main`, bei jedem Pull Request, wöchentlich und
+auf Knopfdruck. Sie prüft:
+
+| Schritt | Befehl |
+|---|---|
+| Formatierung | `gofmt -l .` muss leer sein |
+| Statische Prüfung | `go vet ./...` |
+| Tests mit Race-Detektor (inkl. Startwerte der Fuzz-Tests) | `go test -race -count=1 ./...` |
+| bekannte Schwachstellen in Go und den Abhängigkeiten | `go run golang.org/x/vuln/cmd/govulncheck@latest ./...` |
+| Docker-Build (ohne Veröffentlichung) | `docker build .` |
+
+Der wöchentliche Lauf findet neue Schwachstellen auch ohne Änderung am Code. Dependabot
+(`.github/dependabot.yml`) schlägt wöchentlich Updates für Go-Module, das Docker-Basisimage und die Actions als
+Pull Request vor; die Pipeline prüft jeden davon.
+
+Weitere Dateien für GitHub: Vorlagen für Fehler, Bank-Import und Vorschläge (`.github/ISSUE_TEMPLATE/`, mit dem
+Hinweis, nur erfundene Daten anzuhängen), Checkliste für Pull Requests (`.github/pull_request_template.md`),
+[`SECURITY.md`](../SECURITY.md) (vertrauliche Meldung von Sicherheitslücken) und
+[`CONTRIBUTING.md`](../CONTRIBUTING.md).
+
+Einstellungen im Repository, die nicht in Dateien stehen (einige gibt es nur für öffentliche Repositories):
+unter *Settings → Security and quality* „Private vulnerability reporting“ (sonst führt der Link in `SECURITY.md`
+ins Leere), Secret Scanning mit Push Protection und Dependabot-Warnungen einschalten; unter *Settings → Rules* für
+`main` eine Regel anlegen, die die Pipeline („Tests“) vor dem Zusammenführen verlangt.
+
 ## Dokumentation
 
 Jede Änderung, die Nutzer oder Betreiber betrifft, wird im selben Commit dokumentiert:

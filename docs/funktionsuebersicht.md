@@ -231,7 +231,9 @@ Stand: 9. Dezember 2026
 | Handbuch (Installation, Konfiguration, Anbindungen, API, Rechtliches) | ✅ | hoch | – | `docs/`, Vollständigkeit der Umgebungsvariablen und Links per Test geprüft |
 | Einrichtung auf einem Server mit Subdomain und HTTPS | ✅ | hoch | – | Schritt-für-Schritt-Anleitung; Caddy mit automatischem Let's-Encrypt-Zertifikat als optionale Compose-Datei, Beispiele für nginx und Apache ([Handbuch](einrichtung.md)) |
 | Handbuchseite für wiederkehrende Rechnungen | ❌ | mittel | XS | Funktion vorhanden, bisher nur in README und E-Mail-Kapitel beschrieben |
-| Veröffentlichung als Open Source | 🟡 | hoch | XS | Lizenz AGPL-3.0 (`LICENSE`), veröffentlicht auf GitHub; es fehlen Screenshots in der README |
+| Veröffentlichung als Open Source | 🟡 | hoch | XS | Lizenz AGPL-3.0 (`LICENSE`), Repository auf GitHub (noch privat); `SECURITY.md`, `CONTRIBUTING.md`, Vorlagen für Issues und Pull Requests ([Entwicklung](entwicklung.md#pipeline-und-github)); es fehlen Screenshots in der README und das Umschalten auf öffentlich |
+| Pipeline auf GitHub (Tests, Schwachstellen, Docker-Build, Updates) | ✅ | hoch | – | gofmt, go vet, Tests mit Race-Detektor, govulncheck (auch wöchentlich), Docker-Build; Dependabot für Go, Docker und Actions ([Entwicklung](entwicklung.md#pipeline-und-github)) |
+| Fertiges Docker-Image (GHCR) und Releases mit Versionsnummer | ❌ | mittel | S | bisher baut jeder Betreiber selbst aus dem Quelltext; Versionierung festlegen, Image signieren, Update-Anleitung anpassen |
 | Hilfetexte zu steuerlichen Fragen direkt an der Stelle | 🟡 | mittel | S | Erklärungen bei Kategorien und Kleinunternehmergrenze; ausbaufähig, immer als Hilfe statt Beratung |
 | Mehrere Benutzer | 🟡 | niedrig | M | mehrere Konten mit den Rollen „voll“ und „lesen“ ([Lesezugang](lesezugang.md)); keine feineren Rechte, Verwaltung nur per Kommandozeile |
 | Zwei-Faktor-Anmeldung, Sperre nach Fehlversuchen | ✅ | hoch | – | |

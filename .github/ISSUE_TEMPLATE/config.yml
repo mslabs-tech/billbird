@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Sicherheitslücke melden (vertraulich)
+    url: https://github.com/mslabs-tech/billbird/security/advisories/new
+    about: Sicherheitslücken bitte nie als öffentliches Issue melden, sondern vertraulich über diesen Link (siehe SECURITY.md).
+  - name: Handbuch
+    url: https://github.com/mslabs-tech/billbird/blob/main/docs/README.md
+    about: Einrichtung, Konfiguration und Fehlersuche

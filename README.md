@@ -106,7 +106,8 @@ ERP_INSECURE_COOKIES=1 go run ./cmd/billbird user add test
 
 Fehler und Vorschläge sind willkommen. Bevor du Code beiträgst, lies bitte [Entwicklung](docs/entwicklung.md) – vor
 allem die Regeln: Geld nur als Ganzzahl, festgeschriebene Rechnungen bleiben unveränderlich, jede Änderung kommt mit
-Tests und Doku. `make test` muss grün sein.
+Tests und Doku. `make test` muss grün sein. Mehr in [CONTRIBUTING.md](CONTRIBUTING.md); Sicherheitslücken bitte
+vertraulich melden, siehe [SECURITY.md](SECURITY.md).
 
 ## Hinweis
 

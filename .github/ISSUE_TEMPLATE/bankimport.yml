@@ -1,0 +1,49 @@
+name: Bank-Import klappt nicht
+description: Eine CSV- oder CAMT-Datei deiner Bank wird nicht oder falsch gelesen.
+labels: [bank-import]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Niemals den echten Kontoauszug anhängen** – Issues sind öffentlich und lassen sich nicht zuverlässig
+        löschen. Stattdessen die Kopfzeile unverändert übernehmen und zwei, drei Zeilen mit **erfundenen** Werten
+        nachbauen (Namen, Beträge, Verwendungszweck, IBAN z. B. `DE89370400440532013000`).
+        Format und Trennzeichen bitte genau so lassen wie im Original.
+  - type: input
+    id: bank
+    attributes:
+      label: Bank und Exportweg
+      placeholder: z. B. Musterbank, Online-Banking → Umsätze → Export CSV
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Format
+      options:
+        - CSV
+        - CAMT.053 / CAMT.052 (XML)
+    validations:
+      required: true
+  - type: textarea
+    id: beispiel
+    attributes:
+      label: Nachgebautes Beispiel mit erfundenen Werten
+      description: Kopfzeile(n) wie im Original, darunter erfundene Buchungen.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: meldung
+    attributes:
+      label: Meldung oder falsches Ergebnis
+      description: Fehlermeldung beim Import bzw. welche Spalte falsch gelesen wird.
+    validations:
+      required: true
+  - type: checkboxes
+    id: daten
+    attributes:
+      label: Datenschutz
+      options:
+        - label: Das Beispiel enthält nur erfundene Namen, Beträge und IBANs.
+          required: true

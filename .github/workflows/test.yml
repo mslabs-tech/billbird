@@ -1,0 +1,50 @@
+# Prüft jeden Push und jeden Pull Request: Format, go vet, alle Tests (mit Race-Detektor, inkl. der Startwerte
+# der Fuzz-Tests), bekannte Schwachstellen in Abhängigkeiten und den Docker-Build. Beschreibung: docs/entwicklung.md
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1" # wöchentlich: neue Schwachstellen in unveränderten Abhängigkeiten finden
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Format (gofmt)
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then echo "Nicht mit gofmt formatiert:"; echo "$out"; exit 1; fi
+      - name: go vet
+        run: go vet ./...
+      - name: go test (mit Race-Detektor)
+        run: go test -race -count=1 ./...
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Docker-Image bauen (ohne Veröffentlichung)
+        run: docker build --tag billbird:ci .

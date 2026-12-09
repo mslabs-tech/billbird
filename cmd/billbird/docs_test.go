@@ -38,7 +38,7 @@ func TestEnvVarsDocumented(t *testing.T) {
 // Links zwischen den Doku-Seiten müssen auf vorhandene Dateien und Überschriften zeigen.
 func TestDocLinks(t *testing.T) {
 	pages, _ := filepath.Glob("../../docs/*.md")
-	pages = append(pages, "../../README.md")
+	pages = append(pages, "../../README.md", "../../SECURITY.md", "../../CONTRIBUTING.md")
 	link := regexp.MustCompile(`\]\(([^)\s]+)\)`)
 	for _, p := range pages {
 		src, err := os.ReadFile(p)
