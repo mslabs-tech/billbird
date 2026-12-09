@@ -70,6 +70,9 @@ auf Knopfdruck. Sie prüft:
 | bekannte Schwachstellen in Go und den Abhängigkeiten | `go run golang.org/x/vuln/cmd/govulncheck@latest ./...` |
 | Docker-Build (ohne Veröffentlichung) | `docker build .` |
 
+Die Pipeline nimmt immer den neuesten Patch von Go 1.26 – wie das Docker-Basisimage `golang:1.26-alpine`, mit dem
+Betreiber Billbird bauen. `go.mod` nennt nur die Mindestversion. Beim Wechsel auf eine neue Go-Version
+(z. B. 1.27) beides zusammen anpassen: `go-version` in `.github/workflows/test.yml` und das Basisimage im `Dockerfile`.
 Der wöchentliche Lauf findet neue Schwachstellen auch ohne Änderung am Code. Dependabot
 (`.github/dependabot.yml`) schlägt wöchentlich Updates für Go-Module, das Docker-Basisimage und die Actions als
 Pull Request vor; die Pipeline prüft jeden davon.

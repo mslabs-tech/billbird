@@ -25,9 +25,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # Immer der neueste Patch von Go 1.26 (wie das Docker-Basisimage golang:1.26-alpine): go.mod nennt nur die
+      # Mindestversion 1.26.0, deren Standardbibliothek bekannte Lücken hat; govulncheck würde sie zu Recht melden.
       - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: "1.26.x"
+          check-latest: true
       - name: Format (gofmt)
         run: |
           out=$(gofmt -l .)
