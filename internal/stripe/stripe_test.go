@@ -29,6 +29,11 @@ func TestBalanceTransactionsPagingAndErrors(t *testing.T) {
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
+		// Ohne feste Version gilt die des Stripe-Kontos; ab 2025-03-31 fehlt charge.invoice und
+		// Billbird würde zu Stripe-Rechnungen eine zweite Rechnung anlegen.
+		if v := r.Header.Get("Stripe-Version"); v != "2025-02-24.acacia" {
+			t.Errorf("Stripe-Version %q", v)
+		}
 		if r.Header.Get("Authorization") != "Bearer rk_test_key" || r.URL.Query().Get("expand[]") != "data.source" || r.URL.Query().Get("created[gte]") != "1767225600" {
 			w.WriteHeader(401)
 			w.Write([]byte(`{"error":{"message":"Invalid API Key provided"}}`))

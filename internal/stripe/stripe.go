@@ -193,12 +193,18 @@ func (c *Client) BalanceTransactions(ctx context.Context, since time.Time) ([]Ba
 	return nil, errors.New("Stripe: zu viele Seiten")
 }
 
+// apiVersion ist fest, damit eine Umstellung im Stripe-Konto die Antworten nicht verändert.
+// Ab 2025-03-31 liefert Stripe charge.invoice nicht mehr; daran erkennt Billbird, dass Stripe
+// schon eine Rechnung ausgestellt hat (sonst entstünde eine zweite, § 14c UStG).
+const apiVersion = "2025-02-24.acacia"
+
 func (c *Client) get(ctx context.Context, path string, v any) error {
 	req, err := http.NewRequestWithContext(ctx, "GET", c.BaseURL+path, nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.key)
+	req.Header.Set("Stripe-Version", apiVersion)
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		return fmt.Errorf("Stripe nicht erreichbar: %w", err)

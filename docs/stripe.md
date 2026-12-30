@@ -291,6 +291,8 @@ Alle Abrufe, angelegten Rechnungen, Belege und Versände stehen im Änderungspro
 ## Sicherheit
 
 - Billbird **liest** bei Stripe nur, ein eingeschränkter Schlüssel ohne Schreibrechte reicht.
+- Billbird legt die Version der Stripe-Schnittstelle selbst fest (`2025-02-24.acacia`). Welche Version im Stripe-Konto
+  eingestellt ist, spielt keine Rolle.
 - Schlüssel und Signaturgeheimnis kommen nur aus Umgebungsvariablen bzw. Dateien, nie aus der Datenbank, und
   erscheinen nicht in Fehlermeldungen oder Logs.
 - Der Webhook ist der einzige Pfad ohne Anmeldung, der etwas auslöst. Er braucht eine gültige Signatur und stößt

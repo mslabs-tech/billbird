@@ -12,6 +12,12 @@ Abschnitte je Version: **Neu**, **Geändert**, **Behoben**, **Sicherheit**, **Hi
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- Stripe: Billbird fragt jetzt immer dieselbe Version der Stripe-Schnittstelle ab. Bisher galt die im Stripe-Konto
+  eingestellte; ab Version 2025-03-31 hätte Billbird zu Zahlungen, für die Stripe schon eine Rechnung ausgestellt
+  hat, eine zweite Rechnung angelegt.
+
 ## [0.1.0] – 2026-12-09
 
 Erste Version mit Versionsnummer und fertigem Docker-Image. Was Billbird kann und was noch fehlt, steht in der
