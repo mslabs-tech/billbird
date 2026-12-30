@@ -12,6 +12,8 @@ Abschnitte je Version: **Neu**, **Geändert**, **Behoben**, **Sicherheit**, **Hi
 
 ## [Unveröffentlicht]
 
+## [0.1.1] – 2026-12-30
+
 ### Behoben
 
 - Stripe: Billbird fragt jetzt immer dieselbe Version der Stripe-Schnittstelle ab. Bisher galt die im Stripe-Konto
