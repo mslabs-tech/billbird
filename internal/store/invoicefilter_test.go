@@ -42,10 +42,11 @@ func TestInvoiceFilter(t *testing.T) {
 		return fin
 	}
 	// 268,07 netto + 19 % (50,93) = 319,00 brutto; 100,00 + 19,00 = 119,00
-	a1 := mk(alpha, "2026-12-30", "Website-Relaunch", "Konzeption", 26807)
-	b1 := mk(beta, "2027-01-02", "Wartung", "Wartung 50% Rabatt", 10000)
+	// Jahre weit in der Vergangenheit: Das Storno trägt das heutige Datum und darf in keinen der Zeiträume fallen.
+	a1 := mk(alpha, "2019-12-30", "Website-Relaunch", "Konzeption", 26807)
+	b1 := mk(beta, "2020-01-02", "Wartung", "Wartung 50% Rabatt", 10000)
 	draft := mk(alpha, "", "", "Hosting", 1000)
-	if a1.Number != "RE-2026-0001" || a1.GrossCents != 31900 || b1.Number != "RE-2027-0001" || b1.GrossCents != 11900 {
+	if a1.Number != "RE-2019-0001" || a1.GrossCents != 31900 || b1.Number != "RE-2020-0001" || b1.GrossCents != 11900 {
 		t.Fatalf("Testdaten: %s %d %s %d", a1.Number, a1.GrossCents, b1.Number, b1.GrossCents)
 	}
 	sto, err := st.Cancel(a1.ID, fakeRender)
@@ -79,7 +80,7 @@ func TestInvoiceFilter(t *testing.T) {
 		want string
 	}{
 		"alles":                    {InvoiceFilter{}, "a1,b1,entwurf,storno"},
-		"Nummer":                   {InvoiceFilter{Q: "RE-2027"}, "b1"},
+		"Nummer":                   {InvoiceFilter{Q: "RE-2020"}, "b1"},
 		"Kunde ohne Groß/klein":    {InvoiceFilter{Q: "alpha"}, "a1,entwurf,storno"},
 		"Kundennummer":             {InvoiceFilter{Q: beta.Number}, "b1"},
 		"Betreff":                  {InvoiceFilter{Q: "relaunch", Kind: "invoice"}, "a1"},
@@ -93,11 +94,11 @@ func TestInvoiceFilter(t *testing.T) {
 		"Leerzeichen getrimmt":     {InvoiceFilter{Q: "  Wartung  "}, "b1"},
 		"nichts":                   {InvoiceFilter{Q: "gibtsnicht"}, ""},
 		"Kunde":                    {InvoiceFilter{CustomerID: beta.ID}, "b1"},
-		"Zeitraum Jahreswechsel":   {InvoiceFilter{From: "2026-12-30", To: "2027-01-02", Kind: "invoice"}, "a1,b1"},
-		"von einschließlich":       {InvoiceFilter{From: "2027-01-02", Kind: "invoice"}, "b1"},
-		"bis einschließlich":       {InvoiceFilter{To: "2026-12-30", Kind: "invoice"}, "a1"},
+		"Zeitraum Jahreswechsel":   {InvoiceFilter{From: "2019-12-30", To: "2020-01-02", Kind: "invoice"}, "a1,b1"},
+		"von einschließlich":       {InvoiceFilter{From: "2020-01-02", Kind: "invoice"}, "b1"},
+		"bis einschließlich":       {InvoiceFilter{To: "2019-12-30", Kind: "invoice"}, "a1"},
 		"Zeitraum ohne Entwurf":    {InvoiceFilter{To: "2099-12-31", CustomerID: alpha.ID, Kind: "invoice"}, "a1"},
-		"Jahr":                     {InvoiceFilter{Year: "2027"}, "b1"},
+		"Jahr":                     {InvoiceFilter{Year: "2020"}, "b1"},
 		"kombiniert":               {InvoiceFilter{Q: "alpha", Status: "cancelled"}, "a1"},
 		"Entwürfe":                 {InvoiceFilter{Status: "draft", Q: "alpha"}, "entwurf"},
 	} {

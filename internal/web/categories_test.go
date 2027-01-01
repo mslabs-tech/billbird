@@ -103,16 +103,18 @@ func TestCategoriesLearningReports(t *testing.T) {
 		t.Fatalf("Kategorie der festgeschriebenen Rechnung: %+v", inv.Category)
 	}
 
-	// EÜR in beiden Ansichten
-	year := now.Format("2006")
-	if code, body := c.get("/reports/euer?jahr=" + year); code != 200 || strings.Contains(body, "Webhosting") {
-		t.Fatal("EÜR für das Finanzamt zeigt Kategorien")
-	}
-	if code, body := c.get("/reports/euer?ansicht=detail&jahr=" + year); code != 200 || !strings.Contains(body, "Webhosting") || !strings.Contains(body, "Kunden-Projekte") {
-		t.Fatal("ausführliche EÜR ohne Kategorien")
-	}
-	if _, body := c.get("/reports/euer.csv?ansicht=detail&jahr=" + year); !strings.Contains(body, "Webhosting;") {
-		t.Fatal("EÜR-CSV ohne Kategorien")
+	// EÜR in beiden Ansichten; kurz nach dem Jahreswechsel liegen Hosting und Rechnung in verschiedenen Jahren
+	for _, x := range []struct{ date, label string }{{day(5), "Webhosting"}, {day(3), "Kunden-Projekte"}} {
+		year := x.date[:4]
+		if code, body := c.get("/reports/euer?jahr=" + year); code != 200 || strings.Contains(body, x.label) {
+			t.Fatalf("EÜR für das Finanzamt zeigt Kategorie %s", x.label)
+		}
+		if code, body := c.get("/reports/euer?ansicht=detail&jahr=" + year); code != 200 || !strings.Contains(body, x.label) {
+			t.Fatalf("ausführliche EÜR ohne Kategorie %s", x.label)
+		}
+		if _, body := c.get("/reports/euer.csv?ansicht=detail&jahr=" + year); !strings.Contains(body, x.label+";") {
+			t.Fatalf("EÜR-CSV ohne Kategorie %s", x.label)
+		}
 	}
 
 	// Auswertungen in allen Zeiträumen

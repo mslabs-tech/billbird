@@ -28,7 +28,7 @@ func TestFlowFulltext(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("Beleg: %d %s", code, flashOf(body))
 	}
-	_, body = c.get("/receipts?q=heizungs")
+	_, body = c.get("/receipts?jahr=2026&q=heizungs")
 	if !strings.Contains(body, "Haustechnik") || !strings.Contains(body, "»Heizungsanlage«") {
 		t.Error("Belegliste findet PDF-Text nicht")
 	}
@@ -36,7 +36,7 @@ func TestFlowFulltext(t *testing.T) {
 	if !strings.Contains(body, "Haustechnik") || !strings.Contains(body, "»Gartenweg«") {
 		t.Error("Schnellsuche findet PDF-Text nicht")
 	}
-	if _, body = c.get("/receipts?q=Wasserschaden"); strings.Contains(body, "Haustechnik") {
+	if _, body = c.get("/receipts?jahr=2026&q=Wasserschaden"); strings.Contains(body, "Haustechnik") {
 		t.Error("falscher Treffer")
 	}
 }

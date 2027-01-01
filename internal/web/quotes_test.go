@@ -116,7 +116,7 @@ func TestFlowQuotes(t *testing.T) {
 		t.Error("Rechnung ohne Verweis auf das Angebot")
 	}
 	_, body = c.get("/quotes/1")
-	if !strings.Contains(body, "RE-2026-0001") || strings.Contains(body, "In Rechnung umwandeln") {
+	if !strings.Contains(body, "RE-"+store.Today()[:4]+"-0001") || strings.Contains(body, "In Rechnung umwandeln") {
 		t.Error("Angebot ohne Rechnungsnummer oder noch umwandelbar")
 	}
 
@@ -134,7 +134,7 @@ func TestFlowQuotes(t *testing.T) {
 	resp, _ = c.c.Get(c.base + "/quotes/export.csv")
 	b, _ = io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if !bytes.Contains(b, []byte("AN-2026-0001;2026-12-07;2027-01-06;\"'=HYPERLINK(\"\"x\"\") AG\";Relaunch;299,97;0,00;299,97;berechnet;RE-2026-0001")) {
+	if !bytes.Contains(b, []byte("AN-2026-0001;2026-12-07;2027-01-06;\"'=HYPERLINK(\"\"x\"\") AG\";Relaunch;299,97;0,00;299,97;berechnet;RE-"+store.Today()[:4]+"-0001")) {
 		t.Errorf("CSV:\n%s", b)
 	}
 
