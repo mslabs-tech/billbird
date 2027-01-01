@@ -2,7 +2,7 @@ services:
   billbird:
     # Fertiges Image aus der GitHub Container Registry. Die Version steht im Änderungsprotokoll (CHANGELOG.md);
     # festhalten mit BILLBIRD_VERSION in der .env. Selbst bauen statt laden: docker-compose.build.yml.
-    image: ghcr.io/mslabs-tech/billbird:${BILLBIRD_VERSION:-0.1.1}
+    image: ghcr.io/mslabs-tech/billbird:${BILLBIRD_VERSION:-0.1.2}
     container_name: billbird
     restart: unless-stopped
     # Nur lokal erreichbar – nach außen über den Reverse Proxy (HTTPS).

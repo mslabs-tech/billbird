@@ -12,6 +12,8 @@ Abschnitte je Version: **Neu**, **Geändert**, **Behoben**, **Sicherheit**, **Hi
 
 ## [Unveröffentlicht]
 
+## [0.1.2] – 2027-01-01
+
 ### Behoben
 
 - EÜR: Bei Kleinunternehmern stehen Erlöse aus Belegen (z. B. Stripe oder App-Store) jetzt in derselben Zeile wie
