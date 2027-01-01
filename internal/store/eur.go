@@ -41,7 +41,7 @@ type EUR struct {
 	UnpaidInvoices int       // offene Rechnungen mit Datum im Jahr (noch kein Zufluss)
 	OpenRefunds    int       // Stornos bezahlter Rechnungen ohne Erstattungsdatum (noch kein Abfluss)
 	ModeMismatch   int       // Rechnungen des Jahres, deren Kleinunternehmer-Kennzeichen nicht zum Zeitraum passt
-	ReceiptsNoFile int
+	ReceiptsNoFile int       // Ausgaben ohne Belegdatei
 	InvoiceCount   int
 	ReceiptCount   int
 	TenDay         []TenDayCase // Zahlungen um den Jahreswechsel, die unter die 10-Tage-Regel fallen könnten
@@ -90,7 +90,7 @@ func (b *eurBuilder) add(p Position, catKey, catLabel string, cents int64) {
 	d.Count++
 }
 
-// posRevenueSmall: Erlöse aus Rechnungen als Kleinunternehmer (Anlage EÜR: eigene Zeile, brutto).
+// posRevenueSmall: Erlöse aus Rechnungen und Belegen als Kleinunternehmer (Anlage EÜR: eigene Zeile, brutto).
 const posRevenueSmall = PosRevenue + "_ku"
 
 // lines liefert die Positionen in der Reihenfolge der Anlage, Details nach Betrag.
@@ -191,7 +191,7 @@ func (s *Store) EUR(year string) (*EUR, error) {
 			continue
 		}
 		e.ReceiptCount++
-		if r.FileCount == 0 {
+		if r.Kind == "expense" && r.FileCount == 0 {
 			e.ReceiptsNoFile++
 		}
 		c, p := catOf(r.Category, r.Kind)
@@ -202,6 +202,13 @@ func (s *Store) EUR(year string) (*EUR, error) {
 				amount = r.GrossCents
 			} else {
 				otherIncomeTax += r.TaxCents
+			}
+			// Erlöse gehören in dieselbe Zeile wie bezahlte Rechnungen mit diesem Status
+			if p.Key == PosRevenue {
+				p = revenue
+				if smallBusiness {
+					p = revenueSmall
+				}
 			}
 			income.add(p, c.Key, c.Label, amount)
 			continue

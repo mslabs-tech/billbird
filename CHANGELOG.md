@@ -12,6 +12,13 @@ Abschnitte je Version: **Neu**, **Geändert**, **Behoben**, **Sicherheit**, **Hi
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- EÜR: Bei Kleinunternehmern stehen Erlöse aus Belegen (z. B. Stripe oder App-Store) jetzt in derselben Zeile wie
+  bezahlte Rechnungen: *Betriebseinnahmen als Kleinunternehmer (brutto)*. Bisher erschienen sie getrennt als
+  *Umsatzerlöse (Rechnungen)*. Summen und Gewinn ändern sich nicht.
+- EÜR: Der Hinweis „Ausgabe(n) ohne Belegdatei“ zählt nur noch Ausgaben, bisher auch Einnahmen.
+
 ## [0.1.1] – 2026-12-30
 
 ### Behoben

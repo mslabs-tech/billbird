@@ -123,6 +123,66 @@ func TestEURSmallBusiness(t *testing.T) {
 	}
 }
 
+// Kleinunternehmer: Erlöse aus Belegen (z. B. App-Store, Stripe) stehen in derselben Zeile wie bezahlte Rechnungen,
+// eine zweite Erlöszeile gibt es nicht. Sonstige Einnahmen bleiben eigenständig.
+// 800,00 + 50,00 − 10,00 (Erstattung) = 840,00 €, dazu 20,00 € sonstige Einnahmen.
+func TestEURSmallBusinessRevenueReceipts(t *testing.T) {
+	st := invoiceStore(t, true)
+	paidInvoice(t, st, true, "2026-03-01", "2026-03-05", 80000, 1900)
+	receipt(t, st, "income", "2026-04-01", "2026-04-01", PosRevenue, 5000, 0)
+	receipt(t, st, "income", "2026-04-02", "2026-04-02", PosRevenue, -1000, 0)
+	receipt(t, st, "income", "2026-05-01", "2026-05-01", "einnahme_sonstige", 2000, 0)
+	e, err := st.EUR("2026")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(e.Income) != 2 || e.Income[0].Key != posRevenueSmall || e.Income[0].Cents != 84000 || e.Income[0].Count != 3 ||
+		e.Income[1].Key != "einnahme_sonstige" || e.Income[1].Cents != 2000 {
+		t.Errorf("Einnahmen: %+v", e.Income)
+	}
+	if e.IncomeTotal != 86000 || e.Profit != 86000 {
+		t.Errorf("Summe %d, Gewinn %d", e.IncomeTotal, e.Profit)
+	}
+}
+
+// Wechsel im Jahr: Erlös-Belege zählen nach dem Status an ihrem Datum.
+// Vorher 50,00 brutto; danach 119,00 = 100,00 netto + 19,00 USt.
+func TestEURMixedYearRevenueReceipts(t *testing.T) {
+	st := invoiceStore(t, true)
+	if err := st.AddSmallBusinessChange("2025-09-15", false); err != nil {
+		t.Fatal(err)
+	}
+	receipt(t, st, "income", "2025-04-01", "2025-04-01", PosRevenue, 5000, 0)
+	receipt(t, st, "income", "2025-10-01", "2025-10-01", PosRevenue, 11900, 1900)
+	e, err := st.EUR("2025")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(e.Income) != 3 || e.Income[0].Key != posRevenueSmall || e.Income[0].Cents != 5000 ||
+		e.Income[1].Key != PosRevenue || e.Income[1].Cents != 10000 || e.Income[1].Label != "Umsatzsteuerpflichtige Betriebseinnahmen (netto)" ||
+		e.Income[2].Key != "ust" || e.Income[2].Cents != 1900 || e.IncomeTotal != 16900 {
+		t.Errorf("Einnahmen: %+v, Summe %d", e.Income, e.IncomeTotal)
+	}
+}
+
+// Die Prüfliste zählt nur Ausgaben ohne Datei, keine Einnahmen und keine Ausgaben mit Datei.
+func TestEURReceiptsNoFile(t *testing.T) {
+	st := invoiceStore(t, true)
+	receipt(t, st, "income", "2026-04-01", "2026-04-01", PosRevenue, 5000, 0)
+	receipt(t, st, "expense", "2026-04-02", "2026-04-02", "software", 1000, 0)
+	with := receipt(t, st, "expense", "2026-04-03", "2026-04-03", "software", 2000, 0)
+	if err := st.AddReceiptFile(with.ID, "rechnung.xml", "application/xml", []byte("<Invoice/>")); err != nil {
+		t.Fatal(err)
+	}
+	e, err := st.EUR("2026")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.ReceiptsNoFile != 1 || e.ReceiptCount != 3 {
+		t.Errorf("ohne Datei %d, Belege %d", e.ReceiptsNoFile, e.ReceiptCount)
+	}
+}
+
 // Storno einer bezahlten Rechnung: Die Erstattung mindert die Einnahmen erst im Jahr,
 // in dem sie tatsächlich abfließt (§ 11 Abs. 2 EStG) – nicht am Tag des Stornos.
 // Rechnung 100 + 19 = 119,00 €, bezahlt 2025; Storno Dezember 2025, erstattet Januar 2026.

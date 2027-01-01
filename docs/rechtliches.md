@@ -168,9 +168,9 @@ Siehe [Datensicherung](datensicherung.md).
   die Prüfliste nennt genau diesen Betrag. Ausbuchungen (Forderungsausfall) erscheinen dort nicht – es ist nichts
   geflossen.
 - **Kleinunternehmer-Status:** Jedes Jahr wird mit dem Status seiner Zeiträume gerechnet (siehe
-  [Kleinunternehmer](#kleinunternehmer--19-ustg)), auch nach einem späteren Wechsel. Zahlungen auf Rechnungen als
-  Kleinunternehmer stehen brutto in der Zeile *Betriebseinnahmen als Kleinunternehmer*, die übrigen netto unter
-  *Umsatzsteuerpflichtige Betriebseinnahmen* mit eigener Zeile für die Umsatzsteuer; in einem Jahr mit Wechsel gibt
+  [Kleinunternehmer](#kleinunternehmer--19-ustg)), auch nach einem späteren Wechsel. Zahlungen auf Rechnungen und
+  Belege mit Erlösen (z. B. aus Stripe oder einem App-Store) als Kleinunternehmer stehen brutto in der Zeile
+  *Betriebseinnahmen als Kleinunternehmer*, die übrigen netto unter *Umsatzsteuerpflichtige Betriebseinnahmen* mit eigener Zeile für die Umsatzsteuer; in einem Jahr mit Wechsel gibt
   es beide. Passen Rechnungen des Jahres nicht zu den eingetragenen Zeiträumen (z. B. weil ein Wechsel fehlt), warnen
   die Prüfliste der EÜR und das Anlageverzeichnis.
 - **Anlagegüter** zählen über die Abschreibung (linear monatsgenau oder Sammelposten) ab der Anschaffung, nicht bei
